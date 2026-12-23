@@ -92,7 +92,7 @@ struct HomeView: View {
             if model.inbox.inbox == nil {
                 Text("Paylaşım alanına ulaşılamıyor. FePlay'i AltStore ile yeniden kur ve eklentileri koru.")
             } else if model.inbox.items.isEmpty {
-                Text("Henüz dosya yok. Dosyalar veya Fotoğraflar'da bir ses ya da video seç, Paylaş'a dokun ve FePlay'i seç.")
+                Text("Henüz dosya yok. Başka bir uygulamada bir ses ya da video seçip FePlay ile paylaş. Paylaşmadan dinlemek veya izlemek için yukarıdaki Dosya aç düğmesini kullan.")
             } else {
                 ForEach(Array(model.inbox.items.enumerated()), id: \.element.id) { index, item in
                     Button { model.openInbox(at: index) } label: { InboxRow(item: item) }

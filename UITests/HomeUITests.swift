@@ -119,7 +119,8 @@ final class HomeUITests: XCTestCase {
 
     func testPlayerControls() throws {
         let app = launch("--ornek-dosyalar")
-        openPlayer("Sabah kaydı", in: app)
+        // Listenin ilk dosyası: Önceki düğmesi her zaman başa döner.
+        openPlayer("Uzun adıyla", in: app)
         app.buttons["Duraklat"].tap()
         XCTAssertTrue(app.buttons["Oynat"].waitForExistence(timeout: 5))
         XCTAssertTrue(scrubberValue(in: app).hasSuffix("toplam 1 dakika 12 saniye"), scrubberValue(in: app))
@@ -142,6 +143,7 @@ final class HomeUITests: XCTestCase {
         app.buttons["Oynatıcıyı küçült"].tap()
         let miniPlayer = app.buttons["Oynatıcı, Sabah kaydı"]
         XCTAssertTrue(miniPlayer.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Oynatıcıyı küçült"].waitForNonExistence(timeout: 5))
         app.buttons["Duraklat"].tap()
         XCTAssertTrue(app.buttons["Oynat"].waitForExistence(timeout: 5))
         capture("mini-oynatici")

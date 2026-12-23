@@ -5,7 +5,8 @@ struct MiniPlayer: View {
     let player: PlayerController
 
     var body: some View {
-        if let item = player.current {
+        // Tam ekran açılırken aynı düğmeler VoiceOver'da iki kez bulunmasın.
+        if let item = player.current, !player.isPresented {
             HStack(spacing: 4) {
                 Button { player.isPresented = true } label: {
                     HStack(spacing: 12) {
