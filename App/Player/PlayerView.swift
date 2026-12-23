@@ -147,7 +147,7 @@ struct PlayerView: View {
                 }
                 .padding()
                 .background {
-                    Color.black.opacity(0.6).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+                    Color.black.opacity(0.7).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
                 }
                 .transition(.opacity)
             }
