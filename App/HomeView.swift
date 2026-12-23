@@ -76,26 +76,17 @@ struct HomeView: View {
     }
 }
 
-/// Ad ve değeri yan yana, büyük yazıda alt alta gösterir; VoiceOver tek öğe olarak okur.
+/// Ad ve değeri her yazı boyutunda alt alta gösterir; VoiceOver tek öğe olarak okur.
 private struct StatusRow: View {
     let title: String
     let value: String
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                Text(title)
-                Spacer(minLength: 16)
-                Text(value)
-            }
-            VStack(alignment: .leading) {
-                Text(title)
-                Text(value)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(value).font(.subheadline)
         }
-        .font(.body)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue(value)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }

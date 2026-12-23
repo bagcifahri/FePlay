@@ -62,5 +62,10 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 10))
         capture("koyu-buyuk-yazi")
         try app.performAccessibilityAudit()
+
+        app.swipeUp()
+        XCTAssertTrue(row("Paylaşım alanı", in: app).isHittable)
+        capture("koyu-buyuk-yazi-alt")
+        try app.performAccessibilityAudit()
     }
 }
