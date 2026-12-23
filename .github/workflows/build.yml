@@ -49,7 +49,7 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             | xcbeautify --renderer github-actions
 
-      # SideStore, App Groups yetkisini imzadan okur. Bu yüzden IPA'ya
+      # AltStore, App Groups yetkisini imzadan okur. Bu yüzden IPA'ya
       # kimliksiz (ad-hoc) bir imzayla yetkiler gömülür. Önce eklenti, sonra uygulama.
       - name: Yetkileri göm ve doğrula
         run: |

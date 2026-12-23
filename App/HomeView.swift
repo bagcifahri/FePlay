@@ -11,7 +11,7 @@ struct HomeView: View {
             List {
                 Section {
                     if store.inbox == nil {
-                        Text("Paylaşım alanına ulaşılamıyor. FePlay'i SideStore ile yeniden kurarken eklentileri koru.")
+                        Text("Paylaşım alanına ulaşılamıyor. FePlay'i AltStore ile yeniden kur ve eklentileri koru.")
                     } else if store.items.isEmpty {
                         Text("Henüz dosya yok. Dosyalar veya Fotoğraflar'da bir ses ya da video seç, Paylaş'a dokun ve FePlay'i seç.")
                     } else {

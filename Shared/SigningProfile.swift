@@ -2,10 +2,10 @@ import Foundation
 
 /// Uygulamaya gömülü izin dosyasından (embedded.mobileprovision) okunan bilgiler.
 ///
-/// SideStore uygulamayı imzalarken App Groups adının sonuna ekip kimliğini ekler.
+/// AltStore uygulamayı imzalarken App Groups adının sonuna ekip kimliğini ekler.
 /// Gerçek ad yalnızca bu dosyadan öğrenilebilir.
 ///
-/// Not: Buradaki bitiş tarihi bilerek okunmuyor. SideStore yenileme yaparken bu dosyayı
+/// Not: Buradaki bitiş tarihi bilerek okunmuyor. AltStore yenileme yaparken bu dosyayı
 /// değiştirmediği için tarih, ilk yenilemeden sonra yanlış olur.
 struct SigningProfile: Equatable {
     let appGroups: [String]

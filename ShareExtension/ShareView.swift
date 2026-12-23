@@ -55,7 +55,7 @@ struct ShareView: View {
         case .storageUnavailable:
             result(
                 title: "Dosya eklenemedi",
-                detail: "FePlay'in paylaşım alanına ulaşılamadı. Uygulamayı SideStore ile yeniden kurup eklentileri koru seçeneğini kullan.",
+                detail: "FePlay'in paylaşım alanına ulaşılamadı. FePlay'i AltStore ile yeniden kur ve eklentileri koru.",
                 symbol: "exclamationmark.triangle.fill"
             )
         }
