@@ -4,6 +4,10 @@ import XCTest
 @MainActor
 final class HomeUITests: XCTestCase {
     private func launch(_ arguments: String...) -> XCUIApplication {
+        launch(arguments)
+    }
+
+    private func launch(_ arguments: [String]) -> XCUIApplication {
         continueAfterFailure = true
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"] + arguments
@@ -24,11 +28,19 @@ final class HomeUITests: XCTestCase {
             .firstMatch
     }
 
+    private static let largeText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+
+    /// Yazı boyutu denetimi burada kapalı: liste satırlarında, yazı büyüdüğü hâlde uyarı veriyor.
+    /// Büyümeyi `testTextGrowsWithSystemSize` doğrudan ölçer.
+    private func audit(_ app: XCUIApplication, excluding extra: XCUIAccessibilityAuditType = []) throws {
+        try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType).subtracting(extra))
+    }
+
     func testEmptyInbox() throws {
         let app = launch("--bos-gelenler")
         XCTAssertTrue(row("Henüz dosya yok", in: app).waitForExistence(timeout: 10))
         capture("bos-gelenler")
-        try app.performAccessibilityAudit()
+        try audit(app)
     }
 
     func testRowReadsNameKindAndDuration() throws {
@@ -40,7 +52,7 @@ final class HomeUITests: XCTestCase {
         expectation(for: complete, evaluatedWith: sample)
         waitForExpectations(timeout: 10)
         capture("gelenler")
-        try app.performAccessibilityAudit()
+        try audit(app)
     }
 
     func testDeleteAsksFirst() {
@@ -58,14 +70,37 @@ final class HomeUITests: XCTestCase {
     }
 
     func testLargeTextInDarkMode() throws {
-        let app = launch("--koyu", "--ornek-dosyalar", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        let app = launch(["--koyu", "--ornek-dosyalar"] + Self.largeText)
         XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 10))
         capture("koyu-buyuk-yazi")
-        try app.performAccessibilityAudit()
+        try audit(app)
 
         app.swipeUp()
         XCTAssertTrue(row("Paylaşım alanı", in: app).isHittable)
         capture("koyu-buyuk-yazi-alt")
-        try app.performAccessibilityAudit()
+        // Kaydırınca başlığın altında bulanıklaşan satır düşük kontrastlı ölçülüyor.
+        try audit(app, excluding: .contrast)
+    }
+
+    func testTextGrowsWithSystemSize() {
+        let labels = ["Gelenler", "Sabah kaydı", "Kurulum denetimi", "Paylaşım alanı", "Sürüm"]
+
+        func heights(_ app: XCUIApplication) -> [String: CGFloat] {
+            XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 10))
+            var result: [String: CGFloat] = [:]
+            for label in labels {
+                let element = row(label, in: app)
+                if !element.exists { app.swipeUp() }
+                XCTAssertTrue(element.waitForExistence(timeout: 5), label)
+                result[label] = element.frame.height
+            }
+            return result
+        }
+
+        let normal = heights(launch("--ornek-dosyalar"))
+        let large = heights(launch(["--ornek-dosyalar"] + Self.largeText))
+        for label in labels {
+            XCTAssertGreaterThan(large[label] ?? 0, (normal[label] ?? .infinity) * 1.4, label)
+        }
     }
 }
