@@ -1,0 +1,123 @@
+name: FePlay
+
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: tr
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  FePlay:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+    dependencies:
+      - target: FePlayShare
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.feplay.player
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Generated/FePlay-Info.plist
+      properties:
+        CFBundleDisplayName: FePlay
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleLocalizations: [tr]
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements:
+      path: Generated/FePlay.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.feplay.player
+
+  FePlayShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.feplay.player.share
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Generated/FePlayShare-Info.plist
+      properties:
+        CFBundleDisplayName: FePlay
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleLocalizations: [tr]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionAttributes:
+            # Paylaşılanların içinde en az bir ses veya video varsa FePlay görünür.
+            NSExtensionActivationRule: >-
+              SUBQUERY(extensionItems, $item,
+              SUBQUERY($item.attachments, $attachment,
+              ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audiovisual-content"
+              ).@count >= 1).@count >= 1
+    entitlements:
+      path: Generated/FePlayShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.feplay.player
+
+  FePlayTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: FePlay
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.feplay.player.tests
+        GENERATE_INFOPLIST_FILE: true
+
+  FePlayUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: FePlay
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.feplay.player.uitests
+        GENERATE_INFOPLIST_FILE: true
+
+schemes:
+  FePlay:
+    build:
+      targets:
+        FePlay: all
+        FePlayTests: [test]
+        FePlayUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - FePlayTests
+        - FePlayUITests
+    archive:
+      config: Release

@@ -1,0 +1,10 @@
+# XcodeGen tarafından üretilir
+FePlay.xcodeproj/
+Generated/
+
+build/
+*.ipa
+*.xcresult
+DerivedData/
+.DS_Store
+.claude/
