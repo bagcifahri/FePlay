@@ -2,7 +2,7 @@
 
 iPhone 16 Plus ve iOS 27.3 için hazırlandı (23 Aralık 2026). Bir adım farklı görünürse ekranda yazanı bana söyle.
 
-**Neden SideStore değil?** SideStore'un ihtiyaç duyduğu LocalDevVPN, Aralık 2026'da App Store'dan kaldırıldı. Bu yalnızca Türkiye'ye özgü değil. Onun yerine AltStore Classic kullanıyoruz: telefonda VPN gerekmiyor, ama yenileme için bilgisayarın açık ve aynı Wi-Fi ağında olması gerekiyor.
+**Neden SideStore değil?** SideStore'un ihtiyaç duyduğu LocalDevVPN, Aralık 2026'da App Store'dan kaldırıldı. Bu yalnızca Türkiye'ye özgü değil. Onun yerine AltStore Classic kullanıyoruz: telefonda VPN gerekmiyor, ama yenileme için telefonun ara sıra bilgisayara bağlanması gerekiyor. Ortak Wi-Fi şart değil; kablo veya telefonun internet paylaşımı yeterli.
 
 LocalDevVPN'i App Store dışındaki sitelerden indirme.
 
@@ -12,16 +12,16 @@ LocalDevVPN'i App Store dışındaki sitelerden indirme.
 2. AltServer'ı indir: https://cdn.altstore.io/file/altstore/altinstaller.zip
 3. Zip dosyasını aç ve içindeki Setup.exe dosyasını çalıştır.
 4. Başlat menüsünde "AltServer" yaz ve "Yönetici olarak çalıştır" seçeneğini kullan.
-5. Windows güvenlik duvarı sorarsa özel ağlara izin ver. İzin vermezsen Wi-Fi ile yenileme çalışmaz.
+5. Windows güvenlik duvarı sorarsa özel ağlara izin ver. İzin vermezsen kablosuz yenileme çalışmaz.
 
 AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle ulaşmak için Windows ve B tuşlarına birlikte bas, ok tuşlarıyla AltServer'ı bul ve Enter'a bas. Simge görünmüyorsa "Gizli simgeleri göster" düğmesinin içindedir.
 
 ## Bölüm 2: Telefonu bağlama
 
-1. Telefonu ve bilgisayarı aynı Wi-Fi ağına bağla.
+1. Bilgisayarı internete bağla. Telefonunun Kişisel Erişim Noktası olabilir.
 2. Telefonun kilidini aç, kabloyla bilgisayara bağla. Sorarsa "Güven" de.
 3. iTunes'u aç ve Apple hesabınla giriş yap.
-4. iTunes'ta telefonunu seç, Özet bölümünde Wi-Fi üzerinden eşzamanlama seçeneğini işaretle ve uygula.
+4. iTunes'ta telefonunu seç, Özet bölümünde Wi-Fi üzerinden eşzamanlama seçeneğini işaretle ve uygula. Bu yalnızca kablosuz yenileme için gerekli; hep kablo kullanacaksan atlayabilirsin.
 
 ## Bölüm 3: AltStore'u kurma
 
@@ -33,7 +33,7 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 
 ## Bölüm 4: FePlay'i kurma
 
-1. AltServer bilgisayarda çalışıyor, telefon da aynı Wi-Fi'da veya kabloyla bağlı olsun.
+1. AltServer bilgisayarda çalışıyor, telefon da kabloyla bağlı olsun.
 2. Telefonda FePlay.ipa dosyasını indir: https://github.com/bagcifahri/FePlay/releases/download/deneme/FePlay.ipa
 3. AltStore'u aç, My Apps sekmesine geç, sol üstteki artı düğmesine bas ve dosyayı seç.
 4. Apple hesabı sorulursa aynı hesapla giriş yap.
@@ -51,14 +51,17 @@ Bu sürüm dosyaları henüz oynatmıyor. Oynatıcı Aşama 1'de geliyor.
 
 ## Bölüm 6: 7 günlük izni yenileme
 
-- **Otomatik:** AltStore ayarlarında "Background Refresh" açık olsun. AltStore hafta boyunca yenilemeyi kendisi dener. Bunun için AltServer çalışıyor ve telefon aynı Wi-Fi'da olmalı. AltServer'ı Windows ile birlikte açılacak şekilde ayarla.
-- **Elle:** AltStore'da My Apps sekmesinde "Refresh All" düğmesine bas.
+Ortak Wi-Fi yoksa iki yol var. Haftada bir kez, süre dolmadan yapmak yeterli; 5 veya 6 günde bir yaparsan payın kalır.
+
+- **Kabloyla (en güvenilir):** Bilgisayar internete bağlı ve AltServer açıkken telefonu kabloyla bağla. AltStore'da My Apps sekmesinde "Refresh All" düğmesine bas.
+- **Telefonun internet paylaşımıyla:** Bilgisayar telefonunun Kişisel Erişim Noktası'na bağlıyken ikisi aynı ağda sayılır. AltServer açıksa yine "Refresh All" düğmesine bas. Bulamazsa Windows'ta bu ağın türünü "Özel ağ" yap veya kablo kullan.
+- **Kendiliğinden:** AltStore ayarlarında "Background Refresh" açık olsun. Yukarıdaki bağlantılardan biri varken ve AltServer çalışırken AltStore yenilemeyi kendisi de dener. AltServer'ı Windows ile birlikte açılacak şekilde ayarla.
 - **Kestirmeler ile (isteğe bağlı):** AltStore ayarlarındaki "Add to Siri" seçeneğiyle oluşan kestirmeyi her gün çalışan bir otomasyona ekleyebilirsin.
-- **AltStore'un süresi dolarsa:** Silme. AltServer'dan "Install AltStore" seçeneğini yeniden kullan.
+- **Süre dolarsa:** Uygulamalar yenilenene kadar açılmaz. AltStore'u da FePlay'i de silme; silersen içindeki dosyalar gider. AltStore açılmıyorsa telefonu kabloyla bağlayıp AltServer'dan "Install AltStore" seçeneğini yeniden kullan, sonra "Refresh All" ile FePlay'i yenile.
 
 ## Sorun çıkarsa
 
-- **"Could not find AltServer":** AltServer'ın çalıştığını, iki cihazın aynı ağda olduğunu ve güvenlik duvarı iznini kontrol et. En kesin çözüm telefonu kabloyla bağlamak.
+- **"Could not find AltServer":** AltServer'ın çalıştığını, bilgisayarın telefonun internet paylaşımına bağlı olduğunu ve güvenlik duvarı iznini kontrol et. En kesin çözüm telefonu kabloyla bağlamak.
 - **Telefon AltServer'da görünmüyor:** iTunes'u aç, telefonun kilidini aç ve yeniden "Güven" de.
 - **iTunes ile ilgili hata:** AltStore'un kurulum sayfası Microsoft Store sürümünü öneriyor, sorun giderme sayfası ise Apple'ın sitesindeki sürümü. Şimdilik değiştirme, önce hatayı bana yaz.
 

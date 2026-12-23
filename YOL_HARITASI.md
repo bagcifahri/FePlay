@@ -34,7 +34,7 @@ Xcode proje dosyasını elle düzenlememek için XcodeGen kullanacağız: proje 
 ### Seçilen yol: AltStore Classic
 
 - Bilgisayarda AltServer, telefonda AltStore çalışır. Telefonda VPN gerekmez.
-- AltStore izni hafta boyunca arka planda yenilemeyi dener. Bunun için AltServer'ın açık, telefonun da aynı Wi-Fi ağında (veya USB ile bağlı) olması gerekir.
+- AltStore izni hafta boyunca arka planda yenilemeyi dener. Bunun için AltServer'ın açık, telefonun da ona ulaşabilmesi gerekir. Ortak Wi-Fi olmadığında yenileme kabloyla veya telefonun internet paylaşımı üzerinden yapılır.
 - Adımlar `KURULUM.md` dosyasında.
 - Son Windows sürümü AltServer 1.8.6, 10 Aralık 2026 tarihli. iOS 27.3 ile çalıştığına dair resmi bir açıklama bulunamadı; telefonda denenecek.
 
