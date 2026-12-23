@@ -1,6 +1,6 @@
 # FePlay
 
-iPhone için, VoiceOver ile eksiksiz kullanılabilen ses ve video oynatıcısı. Şu an Aşama 0'da: derleme, kurulum ve paylaşım menüsü deneniyor.
+iPhone için, VoiceOver ile eksiksiz kullanılabilen ses ve video oynatıcısı. Aşama 0 (derleme, kurulum, paylaşım menüsü) telefonda çalıştı; şu an Aşama 1'de, yani oynatıcıda.
 
 - [Yol haritası](YOL_HARITASI.md)
 - [Telefona kurulum rehberi](KURULUM.md)

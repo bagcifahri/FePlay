@@ -63,6 +63,7 @@ Ortak Wi-Fi yoksa iki yol var. Haftada bir kez, süre dolmadan yapmak yeterli; 5
 
 - **"Could not find AltServer":** AltServer'ın çalıştığını, bilgisayarın telefonun internet paylaşımına bağlı olduğunu ve güvenlik duvarı iznini kontrol et. En kesin çözüm telefonu kabloyla bağlamak.
 - **Telefon AltServer'da görünmüyor:** iTunes'u aç, telefonun kilidini aç ve yeniden "Güven" de.
+- **"AltServer could not find this device":** Kablo takılı olsa bile iTunes'un telefon hizmeti takılıp kalmış olabilir. Bilgisayarı yeniden başlat, iTunes'u aç, telefonu kabloyla tak, kilidini aç, sonra AltServer'ı çalıştırıp yeniden dene.
 - **iTunes ile ilgili hata:** AltStore'un kurulum sayfası Microsoft Store sürümünü öneriyor, sorun giderme sayfası ise Apple'ın sitesindeki sürümü. Şimdilik değiştirme, önce hatayı bana yaz.
 
 ## Kaynaklar

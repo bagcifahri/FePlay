@@ -198,7 +198,7 @@ Sırası isteğine göre belirlenir:
 
 ## 10. Riskler
 
-- **Paylaşım eklentisi telefonda çalışmazsa:** AltStore'un kaynak koduna göre eklenti ile uygulama arasındaki ortak alan destekleniyor, ama telefonda henüz denemedik. Faz 0'da denenecek. Olmazsa "Uygulamada aç" yolu kalır; Fotoğraflar için uygulama içi seçici kullanılır.
+- **Paylaşım eklentisi telefonda çalışmazsa:** AltStore'un kaynak koduna göre eklenti ile uygulama arasındaki ortak alan destekleniyor, ve 23 Aralık 2026'da telefonda çalıştığı görüldü. İleride bozulursa "Uygulamada aç" yolu kalır; Fotoğraflar için uygulama içi seçici kullanılır.
 - **Kurulum aracı bir gün çalışmaz olursa:** LocalDevVPN'de olduğu gibi bu araçlar ansızın kaldırılabiliyor. Büyük iOS güncellemelerini hemen kurma. Yedek yollar bölüm 3'te, kalıcı çözüm ücretli hesap.
 - **Mac'siz hata ayıklama daha yavaş:** Otomatik testler, GitHub'daki ekran görüntüleri ve uygulama içinden paylaşılabilen bir hata kaydıyla telafi edilecek.
 - **VLCKit uygulamanın boyutunu büyütür:** Bu yüzden sona bırakıldı.
