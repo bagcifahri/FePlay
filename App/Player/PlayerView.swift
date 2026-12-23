@@ -1,0 +1,168 @@
+import SwiftUI
+
+struct PlayerView: View {
+    let player: PlayerController
+
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @State private var showsControls = true
+
+    var body: some View {
+        ZStack {
+            if isVideoFullScreen {
+                fullScreenVideo
+            } else {
+                PlayerBackground(image: player.details.artwork)
+                standard
+            }
+        }
+        .foregroundStyle(.white)
+        .tint(.white)
+        .preferredColorScheme(.dark)
+        .statusBarHidden(isVideoFullScreen && !areControlsVisible)
+        .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
+        .accessibilityAction(.magicTap) { player.toggle() }
+        .accessibilityAction(.escape) { player.isPresented = false }
+    }
+
+    // MARK: Dikey düzen
+
+    private var standard: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 24) {
+                    closeButton.frame(maxWidth: .infinity, alignment: .leading)
+                    Spacer(minLength: 0)
+                    media(maxHeight: proxy.size.height * 0.42)
+                    Spacer(minLength: 0)
+                    titles
+                    if player.status == .failed {
+                        failureMessage
+                    } else {
+                        Scrubber(player: player)
+                    }
+                    TransportControls(player: player)
+                    options
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                .frame(minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    @ViewBuilder
+    private func media(maxHeight: CGFloat) -> some View {
+        if player.details.hasVideo {
+            VideoSurface(player: player.engine.videoPlayer)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .frame(maxHeight: maxHeight)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            Artwork(image: player.details.artwork, kind: player.current?.kind ?? .audio, cornerRadius: 24)
+                .frame(maxHeight: maxHeight)
+                .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
+        }
+    }
+
+    private var titles: some View {
+        VStack(spacing: 6) {
+            Text(player.current?.title ?? "")
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            if let artist = player.details.artist {
+                Text(artist).font(.headline)
+            }
+            if player.queue.count > 1 {
+                Text("\(player.index + 1) / \(player.queue.count)")
+                    .font(.subheadline)
+                    .accessibilityLabel("Sıradaki yeri: \(player.queue.count) dosyadan \(player.index + 1).")
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var failureMessage: some View {
+        Label("Bu dosya oynatılamıyor. Türü henüz desteklenmiyor veya dosya bozuk olabilir.", systemImage: "exclamationmark.triangle.fill")
+            .font(.headline)
+            .padding()
+            .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var options: some View {
+        HStack {
+            SpeedMenu(player: player)
+            Spacer()
+            RoutePicker().frame(width: 48, height: 48)
+        }
+    }
+
+    private var closeButton: some View {
+        Button { player.isPresented = false } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 20, weight: .bold))
+                .frame(width: 48, height: 48)
+                .background(.white.opacity(0.16), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Oynatıcıyı küçült")
+    }
+
+    // MARK: Yatay, tam ekran video
+
+    private var isVideoFullScreen: Bool {
+        verticalSizeClass == .compact && player.details.hasVideo
+    }
+
+    /// VoiceOver açıkken kontroller hiç kaybolmaz.
+    private var areControlsVisible: Bool { showsControls || isVoiceOverOn }
+
+    private var fullScreenVideo: some View {
+        ZStack {
+            VideoSurface(player: player.engine.videoPlayer)
+                .ignoresSafeArea()
+                .onTapGesture { showsControls.toggle() }
+                .accessibilityElement()
+                .accessibilityLabel("Kontrolleri göster")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { showsControls = true }
+                .accessibilityHidden(areControlsVisible)
+
+            if areControlsVisible {
+                VStack(spacing: 8) {
+                    HStack(alignment: .top) {
+                        closeButton
+                        titles
+                        SpeedMenu(player: player)
+                        RoutePicker().frame(width: 48, height: 48)
+                    }
+                    Spacer()
+                    TransportControls(player: player).frame(maxWidth: 520)
+                    Spacer()
+                    Scrubber(player: player)
+                }
+                .padding()
+                .background {
+                    Color.black.opacity(0.6).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .transition(.opacity)
+            }
+        }
+        .background(.black)
+        .animation(.easeInOut(duration: 0.2), value: areControlsVisible)
+        .task(id: HideTrigger(isPlaying: player.isPlaying, isVisible: showsControls)) {
+            guard player.isPlaying, showsControls else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { showsControls = false }
+        }
+    }
+
+    private struct HideTrigger: Equatable {
+        let isPlaying: Bool
+        let isVisible: Bool
+    }
+}

@@ -2,19 +2,18 @@ import SwiftUI
 
 @main
 struct FePlayApp: App {
-    @State private var store: InboxStore
+    @State private var model: AppModel
 
     init() {
-        let store = InboxStore(inbox: SharedStorage.inbox())
         #if DEBUG
-        UITestSupport.prepare(store.inbox)
+        UITestSupport.prepare(SharedStorage.inbox())
         #endif
-        _store = State(initialValue: store)
+        _model = State(initialValue: AppModel())
     }
 
     var body: some Scene {
         WindowGroup {
-            HomeView(store: store)
+            HomeView(model: model)
                 #if DEBUG
                 .preferredColorScheme(UITestSupport.colorScheme)
                 #endif

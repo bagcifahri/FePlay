@@ -1,0 +1,49 @@
+import SwiftUI
+
+struct Scrubber: View {
+    let player: PlayerController
+
+    /// Parmak çubuğun üzerindeyken gösterilen konum; bırakınca oraya gidilir.
+    @State private var dragged: Double?
+
+    var body: some View {
+        let end = max(player.duration, 1)
+        let shown = min(dragged ?? player.time, end)
+        VStack(spacing: 2) {
+            Slider(value: Binding(get: { shown }, set: { dragged = $0 }), in: 0...end) { isEditing in
+                guard !isEditing, let target = dragged else { return }
+                player.seek(to: target)
+                dragged = nil
+            }
+            HStack {
+                Text(TimeText.clock(shown))
+                Spacer()
+                Text("-" + TimeText.clock(player.duration - shown))
+            }
+            .font(.subheadline.monospacedDigit())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Zaman çubuğu")
+        .accessibilityValue("\(TimeText.spoken(player.time)), toplam \(TimeText.spoken(player.duration))")
+        .accessibilityAdjustableAction { direction in
+            let step = Self.accessibilityStep(for: player.duration)
+            switch direction {
+            case .increment: player.skip(step)
+            case .decrement: player.skip(-step)
+            @unknown default: break
+            }
+        }
+        .disabled(player.status != .ready)
+    }
+
+    /// Kısa dosyada ince, uzun dosyada geniş adımlar.
+    static func accessibilityStep(for duration: Double) -> Double {
+        switch duration {
+        case ..<120: 5
+        case ..<600: 10
+        case ..<3600: 30
+        case ..<7200: 60
+        default: 300
+        }
+    }
+}

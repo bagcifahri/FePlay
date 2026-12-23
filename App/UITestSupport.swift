@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import SwiftUI
 
 /// Arayüz testleri için Gelenler klasörünü bilinen bir duruma getirir.
@@ -10,15 +11,65 @@ enum UITestSupport {
     static func prepare(_ inbox: Inbox?) {
         let arguments = ProcessInfo.processInfo.arguments
         let wantsSamples = arguments.contains("--ornek-dosyalar")
-        guard let inbox, wantsSamples || arguments.contains("--bos-gelenler") else { return }
+        let wantsVideo = arguments.contains("--ornek-video")
+        guard let inbox, wantsSamples || wantsVideo || arguments.contains("--bos-gelenler") else { return }
 
         for item in (try? inbox.items()) ?? [] { try? inbox.remove(item) }
+        if wantsVideo {
+            let video = FileManager.default.temporaryDirectory.appending(path: "Deniz kıyısı.mp4")
+            try? FileManager.default.removeItem(at: video)
+            if (try? writeVideo(to: video, seconds: 20)) != nil { _ = try? inbox.add(copying: video) }
+        }
         guard wantsSamples else { return }
 
         let source = FileManager.default.temporaryDirectory.appending(path: "ornek.wav")
         try? silentWAV(seconds: 72).write(to: source)
         _ = try? inbox.add(copying: source, suggestedName: "Sabah kaydı")
         _ = try? inbox.add(copying: source, suggestedName: "Uzun adıyla satıra sığmayan bir röportajın ikinci bölümü")
+    }
+
+    /// Rengi değişen, sessiz bir video.
+    static func writeVideo(to url: URL, seconds: Int) throws {
+        let (width, height) = (640, 360)
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
+        ])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
+        ])
+        writer.add(input)
+        guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+        writer.startSession(atSourceTime: .zero)
+
+        let framesPerSecond = 5
+        for frame in 0..<(seconds * framesPerSecond) {
+            while !input.isReadyForMoreMediaData, writer.status == .writing { usleep(2000) }
+            guard let pool = adaptor.pixelBufferPool else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+            var buffer: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+            guard let buffer else { throw CocoaError(.fileWriteUnknown) }
+            CVPixelBufferLockBaseAddress(buffer, [])
+            let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+            let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+            for y in 0..<height {
+                for x in 0..<width {
+                    let pixel = base + y * rowBytes + x * 4
+                    pixel[0] = 200
+                    pixel[1] = UInt8(80 + y * 120 / height)
+                    pixel[2] = UInt8((x * 200 / width + frame) % 256)
+                    pixel[3] = 255
+                }
+            }
+            CVPixelBufferUnlockBaseAddress(buffer, [])
+            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(framesPerSecond)))
+        }
+        input.markAsFinished()
+        let finished = DispatchSemaphore(value: 0)
+        writer.finishWriting { finished.signal() }
+        finished.wait()
+        if writer.status != .completed { throw writer.error ?? CocoaError(.fileWriteUnknown) }
     }
 
     static func silentWAV(seconds: Int, sampleRate: Int = 8000) -> Data {

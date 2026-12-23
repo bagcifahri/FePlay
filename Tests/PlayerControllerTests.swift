@@ -1,0 +1,185 @@
+import AVFoundation
+import XCTest
+@testable import FePlay
+
+@MainActor
+private final class FakeEngine: PlaybackEngine {
+    var onEvent: ((PlaybackEvent) -> Void)?
+    var rate: Float = 1
+    var videoPlayer: AVPlayer?
+    var duration = 1000.0
+    private(set) var loaded: [(name: String, position: Double)] = []
+    private(set) var seeks: [Double] = []
+
+    func load(_ url: URL, startAt position: Double) { loaded.append((url.lastPathComponent, position)) }
+    func play() { onEvent?(.playing(true)) }
+    func pause() { onEvent?(.playing(false)) }
+    func seek(to position: Double) { seeks.append(position) }
+    func unload() {}
+    func becomeReady() { onEvent?(.ready(MediaDetails(duration: duration))) }
+}
+
+@MainActor
+private final class FakeSession: AudioSessionControlling {
+    var onInterruptionEnded: ((Bool) -> Void)?
+    var onOutputLost: (() -> Void)?
+    private(set) var isActive = false
+    func activate() { isActive = true }
+    func deactivate() { isActive = false }
+}
+
+@MainActor
+final class PlayerControllerTests: XCTestCase {
+    private let suite = "oynatici-testleri"
+    private var engine = FakeEngine()
+    private var session = FakeSession()
+
+    private func makePlayer(keepingData: Bool = false) -> PlayerController {
+        let defaults = UserDefaults(suiteName: suite)!
+        if !keepingData { defaults.removePersistentDomain(forName: suite) }
+        engine = FakeEngine()
+        session = FakeSession()
+        return PlayerController(engine: engine, session: session, defaults: defaults)
+    }
+
+    private func items(_ names: String...) -> [MediaItem] {
+        names.map { MediaItem(url: URL(filePath: "/yok/\($0)")) }
+    }
+
+    private func openReady(_ player: PlayerController, _ items: [MediaItem], at index: Int = 0) {
+        player.open(items, at: index)
+        engine.becomeReady()
+    }
+
+    func testOpeningStartsPlaying() {
+        let player = makePlayer()
+        player.open(items("a.mp3"))
+        XCTAssertEqual(player.status, .loading)
+        XCTAssertFalse(player.isPlaying)
+        engine.becomeReady()
+        XCTAssertEqual(player.status, .ready)
+        XCTAssertTrue(player.isPlaying)
+        XCTAssertTrue(player.isPresented)
+        XCTAssertTrue(session.isActive)
+    }
+
+    func testReopeningCurrentFileDoesNotRestart() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3"))
+        player.isPresented = false
+        player.open(items("a.mp3", "b.mp3"))
+        XCTAssertTrue(player.isPresented)
+        XCTAssertEqual(engine.loaded.count, 1)
+    }
+
+    func testAdvancesAtEndAndStopsAfterLast() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3"))
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "b")
+        engine.becomeReady()
+        XCTAssertTrue(player.isPlaying)
+
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "b")
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(player.time, 0)
+    }
+
+    func testPreviousRestartsFirstThenGoesBack() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3"), at: 1)
+        engine.onEvent?(.time(40))
+        player.previous()
+        XCTAssertEqual(player.current?.title, "b")
+        XCTAssertEqual(player.time, 0)
+        player.previous()
+        XCTAssertEqual(player.current?.title, "a")
+    }
+
+    func testChangingFileKeepsPausedState() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3"))
+        player.pause()
+        player.next()
+        engine.becomeReady()
+        XCTAssertFalse(player.isPlaying)
+    }
+
+    func testSkipStaysInsideFile() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        player.skip(-15)
+        XCTAssertEqual(player.time, 0)
+        player.skip(5000)
+        XCTAssertEqual(player.time, 1000)
+        XCTAssertEqual(engine.seeks, [0, 1000])
+    }
+
+    func testResumesLongFilesOnly() {
+        var player = makePlayer()
+        openReady(player, items("kitap.mp3"))
+        engine.onEvent?(.time(400))
+        player.close()
+
+        player = makePlayer(keepingData: true)
+        openReady(player, items("kitap.mp3"))
+        XCTAssertEqual(engine.loaded.last?.position, 400)
+        XCTAssertEqual(player.time, 400)
+        // Sonuna gelinen dosya bir dahaki sefere baştan başlar.
+        engine.onEvent?(.finished)
+
+        player = makePlayer(keepingData: true)
+        player.open(items("kitap.mp3"))
+        XCTAssertEqual(engine.loaded.last?.position, 0)
+
+        player = makePlayer()
+        engine.duration = 200
+        openReady(player, items("şarkı.mp3"))
+        engine.onEvent?(.time(100))
+        player.close()
+        player = makePlayer(keepingData: true)
+        player.open(items("şarkı.mp3"))
+        XCTAssertEqual(engine.loaded.last?.position, 0)
+    }
+
+    func testResumesAfterCallOnlyIfItWasPlaying() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        engine.onEvent?(.playing(false)) // Arama geldi; sistem durdurdu.
+        session.onInterruptionEnded?(true)
+        XCTAssertTrue(player.isPlaying)
+
+        player.pause()
+        session.onInterruptionEnded?(true)
+        XCTAssertFalse(player.isPlaying)
+    }
+
+    func testPausesWhenHeadphonesAreRemoved() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        session.onOutputLost?()
+        XCTAssertFalse(player.isPlaying)
+        session.onInterruptionEnded?(true)
+        XCTAssertFalse(player.isPlaying)
+    }
+
+    func testFailedFileCanBeSkipped() {
+        let player = makePlayer()
+        player.open(items("bozuk.mkv", "b.mp3"))
+        engine.onEvent?(.failed)
+        XCTAssertEqual(player.status, .failed)
+        player.next()
+        engine.becomeReady()
+        XCTAssertEqual(player.current?.title, "b")
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    func testRateIsRemembered() {
+        var player = makePlayer()
+        player.rate = 1.5
+        player = makePlayer(keepingData: true)
+        XCTAssertEqual(player.rate, 1.5)
+        XCTAssertEqual(engine.rate, 1.5)
+    }
+}
