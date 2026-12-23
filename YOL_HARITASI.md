@@ -11,7 +11,7 @@ iPhone'da yüklü ses ve video dosyalarını oynatan, VoiceOver ile eksiksiz kul
 1. Kod bu bilgisayarda yazılır ve GitHub'a gönderilir.
 2. Depodaki `.github/workflows/build.yml` dosyası, GitHub'ın Mac'inde derlemeyi başlatır. Depoya eklenmesi gereken "ayrı dosya" budur.
 3. GitHub testleri çalıştırır, ekran görüntüleri alır ve kurulabilir bir IPA dosyası üretir.
-4. IPA, iPhone'daki SideStore ile senin Apple hesabınla imzalanıp kurulur. Apple şifren GitHub'a hiç girilmez.
+4. IPA, iPhone'daki AltStore ile senin Apple hesabınla imzalanıp kurulur. Apple şifren GitHub'a hiç girilmez.
 
 Xcode proje dosyasını elle düzenlememek için XcodeGen kullanacağız: proje ayarları okunabilir bir `project.yml` dosyasında duracak, asıl proje dosyasını GitHub üretecek.
 
@@ -26,35 +26,28 @@ Xcode proje dosyasını elle düzenlememek için XcodeGen kullanacağız: proje 
 ### Ücretsiz Apple hesabının sınırları
 
 - Kurulan uygulamanın izni 7 günde dolar. Dolunca uygulama, izin yenilenene kadar açılmaz.
-- Aynı anda en fazla 3 uygulama kurulabilir. SideStore da bu sayıya dahildir.
+- Aynı anda en fazla 3 uygulama kurulabilir. AltStore da bu sayıya dahildir.
 - 7 günlük sürede en fazla 10 uygulama kimliği kullanılabilir. Paylaşım menüsü eklentisi de bir kimlik harcar, yani uygulamamız toplam 2 kimlik kullanır.
 - İhtiyacımız olan iki yetenek ücretsiz hesapta var: arka planda çalma (Background Modes) ve eklentiyle dosya paylaşma (App Groups).
 - iCloud, anlık bildirim (push) ve Siri yeteneği ücretsiz hesapta yok. Plan bunlara dayanmıyor.
 
-### Seçilen yol: SideStore
+### Seçilen yol: AltStore Classic
 
-- İlk kurulumda bir kez bilgisayar gerekir: Windows'a iTunes ve iloader kurulur, iPhone kabloyla bağlanır.
-- Sonraki yenilemeler telefonda yapılır. Wi-Fi ve LocalDevVPN uygulamasının açık olması gerekir. LocalDevVPN trafiği uzak bir sunucuya göndermez.
-- Telefonda ekran kilidi parolası ve Geliştirici Modu açık olmalıdır.
-- iPhone güncellemesinden sonra bilgisayarla yeniden eşleştirme gerekebilir.
+- Bilgisayarda AltServer, telefonda AltStore çalışır. Telefonda VPN gerekmez.
+- AltStore izni hafta boyunca arka planda yenilemeyi dener. Bunun için AltServer'ın açık, telefonun da aynı Wi-Fi ağında (veya USB ile bağlı) olması gerekir.
+- Adımlar `KURULUM.md` dosyasında.
+- Son Windows sürümü AltServer 1.8.6, 10 Aralık 2026 tarihli. iOS 27.3 ile çalıştığına dair resmi bir açıklama bulunamadı; telefonda denenecek.
 
-### Yenilemeyi otomatikleştirme
+**Plandan çıkarılan özellik:** Uygulamanın içinde "iznin bitmesine kalan gün" sayacı ve buna bağlı hatırlatma. Yenileme, uygulamanın içindeki izin dosyasını değiştirmiyor. Sayaç ilk yenilemeden sonra yanlış bilgi verirdi. Doğru süre AltStore'daki sayaçtadır.
 
-SideStore arka planda kendisi de yenilemeyi dener. Buna ek olarak Kestirmeler uygulamasında her gün çalışan bir otomasyon kurulur. Adımları `KURULUM.md` dosyasında.
+### Neden SideStore değil?
 
-Bu yöntem topluluk rehberlerine dayanıyor ve garantisi yok. iOS 27'de, SideStore kapalıyken "giriş yapılmadı" hatası verdiği bildirildi; bu yüzden otomasyon önce SideStore'u açacak.
+İlk seçimimiz SideStore'du, çünkü yenilemeyi bilgisayarsız yapabiliyor. Ama ihtiyaç duyduğu LocalDevVPN, Aralık 2026'da App Store'dan kaldırıldı (23 Aralık'ta Türkiye, ABD ve Almanya mağazalarında yok).
 
-**Plandan çıkarılan özellik:** Uygulamanın içinde "iznin bitmesine kalan gün" sayacı ve buna bağlı hatırlatma. SideStore yenileme yaparken uygulamanın içindeki izin dosyasını değiştirmiyor. Sayaç ilk yenilemeden sonra yanlış bilgi verirdi. Doğru süre SideStore'daki sayaçtadır.
+Yedek yollar, sırasıyla:
 
-### iOS 27.3 durumu (23 Aralık 2026)
-
-- SideStore için iOS 27.3'e özel resmi bir uyumluluk açıklaması bulunamadı.
-- Bir kullanıcı iPad'de 27.3 ile yenileme yapamadığını, aynı ayarlarla iPhone'da sorun olmadığını bildirdi.
-- Kasım sonundan beri Apple hesabıyla giriş hataları bildiriliyor. iloader 2.4.3 ve sonrası bunun için düzeltmeler içeriyor.
-
-### Yedek yol: AltStore Classic
-
-Yenileme için bilgisayarda AltServer'ın açık, telefonun da aynı Wi-Fi ağında (veya USB ile bağlı) olması gerekir. SideStore sorun çıkarırsa bunu deneriz, ama iOS 27.3 ile çalıştığını doğrulayan bir kaynak da bulunamadı.
+1. **Sideloadly:** Windows programı. iOS 27 ve sonrasını desteklediğini söylüyor, Wi-Fi ile otomatik yenileme yapıyor. Ortak dosya alanımızı (App Groups) koruyup korumadığı belgelerinde yazmıyor. Microsoft Store'daki iTunes ile çalışmıyor.
+2. **SideStore ve WireGuard:** WireGuard Türkiye mağazasında var. SideStore belgeleri bu yöntemi önermiyor, açık bir yenileme hatası var ve iOS 27'de çalıştığını doğrulayan bir kaynak bulunamadı.
 
 ### Ücretli geliştirici hesabı
 
@@ -121,7 +114,7 @@ En riskli kısım bu olduğu için en başta. Uygulama neredeyse boş olacak, am
 
 - GitHub deposu, `project.yml`, derleme dosyası, testler
 - Basit bir ekran ve paylaşım eklentisinin iskeleti
-- SideStore kurulumu ve Kestirmeler otomasyonu
+- AltStore kurulumu ve otomatik yenileme
 
 **Biter, eğer:** Uygulama telefonda açılıyor, paylaşım menüsünde görünüyor, eklentiden gelen dosyaya ulaşabiliyor ve izin en az bir kez yenilenmiş.
 
@@ -205,20 +198,25 @@ Sırası isteğine göre belirlenir:
 
 ## 10. Riskler
 
-- **Paylaşım eklentisi SideStore ile çalışmazsa:** SideStore'un kaynak koduna göre eklenti ile uygulama arasındaki ortak alan destekleniyor, ama telefonda henüz denemedik. Faz 0'da denenecek. Olmazsa "Uygulamada aç" yolu kalır; Fotoğraflar için uygulama içi seçici kullanılır.
-- **SideStore bir iOS güncellemesiyle bozulursa:** Büyük iOS güncellemelerini hemen kurma. Yedek yol AltStore Classic, kalıcı çözüm ücretli hesap.
+- **Paylaşım eklentisi telefonda çalışmazsa:** AltStore'un kaynak koduna göre eklenti ile uygulama arasındaki ortak alan destekleniyor, ama telefonda henüz denemedik. Faz 0'da denenecek. Olmazsa "Uygulamada aç" yolu kalır; Fotoğraflar için uygulama içi seçici kullanılır.
+- **Kurulum aracı bir gün çalışmaz olursa:** LocalDevVPN'de olduğu gibi bu araçlar ansızın kaldırılabiliyor. Büyük iOS güncellemelerini hemen kurma. Yedek yollar bölüm 3'te, kalıcı çözüm ücretli hesap.
 - **Mac'siz hata ayıklama daha yavaş:** Otomatik testler, GitHub'daki ekran görüntüleri ve uygulama içinden paylaşılabilen bir hata kaydıyla telafi edilecek.
 - **VLCKit uygulamanın boyutunu büyütür:** Bu yüzden sona bırakıldı.
 
 ## 11. Teknik notlar
 
-- IPA tamamen imzasız bırakılmamalı. SideStore, App Groups bilgisini uygulamanın imzasındaki yetkilerden okuyor; GitHub'da geçici (ad-hoc) imza ile yetkiler hem uygulamaya hem eklentiye gömülmeli.
-- SideStore uygulama grubunun adının sonuna ekip kimliğini ekliyor. Gerçek ad, uygulamadaki `embedded.mobileprovision` dosyasından okunuyor (`Shared/SigningProfile.swift`). AltStore'un `ALTAppGroups` anahtarını SideStore yazmıyor.
-- SideStore kurulumda eklentileri tutup tutmayacağını sorarsa eklenti tutulmalı.
+- IPA tamamen imzasız bırakılmamalı. AltStore ve SideStore, App Groups bilgisini uygulamanın imzasındaki yetkilerden okuyor; GitHub'da geçici (ad-hoc) imza ile yetkiler hem uygulamaya hem eklentiye gömülmeli.
+- İki araç da uygulama grubunun adının sonuna ekip kimliğini ekliyor. Gerçek ad, uygulamadaki `embedded.mobileprovision` dosyasından okunuyor (`Shared/SigningProfile.swift`).
+- Kurulum aracı eklentileri tutup tutmayacağını sorarsa eklenti tutulmalı.
 - `project.yml` ve kodda gerçek ad, e-posta veya Apple ekip kimliği bulunmamalı.
 
 ## 12. Kaynaklar
 
+- [AltStore Classic, Windows kurulumu](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)
+- [AltServer sürüm notları](https://faq.altstore.io/release-notes/altserver)
+- [LocalDevVPN'in kaldırılması](https://github.com/SideStore/SideStore/issues/1826)
+- [SideStore'un WireGuard yöntemi](https://docs.sidestore.io/docs/advanced/alternative)
+- [Sideloadly](https://sideloadly.io/faq.html)
 - [SideStore: iOS 27.3 iPad yenileme kaydı](https://github.com/SideStore/SideStore/issues/1847)
 - [SideStore: iOS 27 Kestirmeler hatası](https://github.com/SideStore/SideStore/issues/1584)
 - [iloader sürümleri](https://github.com/nab138/iloader/releases)
