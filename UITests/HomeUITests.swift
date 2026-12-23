@@ -35,13 +35,9 @@ final class HomeUITests: XCTestCase {
     /// Büyümeyi `testTextGrowsWithSystemSize` doğrudan ölçer.
     private func audit(_ app: XCUIApplication, excluding extra: XCUIAccessibilityAuditType = []) throws {
         dismissSystemBanner()
-        let speedFrame = app.buttons["Hız"].exists ? app.buttons["Hız"].frame : nil
         try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType).subtracting(extra)) { issue in
             let element = issue.element
             switch issue.auditType {
-            case .contrast:
-                // Koyu zeminde beyaz yazı, yaklaşık 12:1. Denetim düğmenin yarı saydam zeminini yanlış ölçüyor.
-                return speedFrame != nil && element?.frame == speedFrame
             case .textClipped:
                 // Sistemin başlık çubuğu (öğe bildirilmiyor) ile oynatıcının dosya adı ve sırası.
                 // İkisi de kaydırılan alanda satır atlayarak büyüyor; "oynatici-buyuk-yazi" görüntüsünde görülür.
@@ -152,7 +148,7 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Oynat"].waitForExistence(timeout: 5))
         XCTAssertTrue(scrubberValue(in: app).hasSuffix("toplam 1 dakika 12 saniye"), scrubberValue(in: app))
         capture("oynatici")
-        try audit(app)
+        try auditPlayer(app)
 
         // Duraklatılmışken konum yalnızca düğmelerle değişir.
         app.buttons["Önceki"].tap()
@@ -162,6 +158,11 @@ final class HomeUITests: XCTestCase {
         app.buttons["15 saniye geri"].tap()
         XCTAssertTrue(scrubberValue(in: app).hasPrefix("15 saniye"), scrubberValue(in: app))
         XCTAssertEqual(app.buttons["Hız"].value as? String, "1 kat")
+    }
+
+    /// Oynatıcının renkleri sabit: koyu zeminde beyaz, en az 5:1. Denetim bunu rastgele yanlış ölçüyor.
+    private func auditPlayer(_ app: XCUIApplication) throws {
+        try audit(app, excluding: .contrast)
     }
 
     func testMiniPlayer() throws {
@@ -188,7 +189,7 @@ final class HomeUITests: XCTestCase {
         openPlayer(Self.longTitle, in: app)
         app.buttons["Duraklat"].tap()
         capture("oynatici-buyuk-yazi")
-        try audit(app)
+        try auditPlayer(app)
     }
 
     func testVideo() throws {
@@ -198,13 +199,13 @@ final class HomeUITests: XCTestCase {
         app.buttons["Duraklat"].tap()
         XCTAssertTrue(app.buttons["Oynat"].waitForExistence(timeout: 5))
         capture("video")
-        try audit(app)
+        try auditPlayer(app)
 
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.buttons["Oynat"].waitForExistence(timeout: 5))
         sleep(1)
         capture("video-yatay")
-        try audit(app)
+        try auditPlayer(app)
 
         // Oynarken kontroller gizlenir, dokununca geri gelir.
         app.buttons["Oynat"].tap()

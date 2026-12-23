@@ -18,7 +18,7 @@ struct Scrubber: View {
             HStack {
                 Text(TimeText.clock(shown))
                 Spacer()
-                Text("-" + TimeText.clock(player.duration - shown))
+                Text("-" + TimeText.clock(player.duration.rounded(.down) - shown.rounded(.down)))
             }
             .font(.subheadline.monospacedDigit())
         }

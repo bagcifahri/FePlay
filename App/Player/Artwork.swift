@@ -47,7 +47,8 @@ struct PlayerBackground: View {
                 Color.clear
                     .overlay { Image(uiImage: image).resizable().scaledToFill().blur(radius: 60, opaque: true) }
                     .clipped()
-                Color.black.opacity(0.62)
+                // Bembeyaz kapakta bile beyaz yazının kontrastı en az 5:1 kalır.
+                Color.black.opacity(0.7)
             }
         }
         .ignoresSafeArea()
