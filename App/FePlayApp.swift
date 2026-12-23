@@ -15,6 +15,9 @@ struct FePlayApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView(store: store)
+                #if DEBUG
+                .preferredColorScheme(UITestSupport.colorScheme)
+                #endif
         }
     }
 }

@@ -58,9 +58,7 @@ final class HomeUITests: XCTestCase {
     }
 
     func testLargeTextInDarkMode() throws {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
-        let app = launch("--ornek-dosyalar", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        let app = launch("--koyu", "--ornek-dosyalar", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
         XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 10))
         capture("koyu-buyuk-yazi")
         try app.performAccessibilityAudit()

@@ -10,8 +10,8 @@ iPhone için, VoiceOver ile eksiksiz kullanılabilen ses ve video oynatıcısı.
 Mac gerekmez. `main` dalına gönderilen her değişiklikte `.github/workflows/build.yml` şunları yapar:
 
 1. XcodeGen ile `project.yml` dosyasından Xcode projesini üretir.
-2. Testleri ve erişilebilirlik denetimini çalıştırır, ekran görüntülerini alır.
-3. `FePlay.ipa` dosyasını derler ve "Deneme sürümü" olarak yayımlar.
+2. `FePlay.ipa` dosyasını derler ve "Deneme sürümü" olarak yayımlar.
+3. Testleri ve erişilebilirlik denetimini çalıştırır, ekran görüntülerini alır.
 
 ## Klasörler
 

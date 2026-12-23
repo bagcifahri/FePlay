@@ -1,8 +1,12 @@
 #if DEBUG
-import Foundation
+import SwiftUI
 
 /// Arayüz testleri için Gelenler klasörünü bilinen bir duruma getirir.
 enum UITestSupport {
+    static var colorScheme: ColorScheme? {
+        ProcessInfo.processInfo.arguments.contains("--koyu") ? .dark : nil
+    }
+
     static func prepare(_ inbox: Inbox?) {
         let arguments = ProcessInfo.processInfo.arguments
         let wantsSamples = arguments.contains("--ornek-dosyalar")

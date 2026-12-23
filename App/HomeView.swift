@@ -9,7 +9,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Gelenler") {
+                Section {
                     if store.inbox == nil {
                         Text("Paylaşım alanına ulaşılamıyor. FePlay'i SideStore ile yeniden kurarken eklentileri koru.")
                     } else if store.items.isEmpty {
@@ -24,11 +24,15 @@ struct HomeView: View {
                                 }
                         }
                     }
+                } header: {
+                    header("Gelenler")
                 }
 
-                Section("Kurulum denetimi") {
-                    LabeledContent("Paylaşım alanı", value: store.inbox == nil ? "Ulaşılamıyor" : "Çalışıyor")
-                    LabeledContent("Sürüm", value: Self.version)
+                Section {
+                    StatusRow(title: "Paylaşım alanı", value: store.inbox == nil ? "Ulaşılamıyor" : "Çalışıyor")
+                    StatusRow(title: "Sürüm", value: Self.version)
+                } header: {
+                    header("Kurulum denetimi")
                 }
             }
             .navigationTitle("FePlay")
@@ -51,6 +55,11 @@ struct HomeView: View {
         }
     }
 
+    /// Sistemin gri başlık rengi yeterli kontrastı vermiyor.
+    private func header(_ title: String) -> some View {
+        Text(title).foregroundStyle(Color.primary)
+    }
+
     private var isConfirmingDelete: Binding<Bool> {
         Binding(get: { itemToDelete != nil }, set: { if !$0 { itemToDelete = nil } })
     }
@@ -64,5 +73,29 @@ struct HomeView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "\(version) (\(build))"
+    }
+}
+
+/// Ad ve değeri yan yana, büyük yazıda alt alta gösterir; VoiceOver tek öğe olarak okur.
+private struct StatusRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(title)
+                Spacer(minLength: 16)
+                Text(value)
+            }
+            VStack(alignment: .leading) {
+                Text(title)
+                Text(value)
+            }
+        }
+        .font(.body)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
     }
 }
