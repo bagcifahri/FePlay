@@ -166,10 +166,15 @@ final class MediaEngineTests: XCTestCase {
         _ = try await open("ornek.mkv", at: 2)
         engine.rate = 2
         engine.boundary = 5
-        let start = Date.now
         engine.play()
+        // VLC'nin açılış süresi makineye göre değişir; hız, ilk konumdan sonra ölçülür.
+        try await wait("ilk konum") { !times.isEmpty }
+        let (start, position) = (Date.now, times[0])
         try await wait("sınır") { events.contains(.boundary) }
-        XCTAssertLessThan(Date.now.timeIntervalSince(start), 2.8, "iki kat hızda 3 saniye daha çabuk geçmeli")
+        XCTAssertEqual(times.last ?? 0, 5, accuracy: 1)
+        try await wait("ilerleme") { (times.last ?? 0) > 12 }
+        let speed = ((times.last ?? 0) - position) / Date.now.timeIntervalSince(start)
+        XCTAssertEqual(speed, 2, accuracy: 0.4)
     }
 
     func testBrokenFileFailsInBothEngines() async throws {
