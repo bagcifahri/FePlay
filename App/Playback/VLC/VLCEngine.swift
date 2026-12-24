@@ -6,14 +6,17 @@ import UIKit
 ///
 /// VLC, dosya bitince ya da arama gelince kaldığı yerden sürdürülemiyor. Bu yüzden konum burada tutulur;
 /// gerektiğinde dosya, `play()` ile o konumdan yeniden başlatılır.
+///
+/// Her başlatmada yeni bir `VLCMediaPlayer` kurulur: durdurulan oynatıcı, sesi ve görüntüyü kapatana dek
+/// kilitlidir; o sırada ona dokunmak uygulamayı dondurur.
 @MainActor
 final class VLCEngine: NSObject, PlaybackEngine {
     var onEvent: ((PlaybackEvent) -> Void)?
     var videoPlayer: AVPlayer? { nil }
     var videoView: UIView? { details?.hasVideo == true ? view : nil }
 
-    var rate: Float = 1 { didSet { if isStarted { player?.rate = rate } } }
-    var volume: Float = 1 { didSet { if isStarted, volume != oldValue { applyVolume() } } }
+    var rate: Float = 1 { didSet { player?.rate = rate } }
+    var volume: Float = 1 { didSet { if volume != oldValue { applyVolume() } } }
     var boundary: Double?
     var playsVideoInBackground = true
     var equalizer = EqualizerSettings() { didSet { if equalizer != oldValue { applyEqualizer() } } }
@@ -21,7 +24,10 @@ final class VLCEngine: NSObject, PlaybackEngine {
     /// VLC'nin ekolayzerinde sesi değiştirmeyen ön kazanç.
     private static let neutralGain = 12.0
 
+    private static let closingQueue = DispatchQueue(label: "app.feplay.vlc-kapatma", qos: .utility)
+
     private let view = UIView()
+    /// Yalnızca dosya VLC'de açıkken vardır. Yoksa `play()` onu `position`dan başlatır.
     private var player: VLCMediaPlayer?
     private var url: URL?
     private var details: MediaDetails?
@@ -31,10 +37,6 @@ final class VLCEngine: NSObject, PlaybackEngine {
     private var reportedPosition = 0.0
     /// Kullanıcının isteği; VLC'nin durumu buna sonradan yetişir.
     private var isPlaying = false
-    /// VLC'de açık bir dosya var mı? Yoksa `play()` onu `position`dan başlatır.
-    private var isStarted = false
-    /// VLC bu dosyayı açmaya başladı; önceki dosyadan geç gelen bildirimler böylece ayırt edilir.
-    private var hasOpened = false
     private var hasPlayed = false
     /// Sarma sürerken gelen eski konumlar zaman çubuğunu geri sıçratmasın.
     private var seek: (target: Double, date: Date)?
@@ -77,7 +79,6 @@ final class VLCEngine: NSObject, PlaybackEngine {
                 return
             }
             self.details = details
-            self.preparePlayer()
             self.onEvent?(.ready(details))
         }
     }
@@ -85,8 +86,8 @@ final class VLCEngine: NSObject, PlaybackEngine {
     func play() {
         guard details != nil else { return }
         isPlaying = true
-        if isStarted {
-            player?.play()
+        if let player {
+            player.play()
             // Kilit ekranından sürdürülmüş olabilir.
             if UIApplication.shared.applicationState == .background { hideVideo() }
         } else {
@@ -99,7 +100,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
         guard isPlaying else { return }
         isPlaying = false
         // Dosya henüz açılıyorsa VLC bunu yok sayar; açılınca yeniden denenir.
-        if isStarted { player?.pause() }
+        player?.pause()
         onEvent?(.playing(false))
     }
 
@@ -123,24 +124,19 @@ final class VLCEngine: NSObject, PlaybackEngine {
 
     // MARK: Başlatma ve durdurma
 
-    private func preparePlayer() {
-        guard player == nil else { return }
+    private func start() {
+        guard let url else { return }
         let player = VLCMediaPlayer()
         player.delegate = self
         player.drawable = view
         self.player = player
         applyEqualizer()
-    }
-
-    private func start() {
-        guard let url, let player else { return }
         let media = VLCMedia(url: url)
         if position > 0 { media.addOption(":start-time=\(String(format: "%.3f", position))") }
         if details?.hasVideo == true, UIApplication.shared.applicationState == .background {
             media.addOption(":no-video")
             isMissingVideo = true
         }
-        isStarted = true
         reportedPosition = position
         seek = nil
         player.media = media
@@ -149,20 +145,24 @@ final class VLCEngine: NSObject, PlaybackEngine {
     }
 
     private func stop() {
-        guard isStarted else { return }
-        isStarted = false
-        hasOpened = false
+        guard let player else { return }
+        self.player = nil
         hasPlayed = false
         isMissingVideo = false
         hiddenVideoTrack = nil
         seek = nil
-        player?.stop()
+        player.delegate = nil
+        player.stop()
+        // Oynatıcı silinirken kapanmasını bekler; bu, ana iş parçacığında olmamalı. Buradaki geçici
+        // başvurular bir saniyede bırakılmış olur ve sonuncusu arka planda kalır.
+        nonisolated(unsafe) let closing = Unmanaged.passRetained(player)
+        Self.closingQueue.asyncAfter(deadline: .now() + 1) { closing.release() }
     }
 
     /// Arama geldi ya da ses sistemi yeniden başladı. VLC'nin ses çıkışı bundan sonra susabildiği için
     /// dosya kapatılır; sonraki `play()` kaldığı yerden açar.
     private func suspend() {
-        guard isStarted else { return }
+        guard player != nil else { return }
         stop()
         guard isPlaying else { return }
         isPlaying = false
@@ -172,18 +172,15 @@ final class VLCEngine: NSObject, PlaybackEngine {
     // MARK: VLC'nin bildirimleri
 
     fileprivate func stateChanged() {
-        guard isStarted, let player else { return }
+        guard let player else { return }
         switch player.state {
-        case .opening:
-            hasOpened = true
         case .playing:
-            hasOpened = true
             becamePlaying()
-        case .ended where hasOpened:
+        case .ended:
             stop()
             isPlaying = false
             onEvent?(.finished)
-        case .error where hasOpened:
+        case .error:
             stop()
             isPlaying = false
             onEvent?(.failed)
@@ -205,7 +202,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
     }
 
     fileprivate func timeChanged() {
-        guard isStarted, hasPlayed, isPlaying, let milliseconds = player?.time.value?.doubleValue else { return }
+        guard hasPlayed, isPlaying, let milliseconds = player?.time.value?.doubleValue else { return }
         let time = max(0, milliseconds / 1000)
         if let seek {
             let isStale = abs(time - seek.target) > 1.5 && Date.now.timeIntervalSince(seek.date) < 1.5
@@ -262,7 +259,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
     // MARK: Arka plan
 
     private func enterBackground() {
-        guard isStarted, isPlaying, details?.hasVideo == true else { return }
+        guard player != nil, isPlaying, details?.hasVideo == true else { return }
         if playsVideoInBackground { hideVideo() } else { pause() }
     }
 
