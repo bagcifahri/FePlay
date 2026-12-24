@@ -48,7 +48,9 @@ class AppTestCase: XCTestCase {
                 return label.hasPrefix("Sıradaki yeri") || label == Self.longTitle || label == "Dersler"
             case .contrast:
                 // Sistem, sekme çubuğunun altına giren yazıyı soldurur; kaydırınca netleşir.
-                return (element?.frame.maxY ?? 0) > tabBarTop - 24
+                // Çubuğun arkasında tamamen kalan öğe hiç bildirilmiyor.
+                guard let element else { return tabBarTop < .infinity }
+                return element.frame.maxY > tabBarTop - 24
             default:
                 return false
             }
