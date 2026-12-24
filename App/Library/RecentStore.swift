@@ -25,7 +25,7 @@ final class RecentStore {
     }
 
     func record(_ item: MediaItem) {
-        guard !item.isInInbox, let bookmark = try? item.url.withSecurityScope({ try $0.bookmarkData() }) else { return }
+        guard !item.isListed, let bookmark = try? item.url.withSecurityScope({ try $0.bookmarkData() }) else { return }
         entries.removeAll { $0.id == item.fingerprint }
         entries.insert(
             RecentEntry(id: item.fingerprint, title: item.title, kind: item.kind, bookmark: bookmark, openedAt: .now),

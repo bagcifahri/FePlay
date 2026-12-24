@@ -29,6 +29,7 @@ struct MediaRow: View {
 
 struct InboxRow: View {
     let item: InboxItem
+    let isSaved: Bool
 
     private enum Playability: Equatable {
         case checking
@@ -53,6 +54,7 @@ struct InboxRow: View {
         case .unsupported: parts.append("bu tür henüz desteklenmiyor")
         }
         parts.append(item.size.formatted(.byteCount(style: .file)))
+        if isSaved { parts.append("kaydedildi") }
         return parts.joined(separator: ", ")
     }
 

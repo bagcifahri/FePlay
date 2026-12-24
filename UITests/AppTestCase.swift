@@ -1,0 +1,77 @@
+import XCTest
+
+/// Uygulamayı açma, ekran görüntüsü ve Apple'ın erişilebilirlik denetimi.
+@MainActor
+class AppTestCase: XCTestCase {
+    func launch(_ arguments: String...) -> XCUIApplication {
+        launch(arguments)
+    }
+
+    func launch(_ arguments: [String]) -> XCUIApplication {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"] + arguments
+        app.launch()
+        return app
+    }
+
+    func capture(_ name: String) {
+        dismissSystemBanner()
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func row(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", text))
+            .firstMatch
+    }
+
+    static let largeText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+
+    /// Yazı boyutu denetimi burada kapalı: liste satırlarında, yazı büyüdüğü hâlde uyarı veriyor.
+    /// Büyümeyi `testTextGrowsWithSystemSize` doğrudan ölçer.
+    func audit(_ app: XCUIApplication, excluding extra: XCUIAccessibilityAuditType = []) throws {
+        dismissSystemBanner()
+        try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType).subtracting(extra)) { issue in
+            let element = issue.element
+            switch issue.auditType {
+            case .textClipped:
+                // Sistemin başlık çubuğu (öğe bildirilmiyor) ile oynatıcının dosya adı ve sırası.
+                // İkisi de kaydırılan alanda satır atlayarak büyüyor; "oynatici-buyuk-yazi" görüntüsünde görülür.
+                guard let label = element?.label else { return true }
+                return label.hasPrefix("Sıradaki yeri") || label == Self.longTitle
+            default:
+                return false
+            }
+        }
+    }
+
+    static let longTitle = "Uzun adıyla satıra sığmayan bir röportajın ikinci bölümü"
+
+    /// Test telefonunun kendi bildirimleri ekranı kapatıp denetimi yanıltmasın.
+    func dismissSystemBanner() {
+        let banner = XCUIApplication(bundleIdentifier: "com.apple.springboard").otherElements["NotificationShortLookView"]
+        guard banner.exists else { return }
+        banner.swipeUp()
+        _ = banner.waitForNonExistence(timeout: 10)
+    }
+
+    func openPlayer(_ title: String, in app: XCUIApplication) {
+        let item = row(title, in: app)
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        item.tap()
+        XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 15), "Dosya kendiliğinden başlamadı")
+    }
+
+    func scrubberValue(in app: XCUIApplication) -> String {
+        row("Zaman çubuğu", in: app).value as? String ?? ""
+    }
+
+    /// Oynatıcının renkleri sabit: koyu zeminde beyaz, en az 5:1. Denetim bunu rastgele yanlış ölçüyor.
+    func auditPlayer(_ app: XCUIApplication) throws {
+        try audit(app, excluding: .contrast)
+    }
+}

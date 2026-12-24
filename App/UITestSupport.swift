@@ -12,8 +12,10 @@ enum UITestSupport {
         let arguments = ProcessInfo.processInfo.arguments
         let wantsSamples = arguments.contains("--ornek-dosyalar")
         let wantsVideo = arguments.contains("--ornek-video")
-        guard let inbox, wantsSamples || wantsVideo || arguments.contains("--bos-gelenler") else { return }
+        let wantsSaved = arguments.contains("--ornek-kayitlar")
+        guard let inbox, wantsSamples || wantsVideo || wantsSaved || arguments.contains("--bos-gelenler") else { return }
 
+        resetLibrary(addingSamples: wantsSaved)
         for item in (try? inbox.items()) ?? [] { try? inbox.remove(item) }
         if wantsVideo {
             let video = FileManager.default.temporaryDirectory.appending(path: "Deniz kıyısı.mp4")
@@ -26,6 +28,19 @@ enum UITestSupport {
         try? silentWAV(seconds: 72).write(to: source)
         _ = try? inbox.add(copying: source, suggestedName: "Sabah kaydı")
         _ = try? inbox.add(copying: source, suggestedName: "Uzun adıyla satıra sığmayan bir röportajın ikinci bölümü")
+    }
+
+    /// Kaydedilenler'i boşaltır, isteniyorsa örnekleri koyar. Uygulama onları listede olmayan dosyalar olarak bulur.
+    private static func resetLibrary(addingSamples: Bool) {
+        let files = LibraryFiles(directory: LibraryStore.defaultDirectory)
+        try? FileManager.default.removeItem(at: files.directory)
+        for key in [RootView.screenKey, LibraryStore.sortKey] { UserDefaults.standard.removeObject(forKey: key) }
+        guard addingSamples else { return }
+        for (index, name) in ["Birinci bölüm", "İkinci bölüm", "Üçüncü bölüm"].enumerated() {
+            let source = FileManager.default.temporaryDirectory.appending(path: "\(name).wav")
+            try? silentWAV(seconds: 60 + index).write(to: source)
+            _ = try? files.add(copying: source, id: UUID())
+        }
     }
 
     /// Rengi değişen, sessiz bir video.

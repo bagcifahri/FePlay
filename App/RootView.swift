@@ -1,0 +1,49 @@
+import SwiftUI
+
+/// Sekmeler ile her sekmede ortak olanlar: tam ekran oynatıcı, hata uyarısı, iki parmakla çift dokunma.
+struct RootView: View {
+    nonisolated static let screenKey = "sekme"
+
+    enum Screen: String { case inbox, saved }
+
+    @Bindable var model: AppModel
+
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(RootView.screenKey) private var screen = Screen.inbox
+
+    var body: some View {
+        TabView(selection: $screen) {
+            Tab("Gelenler", systemImage: "tray.and.arrow.down", value: Screen.inbox) { InboxView(model: model) }
+            Tab("Kaydedilenler", systemImage: "books.vertical", value: Screen.saved) { SavedView(model: model) }
+        }
+        .accessibilityAction(.magicTap) { model.player.toggle() }
+        .fullScreenCover(isPresented: Bindable(model.player).isPresented) {
+            PlayerView(player: model.player, library: model.library)
+        }
+        // Oynatıcı açıkken hatayı oynatıcının kendisi gösterir.
+        .errorAlert($model.errorMessage, isEnabled: !model.player.isPresented)
+        .onChange(of: scenePhase, initial: true) {
+            switch scenePhase {
+            // Dosyalar uygulama arka plandayken eklentiden gelir.
+            case .active: model.inbox.refresh()
+            case .background: model.player.savePosition()
+            default: break
+            }
+        }
+        .task { await model.library.loadMissingDurations() }
+    }
+}
+
+extension View {
+    func errorAlert(_ message: Binding<String?>, isEnabled: Bool = true) -> some View {
+        let isPresented = Binding(
+            get: { isEnabled && message.wrappedValue != nil },
+            set: { if !$0 { message.wrappedValue = nil } }
+        )
+        return alert("Bir sorun oluştu", isPresented: isPresented) {
+            Button("Tamam") {}
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
+    }
+}

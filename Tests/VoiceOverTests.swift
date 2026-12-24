@@ -14,10 +14,12 @@ final class VoiceOverTests: XCTestCase {
         let player = PlayerController(engine: engine, session: FakeSession(), defaults: defaults)
         player.open([MediaItem(url: URL(filePath: "/yok/a.mp3"))])
         engine.becomeReady()
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = LibraryStore(directory: folder, defaults: defaults)
 
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: PlayerView(player: player))
+        window.rootViewController = UIHostingController(rootView: PlayerView(player: player, library: library))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         try await Task.sleep(for: .seconds(1))

@@ -184,6 +184,44 @@ final class PlayerControllerTests: XCTestCase {
         XCTAssertFalse(player.isPlaying)
     }
 
+    func testReplacedFileIsLoadedAgain() throws {
+        let path = NSTemporaryDirectory() + "\(UUID().uuidString).mp3"
+        // URL dosya boyutunu bir süre aklında tutar; her seferinde yenisi kurulur.
+        var url: URL { URL(filePath: path) }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let player = makePlayer()
+        try Data("eski".utf8).write(to: url)
+        openReady(player, [MediaItem(url: url)])
+        try Data("daha yeni".utf8).write(to: url)
+        player.open([MediaItem(url: url)])
+        XCTAssertEqual(engine.loaded.count, 2)
+    }
+
+    func testRemovingFilesFromQueue() {
+        let player = makePlayer()
+        let all = items("a.mp3", "b.mp3", "c.mp3")
+        openReady(player, all, at: 1)
+        player.remove([all[0].url])
+        XCTAssertEqual(player.current?.title, "b")
+        XCTAssertEqual(player.queue.map(\.title), ["b", "c"])
+        XCTAssertTrue(player.isPlaying)
+        XCTAssertEqual(engine.loaded.count, 1)
+
+        player.remove([all[1].url])
+        XCTAssertNil(player.current)
+        XCTAssertFalse(player.isPresented)
+    }
+
+    func testRenamingDoesNotRestartPlayback() {
+        let player = makePlayer()
+        let all = items("a.mp3")
+        openReady(player, all)
+        player.rename(all[0].url, to: "Yeni ad")
+        XCTAssertEqual(player.current?.title, "Yeni ad")
+        player.open(all)
+        XCTAssertEqual(engine.loaded.count, 1)
+    }
+
     func testFailedFileCanBeSkipped() {
         let player = makePlayer()
         player.open(items("bozuk.mkv", "b.mp3"))

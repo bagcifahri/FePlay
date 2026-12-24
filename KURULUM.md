@@ -48,6 +48,7 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 5. VoiceOver ile bir dosyanın üzerindeyken yukarı veya aşağı kaydırarak "Sil" eylemini bul.
 
 6. Dosyaya çift dokunarak oynatıcıyı aç. İki parmakla çift dokunmak çalar veya duraklatır, iki parmakla Z çizmek oynatıcıyı küçültür.
+7. Oynatıcıda "Kaydedilenlere ekle" düğmesine bas. Dosya Kaydedilenler sekmesinde görünmeli.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

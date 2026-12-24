@@ -16,21 +16,23 @@ struct MediaItem: Identifiable, Equatable, Sendable {
     }
 
     let url: URL
-    let title: String
+    var title: String
     let kind: Kind
     let size: Int64
-    /// Gelenler'deki dosyalar zaten listede durduğu için Son Açılanlar'a eklenmez.
-    let isInInbox: Bool
+    /// Gelenler'deki ve Kaydedilenler'deki dosyalar zaten listede durduğu için Son Açılanlar'a eklenmez.
+    let isListed: Bool
 
     var id: URL { url }
 
     /// Aynı dosyayı, farklı bir yerden açılsa bile tanımak için.
-    var fingerprint: String { "\(url.lastPathComponent)|\(size)" }
+    var fingerprint: String { Self.fingerprint(fileName: url.lastPathComponent, size: size) }
 
-    init(url: URL, isInInbox: Bool = false) {
+    static func fingerprint(fileName: String, size: Int64) -> String { "\(fileName)|\(size)" }
+
+    init(url: URL, title: String? = nil, isListed: Bool = false) {
         self.url = url
-        self.isInInbox = isInInbox
-        title = url.deletingPathExtension().lastPathComponent
+        self.isListed = isListed
+        self.title = title ?? url.deletingPathExtension().lastPathComponent
         kind = Kind(fileExtension: url.pathExtension)
         size = url.withSecurityScope { url in
             Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)

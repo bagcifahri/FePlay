@@ -2,10 +2,10 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct HomeView: View {
-    @Bindable var model: AppModel
+/// Paylaşılan dosyalar, son açılanlar ve dosya açma.
+struct InboxView: View {
+    let model: AppModel
 
-    @Environment(\.scenePhase) private var scenePhase
     @State private var itemToDelete: InboxItem?
     @State private var isPickingFiles = false
     @State private var isPickingPhotos = false
@@ -23,7 +23,7 @@ struct HomeView: View {
                     header("Kurulum denetimi")
                 }
             }
-            .navigationTitle("FePlay")
+            .navigationTitle("Gelenler")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { openMenu }
             }
@@ -35,8 +35,6 @@ struct HomeView: View {
                 }
             }
         }
-        .accessibilityAction(.magicTap) { model.player.toggle() }
-        .fullScreenCover(isPresented: Bindable(model.player).isPresented) { PlayerView(player: model.player) }
         .fileImporter(
             isPresented: $isPickingFiles,
             allowedContentTypes: [.audiovisualContent],
@@ -57,24 +55,11 @@ struct HomeView: View {
             pickedPhotos = []
             Task { await model.openPhotos(selection) }
         }
-        .onChange(of: scenePhase, initial: true) {
-            switch scenePhase {
-            // Dosyalar uygulama arka plandayken eklentiden gelir.
-            case .active: model.inbox.refresh()
-            case .background: model.player.savePosition()
-            default: break
-            }
-        }
         .alert("Dosya silinsin mi?", isPresented: isConfirmingDelete, presenting: itemToDelete) { item in
             Button("Sil", role: .destructive) { model.delete(item) }
             Button("Vazgeç", role: .cancel) {}
         } message: { item in
             Text("\(item.name) FePlay'den silinecek. Özgün dosyan etkilenmez.")
-        }
-        .alert("Bir sorun oluştu", isPresented: isShowingError) {
-            Button("Tamam") {}
-        } message: {
-            Text(model.errorMessage ?? model.inbox.errorMessage ?? "")
         }
     }
 
@@ -95,8 +80,14 @@ struct HomeView: View {
                 Text("Henüz dosya yok. Başka bir uygulamada bir ses ya da video seçip FePlay ile paylaş. Paylaşmadan dinlemek veya izlemek için yukarıdaki Dosya aç düğmesini kullan.")
             } else {
                 ForEach(Array(model.inbox.items.enumerated()), id: \.element.id) { index, item in
-                    Button { model.openInbox(at: index) } label: { InboxRow(item: item) }
+                    let fingerprint = MediaItem.fingerprint(fileName: item.url.lastPathComponent, size: item.size)
+                    let isSaved = model.library.isSaved(fingerprint, at: item.url)
+                    Button { model.openInbox(at: index) } label: { InboxRow(item: item, isSaved: isSaved) }
                         .buttonStyle(.plain)
+                        .task(id: item.url) { await model.library.verify(fingerprint, at: item.url) }
+                        .swipeActions(edge: .leading) {
+                            if !isSaved { saveButton { model.save(item) } }
+                        }
                         .swipeActions {
                             // Onay beklediği için .destructive değil; yoksa satır hemen kaybolur.
                             Button("Sil", systemImage: "trash") { itemToDelete = item }
@@ -104,22 +95,25 @@ struct HomeView: View {
                         }
                 }
             }
-        } header: {
-            header("Gelenler")
         }
     }
 
     private var recentsSection: some View {
         Section {
             ForEach(model.recents.entries) { entry in
+                let isSaved = model.library.isSaved(entry.id)
                 Button { model.openRecent(entry) } label: {
                     MediaRow(
                         title: entry.title,
                         kind: entry.kind,
                         detail: "\(entry.kind.name), \(entry.openedAt.formatted(date: .long, time: .shortened))"
+                            + (isSaved ? ", kaydedildi" : "")
                     )
                 }
                 .buttonStyle(.plain)
+                .swipeActions(edge: .leading) {
+                    if !isSaved { saveButton { model.save(entry) } }
+                }
                 .swipeActions {
                     Button("Listeden Çıkar", systemImage: "minus.circle") { model.recents.remove(entry) }
                         .tint(.red)
@@ -130,6 +124,10 @@ struct HomeView: View {
         }
     }
 
+    private func saveButton(_ action: @escaping () -> Void) -> some View {
+        Button("Kaydedilenlere Ekle", systemImage: "square.and.arrow.down", action: action).tint(.accentColor)
+    }
+
     /// Sistemin gri başlık rengi yeterli kontrastı vermiyor.
     private func header(_ title: String) -> some View {
         Text(title).foregroundStyle(Color.primary)
@@ -137,13 +135,6 @@ struct HomeView: View {
 
     private var isConfirmingDelete: Binding<Bool> {
         Binding(get: { itemToDelete != nil }, set: { if !$0 { itemToDelete = nil } })
-    }
-
-    private var isShowingError: Binding<Bool> {
-        Binding(
-            get: { model.errorMessage != nil || model.inbox.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil; model.inbox.errorMessage = nil } }
-        )
     }
 
     private static var version: String {

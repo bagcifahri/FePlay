@@ -1,0 +1,354 @@
+import SwiftUI
+
+/// Kaydedilenler sekmesi. Klasörler aynı listenin içeriği süzülmüş hâlidir.
+struct SavedView: View {
+    let model: AppModel
+
+    var body: some View {
+        NavigationStack {
+            SavedList(model: model, folderID: nil)
+                .navigationDestination(for: FolderRoute.self) { SavedList(model: model, folderID: $0.id) }
+        }
+    }
+}
+
+/// Listenin seçim türünden (`UUID`) farklı olmalı; yoksa bağlantı açılmak yerine satırı seçebilir.
+private struct FolderRoute: Hashable {
+    let id: UUID
+}
+
+struct SavedList: View {
+    let model: AppModel
+    let folderID: UUID?
+
+    /// Ad sorulan işler.
+    private enum Naming {
+        case file(SavedItem), folder(SavedFolder), newFolder
+
+        var title: String {
+            switch self {
+            case .file: "Yeniden adlandır"
+            case .folder: "Klasörü yeniden adlandır"
+            case .newFolder: "Yeni klasör"
+            }
+        }
+    }
+
+    @State private var editMode = EditMode.inactive
+    @State private var selection: Set<UUID> = []
+    @State private var search = ""
+    @State private var naming: Naming?
+    @State private var name = ""
+    @State private var filesToDelete: [SavedItem] = []
+    @State private var folderToDelete: SavedFolder?
+    @State private var moving: MoveRequest?
+    @State private var sharing: ShareRequest?
+
+    private var library: LibraryStore { model.library }
+    private var isEditing: Bool { editMode.isEditing }
+    private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var body: some View {
+        withSheets(withAlerts(list(library.visible(in: folderID, search: search))))
+    }
+
+    private func list(_ files: [SavedItem]) -> some View {
+        List(selection: $selection) {
+            if folderID == nil, !isSearching, !library.folders.isEmpty { folderSection }
+            fileSection(files)
+        }
+        .environment(\.editMode, $editMode)
+        .navigationTitle(library.folder(folderID)?.name ?? "Kaydedilenler")
+        .navigationBarBackButtonHidden(isEditing)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Dosya ara")
+        .toolbar { toolbar(files) }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                if isEditing { selectionBar(files.filter { selection.contains($0.id) }) }
+                MiniPlayer(player: model.player)
+            }
+        }
+    }
+
+    private func withAlerts(_ content: some View) -> some View {
+        content
+            .alert(naming?.title ?? "", isPresented: isPresent($naming), presenting: naming) { naming in
+                TextField("Ad", text: $name)
+                Button("Kaydet") { finish(naming) }
+                Button("Vazgeç", role: .cancel) {}
+            }
+            .alert(
+                filesToDelete.count > 1 ? "\(filesToDelete.count) dosya silinsin mi?" : "Dosya silinsin mi?",
+                isPresented: Binding(get: { !filesToDelete.isEmpty }, set: { if !$0 { filesToDelete = [] } }),
+                presenting: filesToDelete
+            ) { items in
+                Button("Sil", role: .destructive) { delete(items) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: { items in
+                let subject = items.count == 1 ? "\(items[0].title) FePlay'den" : "Seçilen dosyalar FePlay'den"
+                Text("\(subject) silinecek. Başka yerde kopyası yoksa geri getirilemez.")
+            }
+            .alert("Klasör silinsin mi?", isPresented: isPresent($folderToDelete), presenting: folderToDelete) { folder in
+                Button("Sil", role: .destructive) { library.deleteFolder(folder.id) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: { folder in
+                Text("\(folder.name) klasörü silinecek. İçindeki dosyalar silinmez, ana listeye taşınır.")
+            }
+    }
+
+    private func withSheets(_ content: some View) -> some View {
+        content
+            .sheet(item: $moving) { request in
+                MoveSheet(library: library, request: request) { endEditing() }
+            }
+            .sheet(item: $sharing) { request in
+                ShareSheet(urls: request.urls) { sharing = nil }
+                    .presentationDetents([.medium, .large])
+                    .ignoresSafeArea()
+            }
+    }
+
+    // MARK: Klasörler
+
+    private var folderSection: some View {
+        Section {
+            ForEach(library.folders) { folder in
+                NavigationLink(value: FolderRoute(id: folder.id)) {
+                    FolderRow(name: folder.name, count: library.count(in: folder.id))
+                }
+                .selectionDisabled()
+                .swipeActions {
+                    Button("Sil", systemImage: "trash") { folderToDelete = folder }.tint(.red)
+                }
+                .contextMenu {
+                    renameButton(folder)
+                    Button("Sil", systemImage: "trash", role: .destructive) { folderToDelete = folder }
+                }
+                .accessibilityActions { renameButton(folder) }
+            }
+        } header: {
+            header("Klasörler")
+        }
+    }
+
+    private func renameButton(_ folder: SavedFolder) -> some View {
+        Button("Yeniden Adlandır", systemImage: "pencil") { ask(.folder(folder), suggesting: folder.name) }
+    }
+
+    // MARK: Dosyalar
+
+    private func fileSection(_ files: [SavedItem]) -> some View {
+        Section {
+            if files.isEmpty {
+                Text(emptyText).selectionDisabled()
+            }
+            ForEach(files) { item in
+                row(item, in: files)
+                    .swipeActions {
+                        // Onay beklediği için .destructive değil; yoksa satır hemen kaybolur.
+                        Button("Sil", systemImage: "trash") { filesToDelete = [item] }.tint(.red)
+                    }
+                    .contextMenu {
+                        if !isEditing {
+                            fileActions(item)
+                            moveActions(item, in: files)
+                            Button("Sil", systemImage: "trash", role: .destructive) { filesToDelete = [item] }
+                        }
+                    }
+                    // Sil, kaydırma düğmesinden kendiliğinden gelir.
+                    .accessibilityActions {
+                        fileActions(item)
+                        moveActions(item, in: files)
+                    }
+            }
+            .onMove(perform: isEditing && !isSearching ? { library.move(files, from: $0, to: $1) } : nil)
+        } header: {
+            // Klasör yokken başlık yalnızca ekran adını yineler.
+            if folderID == nil, !isSearching, !library.folders.isEmpty { header("Dosyalar") }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: SavedItem, in files: [SavedItem]) -> some View {
+        let label = MediaRow(title: item.title, kind: item.kind, detail: detail(item))
+        if isEditing {
+            // Dokunmayı liste yönetir; VoiceOver'ın çift dokunuşu burada açıkça karşılanır.
+            label
+                .accessibilityAddTraits(selection.contains(item.id) ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { selection.formSymmetricDifference([item.id]) }
+        } else {
+            Button { model.openSaved(files, at: item.id) } label: { label }.buttonStyle(.plain)
+        }
+    }
+
+    private func detail(_ item: SavedItem) -> String {
+        var parts = [item.kind.name]
+        if let duration = item.duration { parts.append(TimeText.spoken(duration.rounded())) }
+        parts.append(item.size.formatted(.byteCount(style: .file)))
+        if isSearching, folderID == nil, let folder = library.folder(item.folderID) {
+            parts.append("\(folder.name) klasöründe")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private var emptyText: String {
+        if isSearching { return "Aramaya uyan dosya yok." }
+        if folderID != nil { return "Bu klasör boş. Bir dosyayı buraya koymak için dosyanın Klasöre Taşı eylemini kullan." }
+        if !library.folders.isEmpty { return "Ana listede dosya yok." }
+        return "Henüz kaydedilen dosya yok. Bir dosyayı açıp oynatıcıdaki Kaydedilenlere ekle düğmesine bas; kopyası burada kalır."
+    }
+
+    @ViewBuilder
+    private func fileActions(_ item: SavedItem) -> some View {
+        Button("Yeniden Adlandır", systemImage: "pencil") { ask(.file(item), suggesting: item.title) }
+        Button("Paylaş", systemImage: "square.and.arrow.up") { share([item]) }
+        Button("Klasöre Taşı", systemImage: "folder") { moving = MoveRequest(ids: [item.id], from: item.folderID) }
+    }
+
+    @ViewBuilder
+    private func moveActions(_ item: SavedItem, in files: [SavedItem]) -> some View {
+        if !isSearching {
+            if item.id != files.first?.id {
+                Button("Yukarı Taşı", systemImage: "arrow.up") { move(item, .up, in: files) }
+            }
+            if item.id != files.last?.id {
+                Button("Aşağı Taşı", systemImage: "arrow.down") { move(item, .down, in: files) }
+            }
+            if item.id != files.first?.id {
+                Button("En Başa Taşı", systemImage: "arrow.up.to.line") { move(item, .top, in: files) }
+            }
+        }
+    }
+
+    // MARK: Çubuklar
+
+    @ToolbarContentBuilder
+    private func toolbar(_ files: [SavedItem]) -> some ToolbarContent {
+        if isEditing {
+            ToolbarItem(placement: .topBarLeading) {
+                let all = Set(files.map(\.id))
+                let isAllSelected = !all.isEmpty && all.isSubset(of: selection)
+                Button(isAllSelected ? "Seçimi Kaldır" : "Tümünü Seç") { selection = isAllSelected ? [] : all }
+                    .disabled(files.isEmpty)
+            }
+        } else {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Sıralama", selection: Bindable(library).sort) {
+                        ForEach(SavedSort.allCases) { Text($0.title).tag($0) }
+                    }
+                    if folderID == nil {
+                        Button("Yeni Klasör", systemImage: "folder.badge.plus") { ask(.newFolder, suggesting: "") }
+                    }
+                } label: {
+                    Label("Sıralama ve klasör", systemImage: "ellipsis")
+                }
+            }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button(isEditing ? "Bitti" : "Düzenle") {
+                if isEditing { endEditing() } else { withAnimation { editMode = .active } }
+            }
+            .disabled(files.isEmpty && !isEditing)
+        }
+    }
+
+    private func selectionBar(_ selected: [SavedItem]) -> some View {
+        HStack(spacing: 4) {
+            Text(selected.isEmpty ? "Dosya seç" : "\(selected.count) dosya seçildi")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                barButton("Paylaş", "square.and.arrow.up") { share(selected) }
+                barButton("Klasöre taşı", "folder") {
+                    moving = MoveRequest(ids: Set(selected.map(\.id)), from: folderID)
+                }
+                barButton("Sil", "trash") { filesToDelete = selected }
+            }
+            .disabled(selected.isEmpty)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 12)
+    }
+
+    private func barButton(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
+    }
+
+    /// Sistemin gri başlık rengi yeterli kontrastı vermiyor.
+    private func header(_ title: String) -> some View {
+        Text(title).foregroundStyle(Color.primary)
+    }
+
+    // MARK: İşler
+
+    private func ask(_ next: Naming, suggesting suggestion: String) {
+        name = suggestion
+        naming = next
+    }
+
+    private func finish(_ naming: Naming) {
+        switch naming {
+        case let .file(item): model.renameSaved(item, to: name)
+        case let .folder(folder): library.renameFolder(folder.id, to: name)
+        case .newFolder: library.addFolder(name)
+        }
+    }
+
+    private func move(_ item: SavedItem, _ step: LibraryStore.MoveStep, in files: [SavedItem]) {
+        let position = withAnimation { library.move(item.id, step, in: files) }
+        guard let position else { return }
+        Announcer.say("\(item.title), \(position + 1). sırada")
+    }
+
+    private func share(_ items: [SavedItem]) {
+        Task {
+            if let urls = await library.prepareForSharing(items) { sharing = ShareRequest(urls: urls) }
+        }
+    }
+
+    private func delete(_ items: [SavedItem]) {
+        withAnimation { model.deleteSaved(Set(items.map(\.id))) }
+        selection = []
+        if library.visible(in: folderID, search: search).isEmpty { endEditing() }
+    }
+
+    private func endEditing() {
+        withAnimation { editMode = .inactive }
+        selection = []
+    }
+
+    private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+}
+
+private struct FolderRow: View {
+    let name: String
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "folder.fill")
+                .font(.title3)
+                .foregroundStyle(.tint)
+                .frame(minWidth: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.headline)
+                Text(count == 0 ? "Boş klasör" : "Klasör, \(count) dosya").font(.subheadline)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}

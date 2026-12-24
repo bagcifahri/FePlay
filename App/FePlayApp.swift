@@ -13,7 +13,7 @@ struct FePlayApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView(model: model)
+            RootView(model: model)
                 #if DEBUG
                 .preferredColorScheme(UITestSupport.colorScheme)
                 #endif

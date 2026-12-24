@@ -60,7 +60,7 @@ final class PlaybackFilesTests: XCTestCase {
         let store = RecentStore(directory: root)
         store.record(MediaItem(url: file))
         store.record(MediaItem(url: file))
-        store.record(MediaItem(url: file, isInInbox: true))
+        store.record(MediaItem(url: file, isListed: true))
 
         let reopened = RecentStore(directory: root)
         XCTAssertEqual(reopened.entries.map(\.title), ["Ders 1"])

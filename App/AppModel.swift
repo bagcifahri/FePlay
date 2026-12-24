@@ -9,16 +9,27 @@ import SwiftUI
 final class AppModel {
     let inbox: InboxStore
     let recents: RecentStore
+    let library: LibraryStore
     let photos: PhotoImporter
     let player: PlayerController
     /// Kullanıcıya gösterilecek hata.
-    var errorMessage: String?
+    private var ownErrorMessage: String?
+    var errorMessage: String? {
+        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage }
+        set {
+            ownErrorMessage = newValue
+            guard newValue == nil else { return }
+            inbox.errorMessage = nil
+            library.errorMessage = nil
+        }
+    }
 
     @ObservationIgnored private let systemControls: SystemControls
 
     init() {
         inbox = InboxStore(inbox: SharedStorage.inbox())
         recents = RecentStore()
+        library = LibraryStore()
         photos = PhotoImporter()
         let player = PlayerController(engine: AVPlayerEngine(), session: AudioSessionCoordinator())
         self.player = player
@@ -27,7 +38,7 @@ final class AppModel {
     }
 
     func openInbox(at index: Int) {
-        player.open(inbox.items.map { MediaItem(url: $0.url, isInInbox: true) }, at: index)
+        player.open(inbox.items.map { MediaItem(url: $0.url, isListed: true) }, at: index)
     }
 
     func openFiles(_ result: Result<[URL], Error>) async {
@@ -57,16 +68,46 @@ final class AppModel {
     }
 
     func openRecent(_ entry: RecentEntry) {
-        if let item = recents.resolve(entry) {
-            player.open([item])
-        } else {
-            recents.remove(entry)
-            errorMessage = "\(entry.title) artık bulunamıyor. Silinmiş veya taşınmış olabilir. Listeden çıkarıldı."
-        }
+        if let item = resolve(entry) { player.open([item]) }
+    }
+
+    private func resolve(_ entry: RecentEntry) -> MediaItem? {
+        if let item = recents.resolve(entry) { return item }
+        recents.remove(entry)
+        errorMessage = "\(entry.title) artık bulunamıyor. Silinmiş veya taşınmış olabilir. Listeden çıkarıldı."
+        return nil
     }
 
     func delete(_ item: InboxItem) {
-        if player.current?.url == item.url { player.close() }
+        player.remove([item.url])
         inbox.delete(item)
+    }
+
+    // MARK: Kaydedilenler
+
+    func save(_ item: InboxItem) {
+        Task { await library.save(MediaItem(url: item.url, isListed: true)) }
+    }
+
+    func save(_ entry: RecentEntry) {
+        guard let item = resolve(entry) else { return }
+        Task { await library.save(item) }
+    }
+
+    /// Ekrandaki listeyi, görünen sırasıyla çalar.
+    func openSaved(_ visible: [SavedItem], at id: UUID) {
+        guard let index = visible.firstIndex(where: { $0.id == id }) else { return }
+        player.open(visible.map(library.mediaItem), at: index)
+    }
+
+    func renameSaved(_ item: SavedItem, to name: String) {
+        library.rename(item.id, to: name)
+        guard let renamed = library.items.first(where: { $0.id == item.id }) else { return }
+        player.rename(library.url(for: renamed), to: renamed.title)
+    }
+
+    func deleteSaved(_ ids: Set<UUID>) {
+        player.remove(Set(library.items.filter { ids.contains($0.id) }.map(library.url)))
+        library.delete(ids)
     }
 }

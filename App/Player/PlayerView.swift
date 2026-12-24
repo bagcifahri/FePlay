@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlayerView: View {
     let player: PlayerController
+    @Bindable var library: LibraryStore
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
@@ -23,6 +24,7 @@ struct PlayerView: View {
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
+        .errorAlert($library.errorMessage)
         .statusBarHidden(isVideoFullScreen && !areControlsVisible)
         .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
     }
@@ -98,6 +100,8 @@ struct PlayerView: View {
         HStack {
             SpeedMenu(player: player)
             Spacer()
+            SaveButton(player: player, library: library)
+            Spacer()
             RoutePicker().frame(width: 48, height: 48)
         }
     }
@@ -139,6 +143,7 @@ struct PlayerView: View {
                     HStack(alignment: .top) {
                         closeButton
                         titles
+                        SaveButton(player: player, library: library, isCompact: true)
                         SpeedMenu(player: player)
                         RoutePicker().frame(width: 48, height: 48)
                     }

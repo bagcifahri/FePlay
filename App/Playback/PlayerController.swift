@@ -72,7 +72,8 @@ final class PlayerController {
         guard items.indices.contains(start) else { return }
         isPresented = true
         // Çalan dosyaya yeniden dokunmak onu baştan başlatmaz, oynatıcıyı açar.
-        if items[start] == current, status == .ready || status == .loading {
+        // Aynı yere başka bir dosya konmuş olabilir; o zaman boyut değişir.
+        if let current, items[start].url == current.url, items[start].size == current.size, status == .ready || status == .loading {
             queue = items
             index = start
             onChange?()
@@ -97,6 +98,25 @@ final class PlayerController {
             savePosition()
             begin(at: index - 1, playing: wantsPlayback || status == .failed)
         }
+    }
+
+    /// Dosyanın görünen adı değişti; çalma kesilmez.
+    func rename(_ url: URL, to title: String) {
+        for index in queue.indices where queue[index].url == url { queue[index].title = title }
+        onChange?()
+    }
+
+    /// Silinecek dosyaları sıradan çıkarır. Çalan dosya da siliniyorsa oynatma biter.
+    func remove(_ urls: Set<URL>) {
+        guard let current else { return }
+        if urls.contains(current.url) {
+            close()
+            return
+        }
+        let removedBefore = queue[..<index].count(where: { urls.contains($0.url) })
+        queue.removeAll { urls.contains($0.url) }
+        index -= removedBefore
+        onChange?()
     }
 
     /// Oynatmayı bitirir ve sırayı boşaltır.
