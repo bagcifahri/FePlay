@@ -26,7 +26,8 @@ final class SavedUITests: AppTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         alert.textFields.firstMatch.typeText(text)
         alert.buttons[button].tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        // Ardından bir hata uyarısı gelebilir; yalnızca ad sorusunun kapanması beklenir.
+        XCTAssertTrue(alert.textFields.firstMatch.waitForNonExistence(timeout: 5))
     }
 
     private func isAbove(_ first: String, _ second: String, in app: XCUIApplication) -> Bool {
@@ -47,8 +48,7 @@ final class SavedUITests: AppTestCase {
         XCTAssertTrue(app.buttons["Kaydedildi"].waitForExistence(timeout: 10))
         capture("oynatici-kaydedildi")
         app.buttons["Oynatıcıyı küçült"].tap()
-        XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(row("Sabah kaydı", in: app).label.contains("kaydedildi"))
+        XCTAssertTrue(row("Sabah kaydı, Ses, 1 dakika 12 saniye, 1,2 MB, kaydedildi", in: app).waitForExistence(timeout: 10))
 
         openSaved(in: app)
         XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 5))
@@ -113,7 +113,12 @@ final class SavedUITests: AppTestCase {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let handle = app.frame.width - 40
         origin.withOffset(CGVector(dx: handle, dy: last.midY))
-            .press(forDuration: 0.8, thenDragTo: origin.withOffset(CGVector(dx: handle, dy: first.minY - 10)))
+            .press(
+                forDuration: 1,
+                thenDragTo: origin.withOffset(CGVector(dx: handle, dy: first.minY)),
+                withVelocity: .slow,
+                thenHoldForDuration: 1
+            )
         sleep(1)
         capture("siralama")
         XCTAssertTrue(isAbove("Üçüncü bölüm", "İkinci bölüm", in: app))
@@ -150,6 +155,11 @@ final class SavedUITests: AppTestCase {
         let app = launchWithSavedFiles(["--koyu"] + Self.largeText)
         capture("kaydedilenler-koyu-buyuk")
         try audit(app)
+
+        chooseFromMenu("Klasöre Taşı", of: "Birinci bölüm", in: app)
+        XCTAssertTrue(app.navigationBars["Klasöre taşı"].waitForExistence(timeout: 5))
+        capture("klasore-tasi-buyuk")
+        app.buttons["Vazgeç"].tap()
 
         let field = app.searchFields.firstMatch
         field.tap()

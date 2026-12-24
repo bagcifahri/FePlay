@@ -88,6 +88,12 @@ jobs:
             CODE_SIGN_IDENTITY=- \
             | xcbeautify --renderer github-actions
 
+      - name: Hataların satırlarını yaz
+        if: failure()
+        run: |
+          [ -d Test.xcresult ] || exit 0
+          xcrun xcresulttool get test-results tests --path Test.xcresult | grep -E '\.swift:[0-9]+' || true
+
       # Telefondan tek bağlantıyla indirilebilsin diye son deneme sürümünü yayımlar.
       # Testlerden biri bile geçmezse bu adım atlanır, eski sürüm yerinde kalır.
       - name: Deneme sürümünü yayımla

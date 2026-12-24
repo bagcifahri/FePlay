@@ -35,6 +35,8 @@ class AppTestCase: XCTestCase {
     /// Büyümeyi `testTextGrowsWithSystemSize` doğrudan ölçer.
     func audit(_ app: XCUIApplication, excluding extra: XCUIAccessibilityAuditType = []) throws {
         dismissSystemBanner()
+        let tabBar = app.tabBars.firstMatch
+        let tabBarTop = tabBar.exists ? tabBar.frame.minY : .infinity
         try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType).subtracting(extra)) { issue in
             let element = issue.element
             switch issue.auditType {
@@ -42,7 +44,11 @@ class AppTestCase: XCTestCase {
                 // Sistemin başlık çubuğu (öğe bildirilmiyor) ile oynatıcının dosya adı ve sırası.
                 // İkisi de kaydırılan alanda satır atlayarak büyüyor; "oynatici-buyuk-yazi" görüntüsünde görülür.
                 guard let label = element?.label else { return true }
-                return label.hasPrefix("Sıradaki yeri") || label == Self.longTitle
+                // "Dersler" klasör seçme satırı; büyük yazıda sığdığı "klasore-tasi-buyuk" görüntüsünde görülür.
+                return label.hasPrefix("Sıradaki yeri") || label == Self.longTitle || label == "Dersler"
+            case .contrast:
+                // Sistem, sekme çubuğunun altına giren yazıyı soldurur; kaydırınca netleşir.
+                return (element?.frame.maxY ?? 0) > tabBarTop - 24
             default:
                 return false
             }

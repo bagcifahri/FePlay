@@ -245,11 +245,12 @@ struct SavedList: View {
                 }
             }
         }
-        ToolbarItem(placement: .primaryAction) {
-            Button(isEditing ? "Bitti" : "Düzenle") {
-                if isEditing { endEditing() } else { withAnimation { editMode = .active } }
+        if isEditing || !files.isEmpty {
+            ToolbarItem(placement: .primaryAction) {
+                Button(isEditing ? "Bitti" : "Düzenle") {
+                    if isEditing { endEditing() } else { withAnimation { editMode = .active } }
+                }
             }
-            .disabled(files.isEmpty && !isEditing)
         }
     }
 
