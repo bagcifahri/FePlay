@@ -13,10 +13,15 @@ struct FePlayApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            Group {
+                if UITestSupport.showsShareScreen { ShareScreenSample() } else { RootView(model: model) }
+            }
+            .preferredColorScheme(UITestSupport.colorScheme)
+            .onAppear { UITestSupport.listenForIncoming(model) }
+            #else
             RootView(model: model)
-                #if DEBUG
-                .preferredColorScheme(UITestSupport.colorScheme)
-                #endif
+            #endif
         }
     }
 }

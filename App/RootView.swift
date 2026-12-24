@@ -30,6 +30,7 @@ struct RootView: View {
             default: break
             }
         }
+        .onOpenURL { model.openIncoming($0) }
         .task { await model.library.loadMissingDurations() }
     }
 }

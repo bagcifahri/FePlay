@@ -1,0 +1,90 @@
+import XCTest
+@testable import FePlay
+
+@MainActor
+final class ShareTests: XCTestCase {
+    private var root: URL!
+    private var inbox: Inbox!
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        inbox = try Inbox(directory: root.appending(path: "Gelenler"))
+    }
+
+    override func tearDown() async throws {
+        try FileManager.default.removeItem(at: root)
+    }
+
+    private func provider(_ name: String, contents: String = "ses") throws -> NSItemProvider {
+        let folder = root.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: name)
+        try Data(contents.utf8).write(to: url)
+        let provider = try XCTUnwrap(NSItemProvider(contentsOf: url))
+        provider.suggestedName = name
+        return provider
+    }
+
+    private func share(_ providers: [NSItemProvider]) async -> ShareModel.Summary? {
+        let model = ShareModel()
+        await model.importFiles(from: providers, to: inbox)
+        guard case let .finished(summary) = model.phase else { return nil }
+        return summary
+    }
+
+    func testMixedFilesAreReportedSeparately() async throws {
+        let result = await share([
+            try provider("Bir.mp3"), try provider("Notlar.txt"), try provider("İki.mp4"), NSItemProvider(object: "yazı" as NSString),
+        ])
+        let summary = try XCTUnwrap(result)
+        XCTAssertEqual(summary.added, 2)
+        XCTAssertEqual(summary.failures, [ShareModel.Failure(name: "Notlar.txt", reason: .notMedia)])
+        XCTAssertEqual(Set(try inbox.items().map(\.name)), ["Bir", "İki"])
+        XCTAssertEqual(ShareText.title(summary), "2 dosya eklendi")
+        XCTAssertTrue(ShareText.detail(summary).hasPrefix("1 dosya eklenemedi."))
+    }
+
+    func testSameFileIsNotAddedTwiceButDifferentContentsAre() async throws {
+        _ = await share([try provider("Bir.mp3", contents: "aaa")])
+        let again = await share([try provider("Bir.mp3", contents: "aaa")])
+        XCTAssertEqual(again, ShareModel.Summary(added: 0, existing: 1))
+        XCTAssertEqual(ShareText.title(try XCTUnwrap(again)), "Bu dosya zaten Gelenler'de")
+
+        let other = await share([try provider("Bir.mp3", contents: "bbb")])
+        XCTAssertEqual(other?.added, 1)
+        XCTAssertEqual(try inbox.items().count, 2)
+    }
+
+    func testMissingStorageAndCancel() async throws {
+        let model = ShareModel()
+        await model.importFiles(from: [try provider("Bir.mp3")], to: nil)
+        XCTAssertEqual(model.phase, .storageUnavailable)
+
+        let cancelled = ShareModel()
+        await cancelled.importFiles(from: [try provider("Bir.mp3")], to: inbox)
+        await cancelled.cancel()
+        XCTAssertTrue(try inbox.items().isEmpty)
+    }
+
+    func testReasonIsFoundInsideOtherErrors() {
+        let full = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        let wrapped = NSError(domain: NSCocoaErrorDomain, code: 512, userInfo: [NSUnderlyingErrorKey: full])
+        XCTAssertEqual(ShareModel.reason(for: wrapped), .noSpace)
+        XCTAssertEqual(ShareModel.reason(for: URLError(.notConnectedToInternet)), .notDownloaded)
+        XCTAssertEqual(ShareModel.reason(for: CocoaError(.fileReadCorruptFile)), .unreadable)
+    }
+
+    /// iOS'un bıraktığı kopya taşınır, yerinde açılan dosyaya dokunulmaz.
+    func testIncomingCopiesAreMovedAndOriginalsStay() throws {
+        let original = root.appending(path: "Asıl.mp3")
+        try Data("ses".utf8).write(to: original)
+        XCTAssertEqual(try TemporaryCopies.adopt(original, from: inbox.directory), original)
+
+        let left = try inbox.add(copying: original)
+        let adopted = try TemporaryCopies.adopt(left, from: inbox.directory)
+        XCTAssertEqual(adopted.lastPathComponent, "Asıl.mp3")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: left.path(percentEncoded: false)))
+        XCTAssertEqual(try Data(contentsOf: adopted), Data("ses".utf8))
+        try FileManager.default.removeItem(at: adopted.deletingLastPathComponent())
+    }
+}

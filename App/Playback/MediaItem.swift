@@ -39,12 +39,3 @@ struct MediaItem: Identifiable, Equatable, Sendable {
         }
     }
 }
-
-extension URL {
-    /// Dosyalar uygulamasından gelen adreslere erişim izni ister, iş bitince bırakır.
-    func withSecurityScope<Result>(_ body: (URL) throws -> Result) rethrows -> Result {
-        let isScoped = startAccessingSecurityScopedResource()
-        defer { if isScoped { stopAccessingSecurityScopedResource() } }
-        return try body(self)
-    }
-}

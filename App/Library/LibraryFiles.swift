@@ -48,25 +48,6 @@ struct LibraryFiles: Sendable {
         return !partials.isEmpty
     }
 
-    /// Adı ve boyutu aynı iki dosyanın başını, ortasını ve sonunu karşılaştırır.
-    /// Dosyalardan biri okunamıyorsa farklı olduğu söylenemez.
-    static func haveSameContents(_ first: URL, _ second: URL, size: Int64) -> Bool {
-        let length = 64 * 1024
-        func sample(_ url: URL) -> [Data]? {
-            url.withSecurityScope { url in
-                guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
-                defer { try? file.close() }
-                let offsets = [0, max(0, size / 2), max(0, size - Int64(length))]
-                return try? offsets.map { offset in
-                    try file.seek(toOffset: UInt64(offset))
-                    return try file.read(upToCount: length) ?? Data()
-                }
-            }
-        }
-        guard let first = sample(first), let second = sample(second) else { return true }
-        return first == second
-    }
-
     /// Diskte olup listede olmayan dosyalar. Liste bozulsa bile hiçbir dosya kaybolmaz.
     func unlisted(known: Set<UUID>) -> [SavedItem] {
         contents().compactMap { folder -> SavedItem? in

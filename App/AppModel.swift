@@ -25,6 +25,8 @@ final class AppModel {
     }
 
     @ObservationIgnored private let systemControls: SystemControls
+    @ObservationIgnored private var incoming: [URL] = []
+    @ObservationIgnored private var incomingTask: Task<Void, Never>?
 
     init() {
         inbox = InboxStore(inbox: SharedStorage.inbox())
@@ -48,6 +50,40 @@ final class AppModel {
             player.open(urls.map { MediaItem(url: $0) })
         case let .failure(error):
             errorMessage = "Dosya açılamadı. \(error.localizedDescription)"
+        }
+    }
+
+    /// Başka bir uygulamadan "FePlay'de aç" ile gelen dosya. iOS birden çok dosyayı tek tek bildirir;
+    /// hepsi aynı sıraya girsin diye kısa bir süre beklenir.
+    func openIncoming(_ url: URL) {
+        guard url.isFileURL else { return }
+        incoming.append(url)
+        incomingTask?.cancel()
+        incomingTask = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let urls = incoming
+            incoming = []
+            await playIncoming(urls)
+        }
+    }
+
+    private func playIncoming(_ urls: [URL]) async {
+        var items: [MediaItem] = []
+        var failure: String?
+        for url in urls {
+            do {
+                items.append(MediaItem(url: try TemporaryCopies.adopt(url)))
+            } catch {
+                failure = "\(url.deletingPathExtension().lastPathComponent) açılamadı. \(error.localizedDescription)"
+            }
+        }
+        if !player.isPresented { await PresentedScreen.dismiss() }
+        player.open(items)
+        if let failure {
+            // Uyarı ile oynatıcı aynı anda açılamaz; oynatıcı bu durumda altta küçük kalır.
+            player.isPresented = false
+            errorMessage = failure
         }
     }
 

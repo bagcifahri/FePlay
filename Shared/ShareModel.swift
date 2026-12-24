@@ -1,0 +1,127 @@
+import Foundation
+import Observation
+import UniformTypeIdentifiers
+
+/// Paylaşılan dosyaları Gelenler'e ekler. Ekranı `ShareView` çizer.
+@MainActor
+@Observable
+final class ShareModel {
+    enum Phase: Equatable {
+        case working(current: Int, total: Int)
+        case finished(Summary)
+        case storageUnavailable
+    }
+
+    struct Summary: Equatable {
+        var added = 0
+        /// Gelenler'de zaten bulunan, bu yüzden yeniden eklenmeyen dosyaların sayısı.
+        var existing = 0
+        var failures: [Failure] = []
+    }
+
+    struct Failure: Equatable {
+        enum Reason: Equatable {
+            case notMedia, noSpace, notDownloaded, unreadable
+        }
+
+        let name: String
+        let reason: Reason
+    }
+
+    private enum Outcome {
+        case added(URL)
+        case existing
+    }
+
+    private(set) var phase = Phase.working(current: 1, total: 1)
+    /// O an kopyalanan dosyanın ilerlemesi.
+    private(set) var progress: Progress?
+
+    @ObservationIgnored private var addedFiles: [URL] = []
+    @ObservationIgnored private var isRunning = false
+    @ObservationIgnored private var isCancelled = false
+
+    func importFiles(from providers: [NSItemProvider], to inbox: Inbox?) async {
+        guard let inbox else {
+            phase = .storageUnavailable
+            return
+        }
+        isRunning = true
+        defer { isRunning = false }
+
+        // Mesajlaşma uygulamaları dosyanın yanına yazı da koyabiliyor. Adı olmayan bu ekler dosya sayılmaz.
+        let providers = providers.filter { Self.mediaType(of: $0) != nil || $0.suggestedName != nil }
+        var summary = Summary()
+        for (index, provider) in providers.enumerated() {
+            phase = .working(current: index + 1, total: providers.count)
+            do {
+                guard let type = Self.mediaType(of: provider) else { throw CocoaError(.fileReadUnsupportedScheme) }
+                switch try await copy(provider, type: type, to: inbox) {
+                case let .added(url):
+                    addedFiles.append(url)
+                    summary.added += 1
+                case .existing:
+                    summary.existing += 1
+                }
+            } catch {
+                NSLog("FePlay: dosya eklenemedi: %@", String(describing: error))
+                let name = provider.suggestedName ?? "\(index + 1). dosya"
+                let reason = Self.mediaType(of: provider) == nil ? .notMedia : Self.reason(for: error)
+                summary.failures.append(Failure(name: name, reason: reason))
+            }
+            if isCancelled { return }
+        }
+        progress = nil
+        phase = .finished(summary)
+    }
+
+    /// Bu paylaşımda eklenen dosyaları da geri alır.
+    func cancel() async {
+        isCancelled = true
+        progress?.cancel()
+        // Süren kopya bitmeden silinirse dosya geride kalabilir. Yanıt vermeyen bir kaynak için de beklenmez.
+        for _ in 0..<20 where isRunning { try? await Task.sleep(for: .milliseconds(100)) }
+        for file in addedFiles { try? FileManager.default.removeItem(at: file) }
+        addedFiles = []
+    }
+
+    private static func mediaType(of provider: NSItemProvider) -> String? {
+        provider.registeredTypeIdentifiers.first {
+            UTType($0)?.conforms(to: .audiovisualContent) == true
+        }
+    }
+
+    private func copy(_ provider: NSItemProvider, type: String, to inbox: Inbox) async throws -> Outcome {
+        let suggestedName = provider.suggestedName
+        return try await withCheckedThrowingContinuation { continuation in
+            progress = provider.loadFileRepresentation(forTypeIdentifier: type) { @Sendable url, error in
+                // Geçici dosya bu blok bitince silinir; kopya burada alınmalı.
+                guard let url else {
+                    continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown))
+                    return
+                }
+                if inbox.contains(url, suggestedName: suggestedName) {
+                    continuation.resume(returning: .existing)
+                    return
+                }
+                do {
+                    continuation.resume(returning: .added(try inbox.add(copying: url, suggestedName: suggestedName)))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// Asıl neden çoğu zaman başka bir hatanın içindedir.
+    static func reason(for error: Error) -> Failure.Reason {
+        var current: NSError? = error as NSError
+        while let error = current {
+            if error.domain == NSCocoaErrorDomain, error.code == CocoaError.fileWriteOutOfSpace.rawValue { return .noSpace }
+            if error.domain == NSPOSIXErrorDomain, error.code == Int(ENOSPC) { return .noSpace }
+            if error.domain == NSURLErrorDomain || error.domain == "NSFileProviderErrorDomain" { return .notDownloaded }
+            current = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return .unreadable
+    }
+}

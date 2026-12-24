@@ -19,7 +19,7 @@ final class PhotoImporter {
     @ObservationIgnored private var isCancelled = false
 
     init() {
-        PickedMovie.removeOldCopies()
+        TemporaryCopies.removeOld()
     }
 
     func importMovies(_ selection: [PhotosPickerItem]) async -> (urls: [URL], failed: Int) {
@@ -57,28 +57,7 @@ struct PickedMovie: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .movie) { received in
-            try PickedMovie(url: adopt(received.file))
-        }
-    }
-
-    private static let directory = URL.cachesDirectory.appending(path: "Fotograflar", directoryHint: .isDirectory)
-
-    /// Dosyanın özgün adı korunsun diye her kopya kendi klasörüne konur.
-    private static func adopt(_ file: URL) throws -> URL {
-        let folder = directory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let copy = folder.appending(path: file.lastPathComponent)
-        try FileManager.default.copyItem(at: file, to: copy)
-        return copy
-    }
-
-    /// Kaydedilmeyen videolar yer kaplamasın diye bir hafta sonra silinir.
-    static func removeOldCopies(olderThan age: TimeInterval = 7 * 24 * 3600) {
-        let fileManager = FileManager.default
-        let folders = (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])) ?? []
-        for folder in folders {
-            let created = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate
-            if let created, Date.now.timeIntervalSince(created) > age { try? fileManager.removeItem(at: folder) }
+            try PickedMovie(url: TemporaryCopies.add(received.file))
         }
     }
 }

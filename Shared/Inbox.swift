@@ -60,6 +60,13 @@ struct Inbox: Sendable {
         }
     }
 
+    /// Aynı ad ve içerikte bir dosya zaten var mı?
+    func contains(_ source: URL, suggestedName: String? = nil) -> Bool {
+        let existing = directory.appending(path: Self.fileName(for: source, suggestedName: suggestedName))
+        guard let size = Self.size(of: source), size == Self.size(of: existing) else { return false }
+        return existing.hasSameContents(as: source, size: size) == true
+    }
+
     func remove(_ item: InboxItem) throws {
         try FileManager.default.removeItem(at: item.url)
     }
@@ -92,6 +99,10 @@ struct Inbox: Sendable {
             return suggestion
         }
         return "\(suggestion).\(fileExtension)"
+    }
+
+    private static func size(of url: URL) -> Int64? {
+        (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) }
     }
 
     private func availableURL(for fileName: String) -> URL {

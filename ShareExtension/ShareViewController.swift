@@ -3,6 +3,7 @@ import UIKit
 
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
+    private var isCancelling = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -11,7 +12,7 @@ final class ShareViewController: UIViewController {
             rootView: ShareView(
                 model: model,
                 onCancel: { [weak self] in
-                    self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
+                    self?.cancel()
                 },
                 onDone: { [weak self] in
                     self?.extensionContext?.completeRequest(returningItems: nil)
@@ -26,6 +27,25 @@ final class ShareViewController: UIViewController {
 
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
         let providers = items.flatMap { $0.attachments ?? [] }
-        Task { await model.importFiles(from: providers) }
+        Task { await model.importFiles(from: providers, to: SharedStorage.inbox()) }
+    }
+
+    private func cancel() {
+        guard !isCancelling else { return }
+        isCancelling = true
+        Task {
+            await model.cancel()
+            extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
+        }
+    }
+
+    /// VoiceOver'da iki parmakla Z: sürüyorsa vazgeçer, bittiyse kapatır.
+    override func accessibilityPerformEscape() -> Bool {
+        if case .working = model.phase {
+            cancel()
+        } else {
+            extensionContext?.completeRequest(returningItems: nil)
+        }
+        return true
     }
 }

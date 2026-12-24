@@ -119,7 +119,8 @@ final class LibraryStore {
         let saved = candidates.map { self.url(for: $0) }
         guard !saved.contains(url) else { return }
         let isSame = await Task.detached {
-            saved.contains { LibraryFiles.haveSameContents($0, url, size: size) }
+            // Okunamayan dosyanın farklı olduğu söylenemez.
+            saved.contains { $0.hasSameContents(as: url, size: size) ?? true }
         }.value
         if isSame { different.remove(url) } else { different.insert(url) }
     }

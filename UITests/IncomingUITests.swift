@@ -1,0 +1,78 @@
+import XCTest
+
+/// Paylaşım ekranı ve başka uygulamadan açılan dosyalar.
+@MainActor
+final class IncomingUITests: AppTestCase {
+    func testShareScreen() throws {
+        let app = launch("--bos-gelenler", "--paylasim-ekrani")
+        XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Notlar.txt, Ses ya da video dosyası değil", in: app).exists)
+        XCTAssertTrue(app.buttons["Bitti"].exists)
+        capture("paylasim-sonucu")
+        try audit(app)
+    }
+
+    func testShareScreenWithLargeText() throws {
+        let app = launch(["--koyu", "--bos-gelenler", "--paylasim-ekrani"] + Self.largeText)
+        XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
+        capture("paylasim-sonucu-buyuk")
+        try audit(app)
+    }
+
+    /// Ekranda açık bir pencere varken bile dosya oynatıcıda açılmalı.
+    func testIncomingFilesOpenOverASheet() {
+        let app = launch("--ornek-kayitlar", "--disaridan-ac")
+        app.tabBars.buttons["Kaydedilenler"].tap()
+        let sample = row("Birinci bölüm", in: app)
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        sample.press(forDuration: 1.2)
+        app.buttons["Klasöre Taşı"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Klasöre taşı"].waitForExistence(timeout: 5))
+
+        sendFiles()
+        XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 15), "Oynatıcı açılmadı")
+        XCTAssertTrue(row("Gelen kayıt", in: app).exists)
+        XCTAssertTrue(app.buttons["Sonraki"].isEnabled, "İkinci dosya sıraya girmedi")
+        capture("disaridan-acilan")
+
+        // Pencereler doğru kapandıysa oynatıcı küçülüp yeniden açılabilir ve dosya Son Açılanlar'dadır.
+        app.buttons["Oynatıcıyı küçült"].tap()
+        let miniPlayer = app.buttons["Oynatıcı, Gelen kayıt"].firstMatch
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Klasöre taşı"].exists)
+        app.tabBars.buttons["Gelenler"].tap()
+        XCTAssertTrue(row("Gelen kayıt, Ses", in: app).waitForExistence(timeout: 5))
+        miniPlayer.tap()
+        XCTAssertTrue(app.buttons["Oynatıcıyı küçült"].waitForExistence(timeout: 5))
+    }
+
+    /// Araya dosya girince kapanan silme onayı, sonra yeniden sorulabilmeli.
+    func testIncomingFilesReplaceAnOpenAlert() {
+        let app = launch("--ornek-dosyalar", "--disaridan-ac")
+        let sample = row("Sabah kaydı", in: app)
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        let alert = app.alerts["Dosya silinsin mi?"]
+
+        sample.swipeLeft()
+        app.buttons["Sil"].firstMatch.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        sendFiles()
+        XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 15), "Oynatıcı açılmadı")
+        app.buttons["Oynatıcıyı küçült"].tap()
+        XCTAssertTrue(app.buttons["Oynatıcıyı küçült"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(alert.exists)
+
+        sample.swipeLeft()
+        app.buttons["Sil"].firstMatch.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Silme onayı yeniden açılmadı")
+        alert.buttons["Sil"].tap()
+        XCTAssertTrue(sample.waitForNonExistence(timeout: 5))
+    }
+
+    private func sendFiles() {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName("app.feplay.test.disaridan-ac" as CFString), nil, nil, true
+        )
+    }
+}

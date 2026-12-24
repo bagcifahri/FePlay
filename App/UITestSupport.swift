@@ -8,6 +8,32 @@ enum UITestSupport {
         ProcessInfo.processInfo.arguments.contains("--koyu") ? .dark : nil
     }
 
+    // MARK: Paylaşım ve dışarıdan açma
+
+    static var showsShareScreen: Bool { ProcessInfo.processInfo.arguments.contains("--paylasim-ekrani") }
+
+    @MainActor private static var onIncoming: (() -> Void)?
+
+    /// Test bu bildirimi gönderince, başka bir uygulama dosya yollamış gibi davranılır.
+    @MainActor
+    static func listenForIncoming(_ model: AppModel) {
+        guard ProcessInfo.processInfo.arguments.contains("--disaridan-ac"), onIncoming == nil else { return }
+        onIncoming = {
+            let inbox = TemporaryCopies.systemInbox
+            try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+            for name in ["Gelen kayıt", "İkinci kayıt"] {
+                let file = inbox.appending(path: "\(name).wav")
+                try? silentWAV(seconds: 65).write(to: file)
+                model.openIncoming(file)
+            }
+        }
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(), nil,
+            { _, _, _, _, _ in Task { @MainActor in UITestSupport.onIncoming?() } },
+            "app.feplay.test.disaridan-ac" as CFString, nil, .deliverImmediately
+        )
+    }
+
     static func prepare(_ inbox: Inbox?) {
         let arguments = ProcessInfo.processInfo.arguments
         let wantsSamples = arguments.contains("--ornek-dosyalar")
@@ -34,6 +60,7 @@ enum UITestSupport {
     private static func resetLibrary(addingSamples: Bool) {
         let files = LibraryFiles(directory: LibraryStore.defaultDirectory)
         try? FileManager.default.removeItem(at: files.directory)
+        try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: "son-acilanlar.json"))
         for key in [RootView.screenKey, LibraryStore.sortKey] { UserDefaults.standard.removeObject(forKey: key) }
         guard addingSamples else { return }
         for (index, name) in ["Birinci bölüm", "İkinci bölüm", "Üçüncü bölüm"].enumerated() {
@@ -100,6 +127,28 @@ enum UITestSupport {
         append("data"); append32(byteCount)
         data.append(Data(count: byteCount))
         return data
+    }
+}
+
+/// Paylaşım eklentisinin ekranı, biri ses diğeri metin olan iki dosyayla.
+struct ShareScreenSample: View {
+    @State private var model = ShareModel()
+
+    var body: some View {
+        ShareView(model: model, onCancel: {}, onDone: {})
+            .task {
+                let folder = FileManager.default.temporaryDirectory
+                let audio = folder.appending(path: "Ders kaydı.wav")
+                let text = folder.appending(path: "Notlar.txt")
+                try? UITestSupport.silentWAV(seconds: 5).write(to: audio)
+                try? Data("not".utf8).write(to: text)
+                let providers = [audio, text].compactMap { url in
+                    let provider = NSItemProvider(contentsOf: url)
+                    provider?.suggestedName = url.lastPathComponent
+                    return provider
+                }
+                await model.importFiles(from: providers, to: SharedStorage.inbox())
+            }
     }
 }
 #endif
