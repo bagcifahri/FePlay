@@ -23,7 +23,7 @@ jobs:
   derle:
     name: Kurulum dosyası ve testler
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 75
     permissions:
       contents: write
     # Boş Mac bulmak uzun sürebildiği için her şey tek makinede yapılır; önce IPA.
@@ -91,8 +91,10 @@ jobs:
           retention-days: 14
 
       # Test telefonunun bildirimi veya takılması testi bozabiliyor; kalan test bir kez daha denenir.
+      # Donan test süre sınırında kesilir; adı ve o anki durumu (spindump) sonuçlara yazılır.
       - name: Testleri çalıştır
         if: success() || steps.proje.outcome == 'success'
+        timeout-minutes: 50
         run: |
           xcodebuild test \
             -project FePlay.xcodeproj \
@@ -101,6 +103,7 @@ jobs:
             -derivedDataPath build \
             -resultBundlePath Test.xcresult \
             -retry-tests-on-failure -test-iterations 2 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
             CODE_SIGN_IDENTITY=- \
             | xcbeautify --renderer github-actions
 
