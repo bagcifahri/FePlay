@@ -16,12 +16,17 @@ final class BackupManager {
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let library: LibraryStore
+    @ObservationIgnored private let playlists: PlaylistStore
     @ObservationIgnored private let bookmarks: BookmarkStore
     @ObservationIgnored private let positions: PositionStore
 
-    init(settings: AppSettings, library: LibraryStore, bookmarks: BookmarkStore, positions: PositionStore = PositionStore()) {
+    init(
+        settings: AppSettings, library: LibraryStore, playlists: PlaylistStore, bookmarks: BookmarkStore,
+        positions: PositionStore = PositionStore()
+    ) {
         self.settings = settings
         self.library = library
+        self.playlists = playlists
         self.bookmarks = bookmarks
         self.positions = positions
     }
@@ -29,7 +34,7 @@ final class BackupManager {
     func create(includingFiles: Bool) async throws -> URL {
         let backup = Backup(
             settings: settings.data, sort: library.sort, items: library.items, folders: library.folders,
-            bookmarks: bookmarks.all, positions: positions.entries()
+            playlists: playlists.playlists, bookmarks: bookmarks.all, positions: positions.entries()
         )
         let files = includingFiles ? library.files : nil
         return try await working("Yedek hazırlanıyor") {
@@ -43,9 +48,10 @@ final class BackupManager {
             let isScoped = url.startAccessingSecurityScopedResource()
             defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
             let (backup, files) = try await Task.detached(priority: .userInitiated) { try Backup.read(url) }.value
-            let report = await library.restore(backup.items, folders: backup.folders, from: files) { current, total in
+            let (report, ids) = await library.restore(backup.items, folders: backup.folders, from: files) { current, total in
                 self.status = "Geri yükleniyor: \(current) / \(total)"
             }
+            playlists.merge(backup.playlists ?? [], ids: ids)
             bookmarks.merge(backup.bookmarks)
             positions.merge(backup.positions)
             library.sort = backup.sort

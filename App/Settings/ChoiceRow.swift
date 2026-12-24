@@ -82,6 +82,18 @@ private struct ChoiceList<Value: Hashable>: View {
     }
 
     private func row(_ title: String, color: Color? = nil, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        CheckRow(title: title, color: color, isSelected: isSelected, action: action)
+    }
+}
+
+/// Seçiliyken yanında onay işareti duran satır.
+struct CheckRow: View {
+    let title: String
+    var color: Color?
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 if let color { Image(systemName: "circle.fill").foregroundStyle(color).accessibilityHidden(true) }

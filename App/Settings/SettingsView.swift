@@ -54,7 +54,10 @@ struct SettingsView: View {
         Section {
             StatusRow(title: "Paylaşım alanı", value: model.inbox.inbox == nil ? "Ulaşılamıyor" : "Çalışıyor")
             StatusRow(title: "Sürüm", value: Self.version)
-        } header: { header("Hakkında") }
+            Link("VLCKit'in kaynak kodu", destination: URL(string: "https://code.videolan.org/videolan/VLCKit")!)
+        } header: { header("Hakkında") } footer: {
+            footer("MKV, AVI, WebM, OGG ve WMA gibi türler VideoLAN'ın VLCKit kitaplığıyla oynatılır. VLCKit, GNU LGPL 2.1 lisanslı özgür yazılımdır.")
+        }
     }
 
     private static var version: String {
@@ -110,6 +113,17 @@ struct SettingsView: View {
             ChoiceRow(title: "Kaldığı yerden devam et", selection: $settings.values.resume, options: ResumeMode.allCases, label: \.title)
             ChoiceRow(title: "Duraklatmadan sonra geri sar", selection: $settings.values.resumeRewind, options: [0, 2, 5, 10]) {
                 $0 == 0 ? "Kapalı" : TimeText.spoken(Double($0))
+            }
+            NavigationLink {
+                EqualizerView(settings: settings)
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Ekolayzer").font(.headline)
+                    Text(settings.equalizer.summary).font(.subheadline)
+                }
+                .foregroundStyle(Color.primary)
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
             }
             Toggle("Arka planda videonun sesi sürsün", isOn: $settings.values.playsVideoInBackground)
             if VideoScreen.isSupported {

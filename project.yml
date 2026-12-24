@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.6.0"
+    MARKETING_VERSION: "0.7.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -21,6 +21,9 @@ targets:
       - path: Shared
     dependencies:
       - target: FePlayShare
+      # scripts/vlckit-indir.sh indirir; depoda durmaz.
+      - framework: Vendor/MobileVLCKit.xcframework
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.feplay.player
@@ -57,6 +60,11 @@ targets:
               - public.aifc-audio
               - com.apple.coreaudio-format
               - org.xiph.flac
+              - org.xiph.ogg-audio
+              - org.xiph.opus
+              - com.microsoft.windows-media-wma
+              - org.matroska.mka
+              - app.feplay.other-audio
           - CFBundleTypeName: Video
             CFBundleTypeRole: Viewer
             LSHandlerRank: Default
@@ -68,6 +76,82 @@ targets:
               - com.apple.quicktime-movie
               - com.apple.m4v-video
               - public.3gpp
+              - org.matroska.mkv
+              - org.webmproject.webm
+              - public.avi
+              - com.microsoft.windows-media-wmv
+              - com.microsoft.advanced-systems-format
+              - com.adobe.flash.video
+              - public.mpeg
+              - public.mpeg-2-transport-stream
+              - org.xiph.ogg-video
+              - app.feplay.other-video
+        # iOS'un kendiliğinden tanımadığı türler. Bildirilmezse Dosyalar'da seçilemez ve FePlay ile paylaşılamazlar.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.matroska.mkv
+            UTTypeDescription: Matroska videosu
+            UTTypeConformsTo: [public.movie]
+            UTTypeTagSpecification:
+              public.filename-extension: [mkv, mk3d]
+              public.mime-type: [video/x-matroska]
+          - UTTypeIdentifier: org.matroska.mka
+            UTTypeDescription: Matroska sesi
+            UTTypeConformsTo: [public.audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [mka]
+              public.mime-type: [audio/x-matroska]
+          - UTTypeIdentifier: org.webmproject.webm
+            UTTypeDescription: WebM videosu
+            UTTypeConformsTo: [public.movie]
+            UTTypeTagSpecification:
+              public.filename-extension: [webm]
+              public.mime-type: [video/webm]
+          - UTTypeIdentifier: org.xiph.ogg-audio
+            UTTypeDescription: Ogg sesi
+            UTTypeConformsTo: [public.audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [ogg, oga]
+              public.mime-type: [audio/ogg]
+          - UTTypeIdentifier: org.xiph.ogg-video
+            UTTypeDescription: Ogg videosu
+            UTTypeConformsTo: [public.movie]
+            UTTypeTagSpecification:
+              public.filename-extension: [ogv, ogm]
+              public.mime-type: [video/ogg]
+          - UTTypeIdentifier: org.xiph.opus
+            UTTypeDescription: Opus sesi
+            UTTypeConformsTo: [public.audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [opus]
+              public.mime-type: [audio/opus]
+          - UTTypeIdentifier: com.microsoft.windows-media-wma
+            UTTypeDescription: Windows Media sesi
+            UTTypeConformsTo: [public.audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [wma]
+              public.mime-type: [audio/x-ms-wma]
+          - UTTypeIdentifier: com.microsoft.windows-media-wmv
+            UTTypeDescription: Windows Media videosu
+            UTTypeConformsTo: [public.movie]
+            UTTypeTagSpecification:
+              public.filename-extension: [wmv]
+              public.mime-type: [video/x-ms-wmv]
+          - UTTypeIdentifier: com.adobe.flash.video
+            UTTypeDescription: Flash videosu
+            UTTypeConformsTo: [public.movie]
+            UTTypeTagSpecification:
+              public.filename-extension: [flv, f4v]
+              public.mime-type: [video/x-flv]
+          - UTTypeIdentifier: app.feplay.other-audio
+            UTTypeDescription: Ses
+            UTTypeConformsTo: [public.audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [ape, wv, tta, mpc, dts, spx]
+          - UTTypeIdentifier: app.feplay.other-video
+            UTTypeDescription: Video
+            UTTypeConformsTo: [public.movie]
+            UTTypeTagSpecification:
+              public.filename-extension: [divx, rm, rmvb, vob, m2ts, mts]
         # Paylaşım penceresindeki "Şimdi Oynat" uygulamayı bu bağlantıyla açar.
         CFBundleURLTypes:
           - CFBundleURLName: app.feplay.player
@@ -124,6 +208,9 @@ targets:
       - path: Tests
     dependencies:
       - target: FePlay
+      # Uygulamanın modülü bunu kullandığı için derlerken görünmeli.
+      - framework: Vendor/MobileVLCKit.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.feplay.player.tests
@@ -134,6 +221,8 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      - path: Tests/Ornekler
+        buildPhase: resources
     dependencies:
       - target: FePlay
     settings:

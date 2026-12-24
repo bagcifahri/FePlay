@@ -17,11 +17,12 @@ enum NavigationRole: String, Codable {
 }
 
 enum EndAction: String, Codable, CaseIterable {
-    case next, stop, repeatFile
+    case next, repeatAll, stop, repeatFile
 
     var title: String {
         switch self {
         case .next: "Sonraki dosyaya geç"
+        case .repeatAll: "Sonrakine geç, liste bitince başa dön"
         case .stop: "Dur"
         case .repeatFile: "Aynı dosyayı tekrarla"
         }
@@ -98,6 +99,7 @@ struct SettingsValues: Codable, Equatable {
     var hasHaptics = false
     var theme = Theme.system
     var accent = Accent.purple
+    var equalizer = EqualizerSettings()
     var temporaryDays = 7
 }
 

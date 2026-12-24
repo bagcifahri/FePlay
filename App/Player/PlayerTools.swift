@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Yer işareti, tekrar ve uyku zamanlayıcısı düğmeleri.
+/// Yer işareti, tekrar, ekolayzer ve uyku zamanlayıcısı düğmeleri.
 struct PlayerTools: View {
     let player: PlayerController
     let onShowBookmarks: () -> Void
+    let onShowEqualizer: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
@@ -15,6 +16,9 @@ struct PlayerTools: View {
                 Spacer()
                 button(loopLabel, loopSymbol) { player.advanceLoop() }
                     .accessibilityValue(loopValue)
+                Spacer()
+                button("Ekolayzer", "slider.vertical.3", action: onShowEqualizer)
+                    .accessibilityValue(player.settings.equalizer.summary)
                 Spacer()
                 SleepMenu(timer: player.sleepTimer)
             }

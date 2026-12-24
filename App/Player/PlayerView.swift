@@ -8,6 +8,7 @@ struct PlayerView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @State private var showsControls = true
     @State private var showsBookmarks = false
+    @State private var showsEqualizer = false
 
     var body: some View {
         EscapeHost(onEscape: { player.isPresented = false }) {
@@ -27,6 +28,10 @@ struct PlayerView: View {
         .preferredColorScheme(.dark)
         .errorAlert(errorMessage)
         .sheet(isPresented: $showsBookmarks) { BookmarksView(player: player) }
+        .sheet(isPresented: $showsEqualizer) {
+            EqualizerSheet(settings: player.settings)
+                .accessibilityAction(.magicTap) { player.toggle() }
+        }
         .statusBarHidden(isVideoFullScreen && !areControlsVisible)
         .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
     }
@@ -42,9 +47,11 @@ struct PlayerView: View {
         )
     }
 
-    private var showsPictureInPicture: Bool { player.details.hasVideo && VideoScreen.isSupported }
+    private var showsPictureInPicture: Bool { player.details.hasVideo && VideoScreen.isSupported && !player.video.isExternal }
 
-    private var tools: some View { PlayerTools(player: player) { showsBookmarks = true } }
+    private var tools: some View {
+        PlayerTools(player: player) { showsBookmarks = true } onShowEqualizer: { showsEqualizer = true }
+    }
 
     // MARK: Dikey düzen
 
@@ -108,7 +115,7 @@ struct PlayerView: View {
     }
 
     private var failureMessage: some View {
-        Label("Bu dosya oynatılamıyor. Türü henüz desteklenmiyor veya dosya bozuk olabilir.", systemImage: "exclamationmark.triangle.fill")
+        Label("Bu dosya oynatılamıyor. Dosya bozuk veya türü desteklenmiyor olabilir.", systemImage: "exclamationmark.triangle.fill")
             .font(.headline)
             .padding()
             .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16))

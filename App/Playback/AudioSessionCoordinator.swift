@@ -81,8 +81,21 @@ final class AudioSessionCoordinator: AudioSessionControlling {
     func deactivate() {
         guard isActive else { return }
         isActive = false
-        queue.async { [session] in
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        close(attemptsLeft: 5)
+    }
+
+    /// VLC sesi biraz geç bırakır; o ana kadar sistem oturumu kapatmaz ve diğer uygulamaların sesi geri gelmez.
+    private func close(attemptsLeft: Int) {
+        queue.async { [weak self, session] in
+            do {
+                try session.setActive(false, options: .notifyOthersOnDeactivation)
+            } catch {
+                guard attemptsLeft > 0 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    guard let self, !self.isActive else { return }
+                    self.close(attemptsLeft: attemptsLeft - 1)
+                }
+            }
         }
     }
 }

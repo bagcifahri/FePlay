@@ -39,10 +39,15 @@ enum UITestSupport {
         let wantsSamples = arguments.contains("--ornek-dosyalar")
         let wantsVideo = arguments.contains("--ornek-video")
         let wantsSaved = arguments.contains("--ornek-kayitlar")
-        guard let inbox, wantsSamples || wantsVideo || wantsSaved || arguments.contains("--bos-gelenler") else { return }
+        // Testin kendi paketindeki dosyalar; test telefonu Mac'in diskini okuyabilir.
+        let extra = ProcessInfo.processInfo.environment["ORNEK_DOSYALAR"]?.components(separatedBy: "\n") ?? []
+        guard let inbox, wantsSamples || wantsVideo || wantsSaved || !extra.isEmpty || arguments.contains("--bos-gelenler") else { return }
 
         resetLibrary(addingSamples: wantsSaved)
         for item in (try? inbox.items()) ?? [] { try? inbox.remove(item) }
+        for path in extra {
+            do { try inbox.add(copying: URL(filePath: path)) } catch { NSLog("FePlay: örnek dosya eklenemedi: %@", String(describing: error)) }
+        }
         if wantsVideo {
             let video = FileManager.default.temporaryDirectory.appending(path: "Deniz kıyısı.mp4")
             try? FileManager.default.removeItem(at: video)
@@ -60,7 +65,7 @@ enum UITestSupport {
     private static func resetLibrary(addingSamples: Bool) {
         let files = LibraryFiles(directory: LibraryStore.defaultDirectory)
         try? FileManager.default.removeItem(at: files.directory)
-        for name in ["son-acilanlar.json", "yer-isaretleri.json"] {
+        for name in ["son-acilanlar.json", "yer-isaretleri.json", "calma-listeleri.json"] {
             try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: name))
         }
         for key in [RootView.screenKey, LibraryStore.sortKey, AppSettings.key] { UserDefaults.standard.removeObject(forKey: key) }

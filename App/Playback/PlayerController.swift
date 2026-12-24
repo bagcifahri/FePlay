@@ -80,8 +80,7 @@ final class PlayerController {
         let savedRate = defaults.float(forKey: Self.rateKey)
         rate = Self.rateLimits.contains(savedRate) ? savedRate : 1
         engine.rate = rate
-        engine.playsVideoInBackground = settings.playsVideoInBackground
-        video.startsAutomatically = settings.startsPictureInPicture
+        applySettings()
         video.onRestore = { [weak self] in
             guard let self, self.current != nil else { return }
             self.isPresented = true
@@ -100,13 +99,19 @@ final class PlayerController {
 
     /// Ayarlar değişti: motor ve kilit ekranı hemen uyar.
     func settingsChanged() {
-        engine.playsVideoInBackground = settings.playsVideoInBackground
-        video.startsAutomatically = settings.startsPictureInPicture
+        applySettings()
         onChange?()
     }
 
+    private func applySettings() {
+        engine.playsVideoInBackground = settings.playsVideoInBackground
+        engine.equalizer = settings.equalizer
+        video.startsAutomatically = settings.startsPictureInPicture
+    }
+
     var current: MediaItem? { queue.indices.contains(index) ? queue[index] : nil }
-    var hasNext: Bool { index + 1 < queue.count }
+    /// Liste baştan tekrarlanıyorsa son dosyadan sonra ilk dosya gelir.
+    var hasNext: Bool { index + 1 < queue.count || (settings.endAction == .repeatAll && queue.count > 1) }
     var duration: Double { details.duration }
 
     // MARK: Sıra
@@ -131,7 +136,7 @@ final class PlayerController {
     func next() {
         guard hasNext else { return }
         savePosition()
-        begin(at: index + 1, playing: wantsPlayback || status == .failed)
+        begin(at: (index + 1) % queue.count, playing: wantsPlayback || status == .failed)
     }
 
     func previous() {
@@ -245,6 +250,7 @@ final class PlayerController {
         loop = .off
         video.stop()
         engine.unload()
+        video.show(nil)
         releaseFile()
         wantsPlayback = false
         queue = []
@@ -305,7 +311,8 @@ final class PlayerController {
         // Kullanıcının seçtiği yerden devam edilir.
         shouldRewind = false
         // Yeni konum hemen gösterilir; VoiceOver da doğru değeri okur.
-        time = min(max(0, position), duration)
+        // Bazı dosyaların uzunluğu ancak çalarken öğrenilir.
+        time = duration > 0 ? min(max(0, position), duration) : max(0, position)
         engine.seek(to: time)
         onChange?()
     }
@@ -348,14 +355,19 @@ final class PlayerController {
         case let .ready(details):
             self.details = details
             status = .ready
-            if !details.hasVideo { video.stop() }
+            video.show(engine.videoView)
+            if !details.hasVideo || video.isExternal { video.stop() }
             if wantsPlayback { play() }
             onChange?()
         case let .time(newTime):
             guard status == .ready else { return }
             time = newTime
-            sleepTimer.fileProgressed(left: (duration - newTime) / Double(rate))
+            if duration > 0 { sleepTimer.fileProgressed(left: (duration - newTime) / Double(rate)) }
             if abs(newTime - lastSavedTime) >= 5 { savePosition() }
+        case let .duration(duration):
+            guard status == .ready else { return }
+            details.duration = duration
+            onChange?()
         case let .playing(isPlaying):
             guard status == .ready, self.isPlaying != isPlaying else { return }
             self.isPlaying = isPlaying
@@ -387,8 +399,8 @@ final class PlayerController {
             return
         }
         switch settings.endAction {
-        case .next where hasNext: next()
-        case .repeatFile: replay(from: 0)
+        case .next where hasNext, .repeatAll where hasNext: next()
+        case .repeatFile, .repeatAll: replay(from: 0)
         case .next, .stop: stopAtEnd()
         }
     }

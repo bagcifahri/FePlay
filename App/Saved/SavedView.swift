@@ -43,6 +43,7 @@ struct SavedList: View {
     @State private var folderToDelete: SavedFolder?
     @State private var moving: MoveRequest?
     @State private var sharing: ShareRequest?
+    @State private var addingToPlaylist: AddToPlaylistRequest?
 
     private var library: LibraryStore { model.library }
     private var isEditing: Bool { editMode.isEditing }
@@ -101,6 +102,9 @@ struct SavedList: View {
             .sheet(item: $moving) { request in
                 MoveSheet(library: library, request: request) { endEditing() }
             }
+            .sheet(item: $addingToPlaylist) { request in
+                AddToPlaylistSheet(store: model.playlists, request: request) { endEditing() }
+            }
             .sheet(item: $sharing) { request in
                 ShareSheet(urls: request.urls) { sharing = nil }
                     .presentationDetents([.medium, .large])
@@ -114,7 +118,8 @@ struct SavedList: View {
         Section {
             ForEach(library.folders) { folder in
                 NavigationLink(value: FolderRoute(id: folder.id)) {
-                    FolderRow(name: folder.name, count: library.count(in: folder.id))
+                    let count = library.count(in: folder.id)
+                    ListRow(symbol: "folder.fill", name: folder.name, detail: count == 0 ? "Boş klasör" : "Klasör, \(count) dosya")
                 }
                 .selectionDisabled()
                 .contextMenu {
@@ -169,7 +174,7 @@ struct SavedList: View {
 
     @ViewBuilder
     private func row(_ item: SavedItem, in files: [SavedItem]) -> some View {
-        let label = MediaRow(title: item.title, kind: item.kind, detail: detail(item))
+        let label = SavedRow(item: item, note: folderNote(item))
         if isEditing {
             // Dokunmayı liste yönetir; VoiceOver'ın çift dokunuşu burada açıkça karşılanır.
             label
@@ -180,14 +185,10 @@ struct SavedList: View {
         }
     }
 
-    private func detail(_ item: SavedItem) -> String {
-        var parts = [item.kind.name]
-        if let duration = item.duration { parts.append(TimeText.spoken(duration.rounded())) }
-        parts.append(item.size.formatted(.byteCount(style: .file)))
-        if isSearching, folderID == nil, let folder = library.folder(item.folderID) {
-            parts.append("\(folder.name) klasöründe")
-        }
-        return parts.joined(separator: ", ")
+    /// Ana listedeki arama klasörlerin içine de baktığı için dosyanın yeri söylenir.
+    private func folderNote(_ item: SavedItem) -> String? {
+        guard isSearching, folderID == nil, let folder = library.folder(item.folderID) else { return nil }
+        return "\(folder.name) klasöründe"
     }
 
     private var emptyText: String {
@@ -202,6 +203,9 @@ struct SavedList: View {
         Button("Yeniden Adlandır", systemImage: "pencil") { ask(.file(item), suggesting: item.title) }
         Button("Paylaş", systemImage: "square.and.arrow.up") { share([item]) }
         Button("Klasöre Taşı", systemImage: "folder") { moving = MoveRequest(ids: [item.id], from: item.folderID) }
+        Button("Çalma Listesine Ekle", systemImage: "text.badge.plus") {
+            addingToPlaylist = AddToPlaylistRequest(itemIDs: [item.id])
+        }
     }
 
     @ViewBuilder
@@ -262,6 +266,9 @@ struct SavedList: View {
                 barButton("Paylaş", "square.and.arrow.up") { share(selected) }
                 barButton("Klasöre taşı", "folder") {
                     moving = MoveRequest(ids: Set(selected.map(\.id)), from: folderID)
+                }
+                barButton("Çalma listesine ekle", "text.badge.plus") {
+                    addingToPlaylist = AddToPlaylistRequest(itemIDs: selected.map(\.id))
                 }
                 barButton("Sil", "trash") { filesToDelete = selected }
             }
@@ -329,26 +336,5 @@ struct SavedList: View {
 
     private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
         Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
-    }
-}
-
-private struct FolderRow: View {
-    let name: String
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "folder.fill")
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(minWidth: 32)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.headline)
-                Text(count == 0 ? "Boş klasör" : "Klasör, \(count) dosya").font(.subheadline)
-            }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 }

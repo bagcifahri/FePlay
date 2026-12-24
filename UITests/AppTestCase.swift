@@ -7,9 +7,13 @@ class AppTestCase: XCTestCase {
         launch(arguments)
     }
 
-    func launch(_ arguments: [String]) -> XCUIApplication {
+    /// `files`: `Tests/Ornekler` içindeki dosyalar; Gelenler'e konur.
+    func launch(_ arguments: [String], files: [String] = []) -> XCUIApplication {
         continueAfterFailure = true
         let app = XCUIApplication()
+        let paths = files.compactMap { Bundle(for: AppTestCase.self).path(forResource: $0, ofType: nil) }
+        XCTAssertEqual(paths.count, files.count, "örnek dosya bulunamadı")
+        if !paths.isEmpty { app.launchEnvironment["ORNEK_DOSYALAR"] = paths.joined(separator: "\n") }
         app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"] + arguments
         app.launch()
         return app

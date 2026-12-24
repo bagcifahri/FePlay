@@ -9,7 +9,9 @@ final class FakeEngine: PlaybackEngine {
     var volume: Float = 1
     var boundary: Double?
     var playsVideoInBackground = true
+    var equalizer = EqualizerSettings()
     var videoPlayer: AVPlayer?
+    var videoView: UIView?
     var duration = 1000.0
     private(set) var loaded: [(name: String, position: Double)] = []
     private(set) var seeks: [Double] = []
@@ -411,6 +413,40 @@ final class PlayerControllerTests: XCTestCase {
         XCTAssertEqual(player.current?.title, "a")
         XCTAssertEqual(player.time, 900)
         XCTAssertTrue(player.isPlaying)
+    }
+
+    func testRepeatingTheWholeQueue() {
+        let player = makePlayer()
+        settings.values.endAction = .repeatAll
+        openReady(player, items("a.mp3", "b.mp3"), at: 1)
+        XCTAssertTrue(player.hasNext)
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "a")
+        engine.becomeReady()
+        XCTAssertTrue(player.isPlaying)
+
+        openReady(player, items("tek.mp3"))
+        XCTAssertFalse(player.hasNext)
+        engine.onEvent?(.time(1000))
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.time, 0)
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    /// Bazı dosyaların uzunluğu ancak çalarken öğrenilir.
+    func testDurationLearnedWhilePlaying() {
+        let player = makePlayer()
+        engine.duration = 0
+        openReady(player, items("yayın.ts"))
+        player.sleepTimer.startUntilEndOfFile()
+        engine.onEvent?(.time(30))
+        XCTAssertEqual(engine.volume, 1, "uzunluk bilinmeden ses kısılmaz")
+        player.skip(15)
+        XCTAssertEqual(player.time, 45)
+        engine.onEvent?(.duration(600))
+        XCTAssertEqual(player.duration, 600)
+        player.seek(to: 900)
+        XCTAssertEqual(player.time, 600)
     }
 
     func testSleepTimerFadesAndPauses() async throws {

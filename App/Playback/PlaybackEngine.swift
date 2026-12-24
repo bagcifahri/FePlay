@@ -11,6 +11,8 @@ struct MediaDetails: Equatable {
 enum PlaybackEvent: Equatable {
     case ready(MediaDetails)
     case time(Double)
+    /// Uzunluğu baştan bilinmeyen dosyanın uzunluğu öğrenildi ya da düzeldi.
+    case duration(Double)
     case playing(Bool)
     /// `boundary` ile verilen konuma gelindi.
     case boundary
@@ -18,7 +20,8 @@ enum PlaybackEvent: Equatable {
     case failed
 }
 
-/// Dosyayı gerçekten çalan parça. İleride MKV gibi türler için ikinci bir motor eklenebilir.
+/// Dosyayı gerçekten çalan parça: iOS'un kendi oynatıcısı (`AVPlayerEngine`) ya da VLC (`VLCEngine`).
+/// Uygulama ikisini `MediaEngine` üzerinden kullanır.
 @MainActor
 protocol PlaybackEngine: AnyObject {
     var onEvent: ((PlaybackEvent) -> Void)? { get set }
@@ -28,8 +31,11 @@ protocol PlaybackEngine: AnyObject {
     /// Oynarken bu konuma gelince `.boundary` bildirilir.
     var boundary: Double? { get set }
     var playsVideoInBackground: Bool { get set }
+    var equalizer: EqualizerSettings { get set }
     /// Görüntüyü ekrana bağlamak için.
     var videoPlayer: AVPlayer? { get }
+    /// Açık dosyanın görüntüsü `videoPlayer`dan gelmiyorsa onu çizen görünüm.
+    var videoView: UIView? { get }
 
     /// Dosyayı hazırlar ama başlatmaz; hazır olunca `.ready` bildirir.
     func load(_ url: URL, startAt position: Double)

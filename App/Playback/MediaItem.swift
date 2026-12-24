@@ -8,8 +8,11 @@ struct MediaItem: Identifiable, Equatable, Sendable {
 
         init(fileExtension: String) {
             let isAudio = UTType(filenameExtension: fileExtension)?.conforms(to: .audio) == true
-            self = isAudio ? .audio : .video
+            self = isAudio || Self.otherAudio.contains(fileExtension.lowercased()) ? .audio : .video
         }
+
+        /// iOS'un tanımadığı ya da başka bir uygulamanın farklı bildirebildiği ses türleri.
+        private static let otherAudio: Set = ["ogg", "oga", "opus", "wma", "mka", "ape", "wv", "tta", "mpc", "dts", "spx"]
 
         var name: String { self == .audio ? "Ses" : "Video" }
         var symbol: String { self == .audio ? "waveform" : "film" }

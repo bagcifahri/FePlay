@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 /// Listelerdeki dosya satırı. VoiceOver tek öğe olarak okur.
@@ -50,8 +49,8 @@ struct InboxRow: View {
         var parts = [kind.name]
         switch playability {
         case .checking: break
-        case let .playable(duration): parts.append(TimeText.spoken(duration))
-        case .unsupported: parts.append("bu tür henüz desteklenmiyor")
+        case let .playable(duration): if duration > 0 { parts.append(TimeText.spoken(duration)) }
+        case .unsupported: parts.append("oynatılamıyor")
         }
         parts.append(item.size.formatted(.byteCount(style: .file)))
         if isSaved { parts.append("kaydedildi") }
@@ -67,17 +66,12 @@ struct InboxRow: View {
             playability = .playable(duration)
             return
         }
-        do {
-            let (duration, isPlayable) = try await AVURLAsset(url: item.url).load(.duration, .isPlayable)
-            guard isPlayable, duration.isNumeric else {
-                playability = .unsupported
-                return
-            }
-            let seconds = duration.seconds.rounded()
-            Self.known[key] = seconds
-            playability = .playable(seconds)
-        } catch {
-            if !Task.isCancelled { playability = .unsupported }
+        let duration = await MediaProbe.duration(of: item.url)?.rounded()
+        if let duration {
+            Self.known[key] = duration
+            playability = .playable(duration)
+        } else if !Task.isCancelled {
+            playability = .unsupported
         }
     }
 }

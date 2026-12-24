@@ -2,7 +2,8 @@ name: Derle
 
 on:
   push:
-    branches: [main]
+    # deneme/ dalları derlenir ve denenir, ama yayımlanmaz.
+    branches: [main, "deneme/**"]
     paths-ignore: ["**.md"]
   pull_request:
   workflow_dispatch:
@@ -29,6 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/cache@v5
+        with:
+          path: Vendor
+          key: vlckit-${{ hashFiles('scripts/vlckit-indir.sh') }}
+
+      - name: VLCKit'i indir
+        run: scripts/vlckit-indir.sh
+
       - name: Xcode projesini üret
         id: proje
         run: |
@@ -50,11 +59,16 @@ jobs:
             | xcbeautify --renderer github-actions
 
       # AltStore, App Groups yetkisini imzadan okur. Bu yüzden IPA'ya
-      # kimliksiz (ad-hoc) bir imzayla yetkiler gömülür. Önce eklenti, sonra uygulama.
+      # kimliksiz (ad-hoc) bir imzayla yetkiler gömülür. Önce içindekiler, sonra uygulama.
+      # VLCKit'in eski telefonlara ait parçaları atılır; IPA'nın boyutu üçte birine iner.
       - name: Yetkileri göm ve doğrula
         run: |
           APP=build/Build/Products/Release-iphoneos/FePlay.app
           EXT="$APP/PlugIns/FePlayShare.appex"
+          VLC="$APP/Frameworks/MobileVLCKit.framework"
+          lipo "$VLC/MobileVLCKit" -thin arm64 -output "$VLC/ince" && mv "$VLC/ince" "$VLC/MobileVLCKit"
+          chmod +x "$VLC/MobileVLCKit"
+          codesign --force --sign - "$VLC"
           codesign --force --sign - --entitlements Generated/FePlayShare.entitlements "$EXT"
           codesign --force --sign - --entitlements Generated/FePlay.entitlements "$APP"
           for bundle in "$EXT" "$APP"; do

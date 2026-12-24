@@ -9,6 +9,8 @@ final class VideoScreen: NSObject {
     /// Küçük pencere şu an açılabilir mi?
     private(set) var isPossible = false
     private(set) var isActive = false
+    /// VLC'nin çizdiği görüntü küçük pencerede açılamaz.
+    private(set) var isExternal = false
 
     @ObservationIgnored let view = VideoLayerView()
     /// Küçük pencereden uygulamaya dönülünce oynatıcıyı açar.
@@ -38,6 +40,12 @@ final class VideoScreen: NSObject {
             let isPossible = controller.isPictureInPicturePossible
             Task { @MainActor in self?.isPossible = isPossible }
         }
+    }
+
+    /// Açılan dosyanın görüntüsü başka bir görünümden geliyorsa onu gösterir; `nil` ise AVPlayer'ınkini.
+    func show(_ external: UIView?) {
+        view.external = external
+        if isExternal != (external != nil) { isExternal = external != nil }
     }
 
     func toggle() {
@@ -96,6 +104,18 @@ final class VideoLayerView: UIView {
 
     var player: AVPlayer? {
         didSet { if player !== oldValue { attach() } }
+    }
+
+    /// VLC'nin görüntüsü; varsa AVPlayer'ın katmanını örter.
+    var external: UIView? {
+        didSet {
+            guard external !== oldValue else { return }
+            oldValue?.removeFromSuperview()
+            guard let external else { return }
+            external.frame = bounds
+            external.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(external)
+        }
     }
 
     var isInPictureInPicture = false {

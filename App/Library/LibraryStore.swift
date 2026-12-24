@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import Observation
 import SwiftUI
@@ -50,7 +49,19 @@ enum SavedSort: String, Codable, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class LibraryStore {
-    enum MoveStep { case up, down, top }
+    enum MoveStep {
+        case up, down, top
+
+        /// Yeni sıra; taşınacak yer yoksa `nil`.
+        func target(from index: Int, count: Int) -> Int? {
+            let target = switch self {
+            case .up: index - 1
+            case .down: index + 1
+            case .top: 0
+            }
+            return target != index && (0..<count).contains(target) ? target : nil
+        }
+    }
 
     private struct VisibleQuery: Equatable {
         let folderID: UUID?
@@ -188,8 +199,8 @@ final class LibraryStore {
     }
 
     private static func duration(of url: URL) async -> Double? {
-        guard let duration = try? await AVURLAsset(url: url).load(.duration), duration.isNumeric else { return nil }
-        return duration.seconds
+        let duration = await MediaProbe.duration(of: url)
+        return duration == 0 ? nil : duration
     }
 
     // MARK: Düzenleme
@@ -234,13 +245,10 @@ final class LibraryStore {
     /// Dosyanın yeni sırasını döner; taşınacak yer yoksa `nil`.
     @discardableResult
     func move(_ id: UUID, _ step: MoveStep, in visible: [SavedItem]) -> Int? {
-        guard let index = visible.firstIndex(where: { $0.id == id }) else { return nil }
-        let target = switch step {
-        case .up: index - 1
-        case .down: index + 1
-        case .top: 0
-        }
-        guard target != index, visible.indices.contains(target) else { return nil }
+        guard
+            let index = visible.firstIndex(where: { $0.id == id }),
+            let target = step.target(from: index, count: visible.count)
+        else { return nil }
         move(visible, from: IndexSet(integer: index), to: target > index ? target + 1 : target)
         return target
     }
@@ -319,11 +327,13 @@ final class LibraryStore {
 
     /// Yedekteki dosyalardan burada olmayanları ekler. Zaten kayıtlı olanlar yedekteki adını ve klasörünü alır;
     /// ama burada adı değiştirilmiş ya da klasöre konmuşsa o korunur. `directory` yoksa yedekte dosya yoktur.
+    /// `ids`, yedekteki kimliklerin buradaki karşılığıdır.
     func restore(
         _ backup: [SavedItem], folders backupFolders: [SavedFolder], from directory: URL?,
         progress: (Int, Int) -> Void
-    ) async -> BackupManager.Report {
+    ) async -> (report: BackupManager.Report, ids: [UUID: UUID]) {
         var report = BackupManager.Report()
+        var ids: [UUID: UUID] = [:]
         var folderIDs: [UUID: UUID] = [:]
         for folder in backupFolders {
             // Klasörün adı yedekten sonra değişmiş olabilir; aynı kimlik iki kez eklenmemeli.
@@ -348,6 +358,7 @@ final class LibraryStore {
             let source = directory.map { LibraryFiles(directory: $0).url(item.id, item.fileName) }
             if let id = await match(item, at: source) {
                 guard let index = items.firstIndex(where: { $0.id == id }) else { continue }
+                ids[item.id] = id
                 var existing = items[index]
                 if let title, existing.title == Self.originalTitle(existing) { existing.title = title }
                 if existing.folderID == nil { existing.folderID = folderID }
@@ -368,6 +379,7 @@ final class LibraryStore {
                 )
                 added.folderID = folderID
                 items.append(added)
+                ids[item.id] = id
                 // İş yarıda kesilirse eklenenlerin adı ve klasörü kaybolmasın.
                 persist()
                 report.added += 1
@@ -377,7 +389,7 @@ final class LibraryStore {
             }
         }
         persist()
-        return report
+        return (report, ids)
     }
 
     /// Yedekteki dosyanın buradaki karşılığı. Yedekte dosyanın kendisi yoksa ad ve boyut yeterli sayılır.
@@ -428,7 +440,7 @@ final class LibraryStore {
     }
 
     /// Paylaşırken dosya adı da olacağı için uzunluğu sınırlıdır.
-    private static func cleaned(_ name: String) -> String? {
+    static func cleaned(_ name: String) -> String? {
         var name = name.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         while name.utf8.count > 200 { name.removeLast() }
         return name.isEmpty ? nil : name

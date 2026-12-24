@@ -8,6 +8,7 @@ final class BackupTests: XCTestCase {
     private struct Phone {
         let settings: AppSettings
         let library: LibraryStore
+        let playlists: PlaylistStore
         let bookmarks: BookmarkStore
         let positions: PositionStore
         let manager: BackupManager
@@ -18,9 +19,10 @@ final class BackupTests: XCTestCase {
             let folder = root.appending(path: name)
             settings = AppSettings(defaults: defaults)
             library = LibraryStore(directory: folder.appending(path: "Kaydedilenler"), defaults: defaults)
+            playlists = PlaylistStore(directory: folder)
             bookmarks = BookmarkStore(directory: folder)
             positions = PositionStore(defaults: defaults)
-            manager = BackupManager(settings: settings, library: library, bookmarks: bookmarks, positions: positions)
+            manager = BackupManager(settings: settings, library: library, playlists: playlists, bookmarks: bookmarks, positions: positions)
         }
     }
 
@@ -50,6 +52,8 @@ final class BackupTests: XCTestCase {
         let folder = try XCTUnwrap(phone.library.addFolder("Dersler"))
         phone.library.put([phone.library.items[0].id], in: folder.id)
         phone.library.sort = .name
+        let list = try XCTUnwrap(phone.playlists.add("Yolculuk"))
+        phone.playlists.add(phone.library.items.map(\.id).reversed(), to: list.id)
         let item = phone.library.mediaItem(for: phone.library.items[0])
         phone.bookmarks.add(at: 30, for: item)
         phone.positions.save(400, duration: 1000, for: item)
@@ -66,6 +70,8 @@ final class BackupTests: XCTestCase {
         let new = Phone("yeni", in: root)
         let report = try await new.manager.restore(from: url)
         XCTAssertEqual(report, BackupManager.Report(added: 2, missing: 0))
+        let list = try XCTUnwrap(new.playlists.playlist(named: "Yolculuk"))
+        XCTAssertEqual(new.playlists.items(in: list.id, from: new.library).map(\.title), ["kitap", "Birinci ders"])
         XCTAssertEqual(Set(new.library.items.map(\.title)), ["Birinci ders", "kitap"])
         XCTAssertEqual(new.library.folders.map(\.name), ["Dersler"])
         XCTAssertEqual(new.library.sort, .name)

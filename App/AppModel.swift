@@ -12,18 +12,20 @@ final class AppModel {
     let inbox: InboxStore
     let recents: RecentStore
     let library: LibraryStore
+    let playlists: PlaylistStore
     let backup: BackupManager
     let photos: PhotoImporter
     let player: PlayerController
     /// Kullanıcıya gösterilecek hata.
     private var ownErrorMessage: String?
     var errorMessage: String? {
-        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? bookmarks.errorMessage }
+        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage }
         set {
             ownErrorMessage = newValue
             guard newValue == nil else { return }
             inbox.errorMessage = nil
             library.errorMessage = nil
+            playlists.errorMessage = nil
             bookmarks.errorMessage = nil
         }
     }
@@ -41,11 +43,13 @@ final class AppModel {
         recents = RecentStore()
         let library = LibraryStore()
         self.library = library
-        backup = BackupManager(settings: settings, library: library, bookmarks: bookmarks)
+        let playlists = PlaylistStore()
+        self.playlists = playlists
+        backup = BackupManager(settings: settings, library: library, playlists: playlists, bookmarks: bookmarks)
         Backup.removeLeftovers()
         photos = PhotoImporter()
         let player = PlayerController(
-            engine: AVPlayerEngine(), session: AudioSessionCoordinator(), settings: settings, bookmarks: bookmarks
+            engine: MediaEngine(), session: AudioSessionCoordinator(), settings: settings, bookmarks: bookmarks
         )
         self.player = player
         systemControls = SystemControls(player: player)
@@ -201,5 +205,19 @@ final class AppModel {
     func deleteSaved(_ ids: Set<UUID>) {
         player.remove(Set(library.items.filter { ids.contains($0.id) }.map(library.url)))
         library.delete(ids)
+        // Silinemeyen dosya listelerde de kalır.
+        playlists.removeEverywhere(ids.subtracting(library.items.map(\.id)))
+    }
+
+    // MARK: Çalma listeleri
+
+    /// `itemID` verilmezse baştan başlar.
+    func openPlaylist(_ id: UUID, at itemID: UUID? = nil) {
+        let items = playlists.items(in: id, from: library)
+        if let first = itemID ?? items.first?.id { openSaved(items, at: first) }
+    }
+
+    func shufflePlaylist(_ id: UUID) {
+        player.open(playlists.items(in: id, from: library).shuffled().map(library.mediaItem))
     }
 }

@@ -1,10 +1,12 @@
 import AVFoundation
 import UIKit
 
+/// iOS'un kendi oynatıcısı. Küçük pencere ve AirPlay ile görüntü yalnızca bununla çalışır.
 @MainActor
 final class AVPlayerEngine: PlaybackEngine {
     var onEvent: ((PlaybackEvent) -> Void)?
     var videoPlayer: AVPlayer? { player }
+    var videoView: UIView? { nil }
 
     var rate: Float = 1 {
         didSet {
@@ -35,7 +37,13 @@ final class AVPlayerEngine: PlaybackEngine {
         didSet { player.audiovisualBackgroundPlaybackPolicy = playsVideoInBackground ? .continuesIfPossible : .pauses }
     }
 
+    var equalizer = EqualizerSettings() {
+        didSet { if equalizer != oldValue { applyEqualizer() } }
+    }
+
     private let player = AVPlayer()
+    private var audioTracks: [AVAssetTrack] = []
+    private(set) var processors: [EqualizerProcessor] = []
     private var boundaryObserver: Any?
     private var timeObserver: Any?
     private var playingObservation: NSKeyValueObservation?
@@ -68,13 +76,12 @@ final class AVPlayerEngine: PlaybackEngine {
             let isAudio = MediaItem.Kind(fileExtension: url.pathExtension) == .audio
             let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: isAudio])
             do {
-                let (duration, isPlayable) = try await asset.load(.duration, .isPlayable)
-                guard isPlayable, duration.isNumeric else { throw CocoaError(.fileReadUnsupportedScheme) }
-                var details = MediaDetails(duration: duration.seconds)
-                details.hasVideo = try await !asset.loadTracks(withMediaType: .video).isEmpty
+                let content = try await asset.playableContent()
+                var details = MediaDetails(duration: content.duration)
+                details.hasVideo = content.hasVideo
                 (details.artist, details.artwork) = await Self.tags(of: asset)
                 guard !Task.isCancelled else { return }
-                self?.start(asset, at: position, details: details)
+                self?.start(asset, content.audioTracks, at: position, details: details)
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.onEvent?(.failed)
@@ -109,17 +116,39 @@ final class AVPlayerEngine: PlaybackEngine {
         itemNotifications.forEach(NotificationCenter.default.removeObserver)
         itemNotifications = []
         pendingSeeks = 0
+        audioTracks = []
+        processors = []
         player.pause()
         player.replaceCurrentItem(with: nil)
     }
 
-    private func start(_ asset: AVURLAsset, at position: Double, details: MediaDetails) {
+    private func start(_ asset: AVURLAsset, _ audioTracks: [AVAssetTrack], at position: Double, details: MediaDetails) {
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .spectral
         observe(item)
+        self.audioTracks = audioTracks
+        connectEqualizer(to: item)
         player.replaceCurrentItem(with: item)
         if position > 0 { seek(to: position) }
         onEvent?(.ready(details))
+    }
+
+    // MARK: Ekolayzer
+
+    /// Kapalıyken sese hiç dokunulmaz.
+    private func applyEqualizer() {
+        guard let item = player.currentItem else { return }
+        if equalizer.isActive, !processors.isEmpty {
+            for processor in processors { processor.update(equalizer) }
+        } else {
+            connectEqualizer(to: item)
+        }
+    }
+
+    private func connectEqualizer(to item: AVPlayerItem) {
+        let tap = equalizer.isActive ? AudioTap.mix(for: audioTracks, settings: equalizer) : nil
+        processors = tap?.processors ?? []
+        if item.audioMix != nil || tap != nil { item.audioMix = tap?.mix }
     }
 
     private func observe(_ item: AVPlayerItem) {

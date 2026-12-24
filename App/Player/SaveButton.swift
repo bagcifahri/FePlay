@@ -13,7 +13,7 @@ struct SaveButton: View {
             let title = isSaved ? "Kaydedildi" : isSaving ? "Kaydediliyor" : "Kaydedilenlere ekle"
             let symbol = isSaved ? "checkmark" : "square.and.arrow.down"
             Button {
-                let duration = player.status == .ready ? player.duration : nil
+                let duration = player.status == .ready && player.duration > 0 ? player.duration : nil
                 Task { await library.save(item, duration: duration) }
             } label: {
                 Group {

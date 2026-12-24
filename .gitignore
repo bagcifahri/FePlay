@@ -8,3 +8,5 @@ build/
 DerivedData/
 .DS_Store
 .claude/
+# scripts/vlckit-indir.sh indirir
+Vendor/

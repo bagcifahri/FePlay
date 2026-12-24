@@ -25,6 +25,8 @@ struct Backup: Codable, Sendable {
     let sort: SavedSort
     let items: [SavedItem]
     let folders: [SavedFolder]
+    /// 0.7.0'dan önceki yedeklerde yok.
+    let playlists: [Playlist]?
     let bookmarks: [String: [Bookmark]]
     let positions: [String: PositionStore.Entry]
 
