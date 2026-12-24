@@ -125,8 +125,11 @@ final class PlayerController {
     func play() {
         wantsPlayback = true
         guard status == .ready else { return }
-        session.activate()
-        engine.play()
+        session.activate { [weak self] in
+            // Oturum açılırken kullanıcı duraklatmış ya da dosya değişmiş olabilir.
+            guard let self, self.wantsPlayback, self.status == .ready else { return }
+            self.engine.play()
+        }
     }
 
     func pause() {

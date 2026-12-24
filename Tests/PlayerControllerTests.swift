@@ -3,7 +3,7 @@ import XCTest
 @testable import FePlay
 
 @MainActor
-private final class FakeEngine: PlaybackEngine {
+final class FakeEngine: PlaybackEngine {
     var onEvent: ((PlaybackEvent) -> Void)?
     var rate: Float = 1
     var videoPlayer: AVPlayer?
@@ -20,11 +20,17 @@ private final class FakeEngine: PlaybackEngine {
 }
 
 @MainActor
-private final class FakeSession: AudioSessionControlling {
+final class FakeSession: AudioSessionControlling {
     var onInterruptionEnded: ((Bool) -> Void)?
     var onOutputLost: (() -> Void)?
     private(set) var isActive = false
-    func activate() { isActive = true }
+    /// Oturumun geç açıldığı durumu denemek için.
+    var isSlow = false
+    private(set) var pending: [@MainActor () -> Void] = []
+    func activate(then start: @escaping @MainActor () -> Void) {
+        isActive = true
+        if isSlow { pending.append(start) } else { start() }
+    }
     func deactivate() { isActive = false }
 }
 
@@ -61,6 +67,20 @@ final class PlayerControllerTests: XCTestCase {
         XCTAssertTrue(player.isPlaying)
         XCTAssertTrue(player.isPresented)
         XCTAssertTrue(session.isActive)
+    }
+
+    func testPausingWhileSessionOpensWins() {
+        let player = makePlayer()
+        session.isSlow = true
+        openReady(player, items("a.mp3"))
+        XCTAssertFalse(player.isPlaying)
+        player.pause()
+        session.pending.forEach { $0() }
+        XCTAssertFalse(player.isPlaying)
+
+        player.play()
+        session.pending.last?()
+        XCTAssertTrue(player.isPlaying)
     }
 
     func testReopeningCurrentFileDoesNotRestart() {

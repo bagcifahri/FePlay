@@ -47,8 +47,8 @@ struct PlayPauseButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(player.isPlaying ? "Duraklat" : "Oynat")
-        // VoiceOver, başlayan sesin üzerine düğmenin adını yeniden okumaz.
-        .accessibilityAddTraits(.startsMediaSession)
+        // `.startsMediaSession` bilerek yok: VoiceOver'ı susturur. iOS 27.3'te oynatınca VoiceOver'ın sesi
+        // tamamen kaybolduğu için şüpheli olarak çıkarıldı.
     }
 }
 

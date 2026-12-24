@@ -6,6 +6,8 @@ import UIKit
 final class SystemControls {
     private let player: PlayerController
     private let commands = MPRemoteCommandCenter.shared()
+    /// Kapak her oynat/duraklatta sisteme yeniden hazırlanmasın diye saklanır.
+    private var artwork: (image: UIImage, item: MPMediaItemArtwork)?
 
     init(player: PlayerController) {
         self.player = player
@@ -62,8 +64,11 @@ final class SystemControls {
             MPNowPlayingInfoPropertyPlaybackQueueCount: player.queue.count,
         ]
         info[MPMediaItemPropertyArtist] = player.details.artist
-        if let artwork = player.details.artwork {
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: artwork.size) { @Sendable _ in artwork }
+        if let image = player.details.artwork {
+            if artwork?.image !== image {
+                artwork = (image, MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image })
+            }
+            info[MPMediaItemPropertyArtwork] = artwork?.item
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }

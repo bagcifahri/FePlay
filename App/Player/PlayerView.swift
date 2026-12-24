@@ -8,21 +8,23 @@ struct PlayerView: View {
     @State private var showsControls = true
 
     var body: some View {
-        ZStack {
-            if isVideoFullScreen {
-                fullScreenVideo
-            } else {
-                PlayerBackground(image: player.details.artwork)
-                standard
+        EscapeHost(onEscape: { player.isPresented = false }) {
+            ZStack {
+                if isVideoFullScreen {
+                    fullScreenVideo
+                } else {
+                    PlayerBackground(image: player.details.artwork)
+                    standard
+                }
             }
+            .foregroundStyle(.white)
+            .tint(.white)
+            .accessibilityAction(.magicTap) { player.toggle() }
         }
-        .foregroundStyle(.white)
-        .tint(.white)
+        .ignoresSafeArea()
         .preferredColorScheme(.dark)
         .statusBarHidden(isVideoFullScreen && !areControlsVisible)
         .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
-        .accessibilityAction(.magicTap) { player.toggle() }
-        .accessibilityAction(.escape) { player.isPresented = false }
     }
 
     // MARK: Dikey düzen

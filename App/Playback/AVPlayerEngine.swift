@@ -128,6 +128,14 @@ final class AVPlayerEngine: PlaybackEngine {
         let artworkItem = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: .commonIdentifierArtwork).first
         let artist = try? await artistItem?.load(.stringValue)
         let artworkData = try? await artworkItem?.load(.dataValue)
-        return (artist, artworkData.flatMap { UIImage(data: $0) })
+        guard let image = artworkData.flatMap({ UIImage(data: $0) }) else { return (artist, nil) }
+        return (artist, await reduced(image))
+    }
+
+    /// Dev kapaklar çizimi yavaşlatır; ekran için fazlası gerekmez.
+    private static func reduced(_ image: UIImage, to limit: CGFloat = 1000) async -> UIImage {
+        let ratio = min(1, limit / max(image.size.width, image.size.height, 1))
+        let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
+        return await image.byPreparingThumbnail(ofSize: size) ?? image
     }
 }

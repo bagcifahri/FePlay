@@ -7,7 +7,8 @@ protocol AudioSessionControlling: AnyObject {
     /// Kulaklık çıkarıldı ya da bağlantısı koptu.
     var onOutputLost: (() -> Void)? { get set }
 
-    func activate()
+    /// Oturumu gerekiyorsa açar, sonra `start` çağrılır. Oturum açıksa hemen çağrılır.
+    func activate(then start: @escaping @MainActor () -> Void)
     func deactivate()
 }
 
@@ -17,6 +18,9 @@ final class AudioSessionCoordinator: AudioSessionControlling {
     var onOutputLost: (() -> Void)?
 
     private let session = AVAudioSession.sharedInstance()
+    /// Oturum işlemleri yüzlerce milisaniye sürebilir. Ana iş parçacığında yapılırsa VoiceOver donar.
+    private let queue = DispatchQueue(label: "app.feplay.ses-oturumu", qos: .userInitiated)
+    private(set) var isActive = false
 
     init() {
         let center = NotificationCenter.default
@@ -25,9 +29,14 @@ final class AudioSessionCoordinator: AudioSessionControlling {
         ) { [weak self] notification in
             let info = notification.userInfo
             guard
-                let type = info?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                AVAudioSession.InterruptionType(rawValue: type) == .ended
+                let rawType = info?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                let type = AVAudioSession.InterruptionType(rawValue: rawType)
             else { return }
+            guard type == .ended else {
+                // Sistem oturumu kapattı; bir sonraki oynatmada yeniden açılmalı.
+                MainActor.assumeIsolated { self?.isActive = false }
+                return
+            }
             let options = AVAudioSession.InterruptionOptions(
                 rawValue: info?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
             )
@@ -44,17 +53,36 @@ final class AudioSessionCoordinator: AudioSessionControlling {
         }
     }
 
-    func activate() {
-        do {
-            // Sessiz modda ve ekran kilitliyken de çalar.
-            try session.setCategory(.playback)
-            try session.setActive(true)
-        } catch {
-            NSLog("FePlay: ses oturumu açılamadı: %@", String(describing: error))
+    /// Her oynatmada yeniden açılmaz: oturumu kurcalamak VoiceOver'ın sesini de keser.
+    func activate(then start: @escaping @MainActor () -> Void) {
+        guard !isActive else {
+            start()
+            return
+        }
+        isActive = true
+        queue.async { [weak self, session] in
+            var isOpen = true
+            do {
+                // Sessiz modda ve ekran kilitliyken de çalar.
+                try session.setCategory(.playback)
+                try session.setActive(true)
+            } catch {
+                isOpen = false
+                NSLog("FePlay: ses oturumu açılamadı: %@", String(describing: error))
+            }
+            let failed = !isOpen
+            DispatchQueue.main.async {
+                if failed { self?.isActive = false }
+                start()
+            }
         }
     }
 
     func deactivate() {
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        guard isActive else { return }
+        isActive = false
+        queue.async { [session] in
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 }

@@ -47,7 +47,7 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 4. Aynısını Fotoğraflar'dan bir videoyla dene.
 5. VoiceOver ile bir dosyanın üzerindeyken yukarı veya aşağı kaydırarak "Sil" eylemini bul.
 
-Bu sürüm dosyaları henüz oynatmıyor. Oynatıcı Aşama 1'de geliyor.
+6. Dosyaya çift dokunarak oynatıcıyı aç. İki parmakla çift dokunmak çalar veya duraklatır, iki parmakla Z çizmek oynatıcıyı küçültür.
 
 ## Bölüm 6: 7 günlük izni yenileme
 
