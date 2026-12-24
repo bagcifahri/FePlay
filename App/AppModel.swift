@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class AppModel {
+    let settings: AppSettings
+    let bookmarks: BookmarkStore
     let inbox: InboxStore
     let recents: RecentStore
     let library: LibraryStore
@@ -15,12 +17,13 @@ final class AppModel {
     /// Kullanıcıya gösterilecek hata.
     private var ownErrorMessage: String?
     var errorMessage: String? {
-        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage }
+        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? bookmarks.errorMessage }
         set {
             ownErrorMessage = newValue
             guard newValue == nil else { return }
             inbox.errorMessage = nil
             library.errorMessage = nil
+            bookmarks.errorMessage = nil
         }
     }
 
@@ -29,15 +32,49 @@ final class AppModel {
     @ObservationIgnored private var incomingTask: Task<Void, Never>?
 
     init() {
+        let settings = AppSettings()
+        self.settings = settings
+        let bookmarks = BookmarkStore()
+        self.bookmarks = bookmarks
         inbox = InboxStore(inbox: SharedStorage.inbox())
         recents = RecentStore()
         library = LibraryStore()
         photos = PhotoImporter()
-        let player = PlayerController(engine: AVPlayerEngine(), session: AudioSessionCoordinator())
+        let player = PlayerController(
+            engine: AVPlayerEngine(), session: AudioSessionCoordinator(), settings: settings, bookmarks: bookmarks
+        )
         self.player = player
         systemControls = SystemControls(player: player)
         player.onOpen = { [recents] in recents.record($0) }
+        settings.onChange = { [weak self] in self?.applySettings() }
+        applySettings()
+        TemporaryCopies.removeOld(olderThan: Double(settings.temporaryDays) * 24 * 3600)
     }
+
+    private func applySettings() {
+        Announcer.level = settings.announcements
+        Haptics.isOn = settings.hasHaptics
+        player.settingsChanged()
+    }
+
+    // MARK: Depolama
+
+    func storageUsage() async -> StorageUsage {
+        let inbox = inbox.inbox?.directory
+        return await Task.detached {
+            StorageUsage(
+                saved: StorageUsage.size(of: LibraryStore.defaultDirectory),
+                inbox: StorageUsage.size(of: inbox),
+                temporary: StorageUsage.size(of: TemporaryCopies.directory)
+            )
+        }.value
+    }
+
+    func clearTemporaryCopies() {
+        TemporaryCopies.removeOld(olderThan: -1, except: player.queue.map(\.url))
+    }
+
+    // MARK: Açma
 
     func openInbox(at index: Int) {
         player.open(inbox.items.map { MediaItem(url: $0.url, isListed: true) }, at: index)

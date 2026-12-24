@@ -13,7 +13,30 @@ final class AVPlayerEngine: PlaybackEngine {
         }
     }
 
+    var volume: Float {
+        get { player.volume }
+        set { if player.volume != newValue { player.volume = newValue } }
+    }
+
+    var boundary: Double? {
+        didSet {
+            guard boundary != oldValue else { return }
+            if let boundaryObserver { player.removeTimeObserver(boundaryObserver) }
+            boundaryObserver = boundary.map { position in
+                let time = NSValue(time: CMTime(seconds: position, preferredTimescale: 600))
+                return player.addBoundaryTimeObserver(forTimes: [time], queue: .main) { [weak self] in
+                    MainActor.assumeIsolated { self?.onEvent?(.boundary) }
+                }
+            }
+        }
+    }
+
+    var playsVideoInBackground = true {
+        didSet { player.audiovisualBackgroundPlaybackPolicy = playsVideoInBackground ? .continuesIfPossible : .pauses }
+    }
+
     private let player = AVPlayer()
+    private var boundaryObserver: Any?
     private var timeObserver: Any?
     private var playingObservation: NSKeyValueObservation?
     private var itemObservation: NSKeyValueObservation?

@@ -2,7 +2,7 @@ import Foundation
 
 /// Yerinde açılamayan dosyaların geçici kopyaları: Fotoğraflar'dan seçilenler ve başka uygulamaların gönderdikleri.
 enum TemporaryCopies {
-    private static let directory = URL.cachesDirectory.appending(path: "Fotograflar", directoryHint: .isDirectory)
+    static let directory = URL.cachesDirectory.appending(path: "Fotograflar", directoryHint: .isDirectory)
 
     /// Dosyanın özgün adı korunsun diye her kopya kendi klasörüne konur.
     static func add(_ file: URL, moving: Bool = false) throws -> URL {
@@ -28,11 +28,12 @@ enum TemporaryCopies {
         return trimmed(parent) == trimmed(inbox) ? try add(file, moving: true) : file
     }
 
-    /// Kaydedilmeyen dosyalar yer kaplamasın diye bir hafta sonra silinir.
-    static func removeOld(olderThan age: TimeInterval = 7 * 24 * 3600) {
+    /// Kaydedilmeyen dosyalar yer kaplamasın diye bir süre sonra silinir. `kept` çalınan dosyalardır.
+    static func removeOld(olderThan age: TimeInterval, except kept: [URL] = []) {
+        let kept = Set(kept.map { $0.deletingLastPathComponent().lastPathComponent })
         let fileManager = FileManager.default
         let folders = (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])) ?? []
-        for folder in folders {
+        for folder in folders where !kept.contains(folder.lastPathComponent) {
             let created = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate
             if let created, Date.now.timeIntervalSince(created) > age { try? fileManager.removeItem(at: folder) }
         }

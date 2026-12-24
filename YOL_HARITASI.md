@@ -77,8 +77,8 @@ Yedek yollar, sırasıyla:
 
 Apple, paylaşım eklentilerinin ana uygulamayı kendiliğinden açmasına resmi olarak izin vermiyor. İki yolu birlikte kullanacağız:
 
-- "Uygulamada aç" seçeneği: Desteklenen yerlerde (örneğin Dosyalar) dosyayı doğrudan oynatıcıda açar.
-- Paylaşım eklentisi: Fotoğraflar dahil her yerde görünür. Dosyayı Gelenler'e ekler, "Eklendi" der; uygulamayı açtığında dosya hazır olur.
+- "Birlikte Aç": Dosyalar'da dosyayı doğrudan oynatıcıda açar. iOS, eklentisi olan uygulamaların "Aç" eylemini paylaşım menüsünde göstermiyor; bu yüzden yalnızca buradadır.
+- Paylaşım eklentisi: Fotoğraflar dahil her yerde görünür. Dosyayı Gelenler'e ekler. "Şimdi Oynat" düğmesi FePlay'i açıp dosyayı çalar; Apple bunu resmi olarak desteklemediği için ileride bozulursa uygulama elle açılır.
 
 ## 6. Ekranlar
 
@@ -100,7 +100,7 @@ Erişilebilirlik ayrı bir aşama değil; her fazın bitiş koşulu.
 - Zaman çubuğu yukarı/aşağı kaydırmayla ayarlanacak ve "3 dakika 12 saniye, toplam 45 dakika" gibi okunacak.
 - Dosya satırları tek öğe olacak. Yeniden adlandır, paylaş, sil, taşı eylemleri rotorun Eylemler bölümünde bulunacak.
 - Sıralama hem sürükleyerek hem de "Yukarı taşı", "Aşağı taşı", "En başa taşı" eylemleriyle yapılabilecek.
-- Yer işaretleri arasında rotorla gezilebilecek.
+- Yer işaretleri arasında zaman çubuğunun Eylemler bölümünden gezilebilecek.
 - VoiceOver açıkken video kontrolleri kendiliğinden kaybolmayacak.
 - Gereksiz duyuru yapılmayacak; duyuruların miktarı ayarlanabilecek.
 - Büyük yazı tipi, yüksek kontrast ve hareketi azaltma ayarlarına uyulacak.

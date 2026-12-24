@@ -60,8 +60,10 @@ enum UITestSupport {
     private static func resetLibrary(addingSamples: Bool) {
         let files = LibraryFiles(directory: LibraryStore.defaultDirectory)
         try? FileManager.default.removeItem(at: files.directory)
-        try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: "son-acilanlar.json"))
-        for key in [RootView.screenKey, LibraryStore.sortKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for name in ["son-acilanlar.json", "yer-isaretleri.json"] {
+            try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: name))
+        }
+        for key in [RootView.screenKey, LibraryStore.sortKey, AppSettings.key] { UserDefaults.standard.removeObject(forKey: key) }
         guard addingSamples else { return }
         for (index, name) in ["Birinci bölüm", "İkinci bölüm", "Üçüncü bölüm"].enumerated() {
             let source = FileManager.default.temporaryDirectory.appending(path: "\(name).wav")

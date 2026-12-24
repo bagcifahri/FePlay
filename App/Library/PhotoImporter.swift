@@ -18,10 +18,6 @@ final class PhotoImporter {
     private(set) var progress: Progress?
     @ObservationIgnored private var isCancelled = false
 
-    init() {
-        TemporaryCopies.removeOld()
-    }
-
     func importMovies(_ selection: [PhotosPickerItem]) async -> (urls: [URL], failed: Int) {
         isCancelled = false
         var urls: [URL] = []

@@ -1,0 +1,92 @@
+import SwiftUI
+
+/// Ayarlardaki seçenekli satır: adı ve seçili değeri alt alta gösterir, dokununca seçenekleri açar.
+struct ChoiceRow<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+    /// Verilirse listeye "Özel süre" eklenir; saniyeyi değere çevirir.
+    var custom: ((Int) -> Value)?
+
+    var body: some View {
+        NavigationLink {
+            ChoiceList(title: title, selection: $selection, options: options, label: label, custom: custom)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(label(selection)).font(.subheadline)
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+private struct ChoiceList<Value: Hashable>: View {
+    static var customLimits: ClosedRange<Int> { 1...600 }
+
+    let title: String
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+    let custom: ((Int) -> Value)?
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var isAskingCustom = false
+    @State private var isInvalid = false
+    @State private var text = ""
+
+    var body: some View {
+        List {
+            ForEach(options, id: \.self) { option in
+                row(label(option), isSelected: option == selection) { choose(option) }
+            }
+            if custom != nil {
+                let isSelected = !options.contains(selection)
+                row(isSelected ? "Özel süre: \(label(selection))" : "Özel süre", isSelected: isSelected) {
+                    text = ""
+                    isAskingCustom = true
+                }
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Özel süre", isPresented: $isAskingCustom) {
+            TextField("Saniye", text: $text).keyboardType(.numberPad)
+            Button("Kaydet") {
+                if let custom, let seconds = Int(text), Self.customLimits.contains(seconds) {
+                    choose(custom(seconds))
+                } else {
+                    isInvalid = true
+                }
+            }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Kaç saniye olsun?")
+        }
+        .alert("Bu süre kullanılamaz", isPresented: $isInvalid) {
+            Button("Tamam") {}
+        } message: {
+            Text("1 ile 600 arasında bir sayı yaz.")
+        }
+    }
+
+    private func choose(_ value: Value) {
+        selection = value
+        dismiss()
+    }
+
+    private func row(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).foregroundStyle(Color.primary).frame(maxWidth: .infinity, alignment: .leading)
+                if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

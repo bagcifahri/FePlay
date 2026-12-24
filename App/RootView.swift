@@ -4,7 +4,7 @@ import SwiftUI
 struct RootView: View {
     nonisolated static let screenKey = "sekme"
 
-    enum Screen: String { case inbox, saved }
+    enum Screen: String { case inbox, saved, settings }
 
     @Bindable var model: AppModel
 
@@ -15,6 +15,7 @@ struct RootView: View {
         TabView(selection: $screen) {
             Tab("Gelenler", systemImage: "tray.and.arrow.down", value: Screen.inbox) { InboxView(model: model) }
             Tab("Kaydedilenler", systemImage: "books.vertical", value: Screen.saved) { SavedView(model: model) }
+            Tab("Ayarlar", systemImage: "gearshape", value: Screen.settings) { SettingsView(model: model) }
         }
         .accessibilityAction(.magicTap) { model.player.toggle() }
         .fullScreenCover(isPresented: Bindable(model.player).isPresented) {

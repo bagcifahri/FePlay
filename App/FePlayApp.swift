@@ -17,10 +17,11 @@ struct FePlayApp: App {
             Group {
                 if UITestSupport.showsShareScreen { ShareScreenSample() } else { RootView(model: model) }
             }
-            .preferredColorScheme(UITestSupport.colorScheme)
+            .preferredColorScheme(UITestSupport.colorScheme ?? model.settings.theme.colorScheme)
             .onAppear { UITestSupport.listenForIncoming(model) }
             #else
             RootView(model: model)
+                .preferredColorScheme(model.settings.theme.colorScheme)
             #endif
         }
     }

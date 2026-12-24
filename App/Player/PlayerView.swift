@@ -2,11 +2,12 @@ import SwiftUI
 
 struct PlayerView: View {
     let player: PlayerController
-    @Bindable var library: LibraryStore
+    let library: LibraryStore
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @State private var showsControls = true
+    @State private var showsBookmarks = false
 
     var body: some View {
         EscapeHost(onEscape: { player.isPresented = false }) {
@@ -24,10 +25,24 @@ struct PlayerView: View {
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
-        .errorAlert($library.errorMessage)
+        .errorAlert(errorMessage)
+        .sheet(isPresented: $showsBookmarks) { BookmarksView(player: player) }
         .statusBarHidden(isVideoFullScreen && !areControlsVisible)
         .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
     }
+
+    private var errorMessage: Binding<String?> {
+        Binding(
+            get: { library.errorMessage ?? player.bookmarks.errorMessage },
+            set: {
+                guard $0 == nil else { return }
+                library.errorMessage = nil
+                player.bookmarks.errorMessage = nil
+            }
+        )
+    }
+
+    private var tools: some View { PlayerTools(player: player) { showsBookmarks = true } }
 
     // MARK: Dikey düzen
 
@@ -46,6 +61,7 @@ struct PlayerView: View {
                         Scrubber(player: player)
                     }
                     TransportControls(player: player)
+                    tools
                     options
                 }
                 .padding(.horizontal, 24)
@@ -150,6 +166,7 @@ struct PlayerView: View {
                     Spacer()
                     TransportControls(player: player).frame(maxWidth: 520)
                     Spacer()
+                    tools.frame(maxWidth: 520)
                     Scrubber(player: player)
                 }
                 .padding()

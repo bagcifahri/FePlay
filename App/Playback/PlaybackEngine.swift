@@ -12,6 +12,8 @@ enum PlaybackEvent: Equatable {
     case ready(MediaDetails)
     case time(Double)
     case playing(Bool)
+    /// `boundary` ile verilen konuma gelindi.
+    case boundary
     case finished
     case failed
 }
@@ -21,6 +23,11 @@ enum PlaybackEvent: Equatable {
 protocol PlaybackEngine: AnyObject {
     var onEvent: ((PlaybackEvent) -> Void)? { get set }
     var rate: Float { get set }
+    /// 0 ile 1 arası; telefonun ses düzeyine dokunmaz.
+    var volume: Float { get set }
+    /// Oynarken bu konuma gelince `.boundary` bildirilir.
+    var boundary: Double? { get set }
+    var playsVideoInBackground: Bool { get set }
     /// Görüntüyü ekrana bağlamak için.
     var videoPlayer: AVPlayer? { get }
 

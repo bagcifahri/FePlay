@@ -6,6 +6,9 @@ import XCTest
 final class FakeEngine: PlaybackEngine {
     var onEvent: ((PlaybackEvent) -> Void)?
     var rate: Float = 1
+    var volume: Float = 1
+    var boundary: Double?
+    var playsVideoInBackground = true
     var videoPlayer: AVPlayer?
     var duration = 1000.0
     private(set) var loaded: [(name: String, position: Double)] = []
@@ -39,13 +42,24 @@ final class PlayerControllerTests: XCTestCase {
     private let suite = "oynatici-testleri"
     private var engine = FakeEngine()
     private var session = FakeSession()
+    private var settings = AppSettings(defaults: UserDefaults(suiteName: "oynatici-testleri")!)
+    private var bookmarkFolder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: bookmarkFolder)
+    }
 
     private func makePlayer(keepingData: Bool = false) -> PlayerController {
         let defaults = UserDefaults(suiteName: suite)!
         if !keepingData { defaults.removePersistentDomain(forName: suite) }
         engine = FakeEngine()
         session = FakeSession()
-        return PlayerController(engine: engine, session: session, defaults: defaults)
+        settings = AppSettings(defaults: defaults)
+        if !keepingData { bookmarkFolder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString) }
+        return PlayerController(
+            engine: engine, session: session, settings: settings,
+            bookmarks: BookmarkStore(directory: bookmarkFolder), defaults: defaults
+        )
     }
 
     private func items(_ names: String...) -> [MediaItem] {
@@ -239,5 +253,207 @@ final class PlayerControllerTests: XCTestCase {
         player = makePlayer(keepingData: true)
         XCTAssertEqual(player.rate, 1.5)
         XCTAssertEqual(engine.rate, 1.5)
+    }
+
+    // MARK: Ayarlar
+
+    func testSkipDurationsAndButtonRoles() {
+        let player = makePlayer()
+        settings.values.skipForward = 30
+        settings.values.skipBackward = 10
+        openReady(player, items("a.mp3", "b.mp3"))
+        engine.onEvent?(.time(100))
+        player.skipForward()
+        XCTAssertEqual(player.time, 130)
+        player.skipBackward()
+        XCTAssertEqual(player.time, 120)
+        player.go(.forward, by: .longSkip)
+        XCTAssertEqual(player.time, 180)
+        player.go(.back, by: .skip)
+        XCTAssertEqual(player.time, 170)
+        XCTAssertEqual(player.current?.title, "a")
+        player.go(.forward, by: .file)
+        XCTAssertEqual(player.current?.title, "b")
+    }
+
+    func testPreviousCanSkipTheRestart() {
+        let player = makePlayer()
+        settings.values.previousRestarts = false
+        openReady(player, items("a.mp3", "b.mp3"), at: 1)
+        engine.onEvent?(.time(40))
+        player.previous()
+        XCTAssertEqual(player.current?.title, "a")
+    }
+
+    func testEndActions() {
+        var player = makePlayer()
+        settings.values.endAction = .stop
+        openReady(player, items("a.mp3", "b.mp3"))
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "a")
+        XCTAssertFalse(player.isPlaying)
+
+        player = makePlayer()
+        settings.values.endAction = .repeatFile
+        openReady(player, items("a.mp3", "b.mp3"))
+        engine.onEvent?(.playing(false)) // Motor dosyanın sonunda durur.
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "a")
+        XCTAssertEqual(player.time, 0)
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    func testResumeModes() {
+        func reopenedPosition(_ mode: ResumeMode, duration: Double) -> Double? {
+            var player = makePlayer()
+            engine.duration = duration
+            openReady(player, items("a.mp3"))
+            engine.onEvent?(.time(100))
+            player.close()
+            player = makePlayer(keepingData: true)
+            settings.values.resume = mode
+            player.open(items("a.mp3"))
+            return engine.loaded.last?.position
+        }
+        XCTAssertEqual(reopenedPosition(.always, duration: 200), 100)
+        XCTAssertEqual(reopenedPosition(.longOnly, duration: 200), 0)
+        XCTAssertEqual(reopenedPosition(.longOnly, duration: 2000), 100)
+        XCTAssertEqual(reopenedPosition(.never, duration: 2000), 0)
+    }
+
+    func testRewindsAfterPauseUnlessUserMoved() {
+        let player = makePlayer()
+        settings.values.resumeRewind = 5
+        openReady(player, items("a.mp3"))
+        engine.onEvent?(.time(100))
+        player.play()
+        XCTAssertEqual(player.time, 100)
+        player.pause()
+        player.play()
+        XCTAssertEqual(player.time, 95)
+
+        player.pause()
+        player.seek(to: 300)
+        player.play()
+        XCTAssertEqual(player.time, 300)
+    }
+
+    func testFixedRateAppliesToNewFiles() {
+        let player = makePlayer()
+        settings.values.fixedRate = 1.5
+        openReady(player, items("a.mp3"))
+        XCTAssertEqual(player.rate, 1.5)
+        player.rate = 2
+        openReady(player, items("b.mp3"))
+        XCTAssertEqual(player.rate, 1.5)
+    }
+
+    // MARK: Yer işaretleri, tekrar, uyku
+
+    func testMovingBetweenBookmarks() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        XCTAssertFalse(player.canGo(.forward, by: .bookmark))
+        for time in [200.0, 50] {
+            engine.onEvent?(.time(time))
+            XCTAssertNotNil(player.addBookmark())
+            XCTAssertNil(player.addBookmark())
+        }
+        player.seek(to: 0)
+        player.go(.forward, by: .bookmark)
+        XCTAssertEqual(player.time, 50)
+        player.go(.forward, by: .bookmark)
+        XCTAssertEqual(player.time, 200)
+        player.go(.forward, by: .bookmark)
+        XCTAssertEqual(player.time, 200)
+        engine.onEvent?(.time(201))
+        player.go(.back, by: .bookmark)
+        XCTAssertEqual(player.time, 50)
+        player.go(.back, by: .bookmark)
+        XCTAssertEqual(player.time, 0)
+    }
+
+    func testLoopBetweenTwoPoints() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3"))
+        engine.onEvent?(.time(60))
+        player.advanceLoop()
+        player.advanceLoop()
+        XCTAssertEqual(player.loop, .started(60), "Çok kısa aralık kabul edilmemeli")
+        engine.onEvent?(.time(40))
+        player.advanceLoop()
+        XCTAssertEqual(player.loop, .on(40...60))
+        XCTAssertEqual(engine.boundary, 60)
+        XCTAssertEqual(player.time, 40)
+
+        engine.onEvent?(.time(60))
+        engine.onEvent?(.boundary)
+        XCTAssertEqual(player.time, 40)
+        XCTAssertTrue(player.isPlaying)
+
+        player.advanceLoop()
+        XCTAssertEqual(player.loop, .off)
+        XCTAssertNil(engine.boundary)
+
+        player.advanceLoop()
+        player.next()
+        XCTAssertEqual(player.loop, .off)
+    }
+
+    func testLoopEndingAtTheEndOfTheFile() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3"))
+        engine.onEvent?(.time(900))
+        player.advanceLoop()
+        engine.onEvent?(.time(1000))
+        player.advanceLoop()
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "a")
+        XCTAssertEqual(player.time, 900)
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    func testSleepTimerFadesAndPauses() async throws {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        let start = Date.now
+        player.sleepTimer.start(minutes: 10, now: start)
+        XCTAssertEqual(player.sleepTimer.minutesLeft, 10)
+        player.sleepTimer.tick(now: start.addingTimeInterval(61))
+        XCTAssertEqual(player.sleepTimer.minutesLeft, 9)
+        XCTAssertEqual(engine.volume, 1)
+        player.sleepTimer.tick(now: start.addingTimeInterval(590))
+        XCTAssertEqual(engine.volume, 0.5, accuracy: 0.01)
+        XCTAssertTrue(player.isPlaying)
+        player.sleepTimer.tick(now: start.addingTimeInterval(600))
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertNil(player.sleepTimer.mode)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(engine.volume, 1)
+    }
+
+    func testExpiredTimerDoesNotStopTheNextPlayback() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        player.sleepTimer.start(minutes: 5, now: .now.addingTimeInterval(-299))
+        player.pause()
+        player.sleepTimer.discardIfExpired(now: .now.addingTimeInterval(10))
+        XCTAssertNil(player.sleepTimer.mode)
+        XCTAssertEqual(engine.volume, 1)
+        player.play()
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    func testSleepAtTheEndOfTheFile() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3"))
+        player.sleepTimer.startUntilEndOfFile()
+        engine.onEvent?(.time(990))
+        XCTAssertEqual(engine.volume, 0.5, accuracy: 0.01)
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "a")
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertNil(player.sleepTimer.mode)
+        XCTAssertEqual(engine.volume, 1)
     }
 }

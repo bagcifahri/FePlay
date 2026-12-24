@@ -5,31 +5,69 @@ struct TransportControls: View {
     let player: PlayerController
 
     var body: some View {
-        let seconds = Int(PlayerController.skipInterval)
+        let settings = player.settings
         let isReady = player.status == .ready
         HStack(spacing: 0) {
-            button("Önceki", "backward.end.fill", size: 24) { player.previous() }
-            button("\(seconds) saniye geri", "gobackward.\(seconds)", size: 32) { player.skip(-PlayerController.skipInterval) }
+            navigationButton(.back, "backward.end.fill")
+            button("\(TimeText.spoken(Double(settings.skipBackward))) geri") {
+                SkipIcon(name: "gobackward", seconds: settings.skipBackward)
+            } action: { player.skipBackward() }
                 .disabled(!isReady)
             PlayPauseButton(player: player, size: 72)
                 .frame(maxWidth: .infinity)
                 .disabled(!isReady)
-            button("\(seconds) saniye ileri", "goforward.\(seconds)", size: 32) { player.skip(PlayerController.skipInterval) }
+            button("\(TimeText.spoken(Double(settings.skipForward))) ileri") {
+                SkipIcon(name: "goforward", seconds: settings.skipForward)
+            } action: { player.skipForward() }
                 .disabled(!isReady)
-            button("Sonraki", "forward.end.fill", size: 24) { player.next() }
-                .disabled(!player.hasNext)
+            navigationButton(.forward, "forward.end.fill")
         }
     }
 
-    private func button(_ label: String, _ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 64)
-                .contentShape(Rectangle())
+    private func navigationButton(_ direction: PlayerController.Direction, _ symbol: String) -> some View {
+        let role = player.settings.buttonRole
+        return button(label(direction, role)) {
+            Image(systemName: symbol).font(.system(size: 24, weight: .semibold))
+        } action: { player.go(direction, by: role) }
+            .disabled(!player.canGo(direction, by: role))
+    }
+
+    private func label(_ direction: PlayerController.Direction, _ role: NavigationRole) -> String {
+        let isBack = direction == .back
+        switch role {
+        case .file: return isBack ? "Önceki" : "Sonraki"
+        case .bookmark: return isBack ? "Önceki yer işareti" : "Sonraki yer işareti"
+        case .skip, .longSkip: return "\(TimeText.spoken(Double(player.settings.longSkip))) \(isBack ? "geri" : "ileri")"
+        }
+    }
+
+    private func button(_ label: String, @ViewBuilder icon: () -> some View, action: @escaping () -> Void) -> some View {
+        let icon = icon()
+        return Button {
+            Haptics.tap()
+            action()
+        } label: {
+            icon.frame(maxWidth: .infinity, minHeight: 64).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// iOS'ta yalnızca bazı sürelerin sayılı simgesi var; diğerlerinde sayı simgenin altına yazılır.
+private struct SkipIcon: View {
+    let name: String
+    let seconds: Int
+
+    var body: some View {
+        if [5, 10, 15, 30, 45, 60, 75, 90].contains(seconds) {
+            Image(systemName: "\(name).\(seconds)").font(.system(size: 32, weight: .semibold))
+        } else {
+            VStack(spacing: 2) {
+                Image(systemName: name).font(.system(size: 26, weight: .semibold))
+                Text("\(seconds)").font(.system(size: 13, weight: .bold))
+            }
+        }
     }
 }
 
@@ -38,7 +76,10 @@ struct PlayPauseButton: View {
     let size: CGFloat
 
     var body: some View {
-        Button { player.toggle() } label: {
+        Button {
+            Haptics.tap()
+            player.toggle()
+        } label: {
             Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                 .font(.system(size: size))
                 .contentTransition(.symbolEffect(.replace))
@@ -58,7 +99,7 @@ struct SpeedMenu: View {
     var body: some View {
         Menu {
             Picker("Hız", selection: $player.rate) {
-                ForEach(PlayerController.rates, id: \.self) { rate in
+                ForEach(player.settings.rates(including: player.rate), id: \.self) { rate in
                     Text(RateText.short(rate)).accessibilityLabel(RateText.spoken(rate)).tag(rate)
                 }
             }

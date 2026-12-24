@@ -10,11 +10,19 @@ final class PlayerController {
         case idle, loading, ready, failed
     }
 
-    static let rates: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
-    static let skipInterval = 15.0
+    enum Direction { case back, forward }
+
+    /// İki nokta arasını tekrarlama.
+    enum Loop: Equatable {
+        case off
+        case started(Double)
+        case on(ClosedRange<Double>)
+    }
+
     /// Dosyanın bu kadarı geçildiyse Önceki düğmesi önce başa döner.
     private static let restartThreshold = 3.0
     private static let rateKey = "hiz"
+    private static let rateLimits: ClosedRange<Float> = 0.5...3
 
     private(set) var queue: [MediaItem] = []
     private(set) var index = 0
@@ -22,6 +30,9 @@ final class PlayerController {
     private(set) var isPlaying = false
     private(set) var time = 0.0
     private(set) var details = MediaDetails(duration: 0)
+    private(set) var loop = Loop.off {
+        didSet { if case let .on(range) = loop { engine.boundary = range.upperBound } else { engine.boundary = nil } }
+    }
     /// Tam ekran oynatıcı açık mı?
     var isPresented = false
 
@@ -33,6 +44,9 @@ final class PlayerController {
         }
     }
 
+    let settings: AppSettings
+    let bookmarks: BookmarkStore
+    let sleepTimer = SleepTimer()
     @ObservationIgnored let engine: PlaybackEngine
     /// Kilit ekranını güncellemek için; saniye başı değil, yalnızca durum değişince çağrılır.
     @ObservationIgnored var onChange: (() -> Void)?
@@ -43,23 +57,44 @@ final class PlayerController {
     @ObservationIgnored private let defaults: UserDefaults
     /// Kullanıcının isteği. Telefon araması araya girince değişmez; böylece sonra devam edilebilir.
     @ObservationIgnored private var wantsPlayback = false
+    /// Duraklatıldı; ayarlarda istenmişse devam ederken biraz geri sarılacak.
+    @ObservationIgnored private var shouldRewind = false
     @ObservationIgnored private var lastSavedTime = 0.0
     @ObservationIgnored private var scopedURL: URL?
 
-    init(engine: PlaybackEngine, session: AudioSessionControlling, defaults: UserDefaults = .standard) {
+    init(
+        engine: PlaybackEngine,
+        session: AudioSessionControlling,
+        settings: AppSettings,
+        bookmarks: BookmarkStore,
+        defaults: UserDefaults = .standard
+    ) {
         self.engine = engine
+        self.settings = settings
+        self.bookmarks = bookmarks
         self.session = session
         self.defaults = defaults
         positions = PositionStore(defaults: defaults)
         let savedRate = defaults.float(forKey: Self.rateKey)
-        rate = Self.rates.contains(savedRate) ? savedRate : 1
+        rate = Self.rateLimits.contains(savedRate) ? savedRate : 1
         engine.rate = rate
+        engine.playsVideoInBackground = settings.playsVideoInBackground
         engine.onEvent = { [weak self] in self?.handle($0) }
         session.onInterruptionEnded = { [weak self] shouldResume in
             guard let self, shouldResume, self.wantsPlayback else { return }
+            self.shouldRewind = true
             self.play()
         }
         session.onOutputLost = { [weak self] in self?.pause() }
+        bookmarks.onChange = { [weak self] in self?.onChange?() }
+        sleepTimer.onVolume = { [weak self] in self?.engine.volume = $0 }
+        sleepTimer.onExpire = { [weak self] in self?.fallAsleep() }
+    }
+
+    /// Ayarlar değişti: motor ve kilit ekranı hemen uyar.
+    func settingsChanged() {
+        engine.playsVideoInBackground = settings.playsVideoInBackground
+        onChange?()
     }
 
     var current: MediaItem? { queue.indices.contains(index) ? queue[index] : nil }
@@ -81,6 +116,7 @@ final class PlayerController {
         }
         savePosition()
         queue = items
+        if let fixedRate = settings.fixedRate, fixedRate != rate { rate = fixedRate }
         begin(at: start, playing: true)
     }
 
@@ -92,13 +128,88 @@ final class PlayerController {
 
     func previous() {
         guard current != nil else { return }
-        if index == 0 || (status == .ready && time > Self.restartThreshold) {
+        if index == 0 || (settings.previousRestarts && status == .ready && time > Self.restartThreshold) {
             seek(to: 0)
         } else {
             savePosition()
             begin(at: index - 1, playing: wantsPlayback || status == .failed)
         }
     }
+
+    // MARK: Önceki ve Sonraki düğmeleri
+
+    func go(_ direction: Direction, by role: NavigationRole) {
+        let isForward = direction == .forward
+        switch role {
+        case .file: isForward ? next() : previous()
+        case .bookmark: goToBookmark(direction)
+        case .skip: isForward ? skipForward() : skipBackward()
+        case .longSkip: skip(Double(isForward ? settings.longSkip : -settings.longSkip))
+        }
+    }
+
+    func canGo(_ direction: Direction, by role: NavigationRole) -> Bool {
+        switch role {
+        case .file: direction == .back ? current != nil : hasNext
+        case .bookmark: status == .ready && !bookmarks.bookmarks(for: current).isEmpty
+        case .skip, .longSkip: status == .ready
+        }
+    }
+
+    /// Geride işaret kalmadıysa dosyanın başına gidilir.
+    private func goToBookmark(_ direction: Direction) {
+        guard status == .ready else { return }
+        let all = bookmarks.bookmarks(for: current)
+        // Oynarken arka arkaya basılabilsin diye yeni geçilen işaret atlanır.
+        let target = direction == .forward
+            ? all.first { $0.time > time + 0.5 }
+            : all.last { $0.time < time - 2 }
+        if let target {
+            seek(to: target.time)
+            Announcer.say(target.name, isDetail: true)
+        } else if direction == .back {
+            seek(to: 0)
+            Announcer.say("Dosyanın başı", isDetail: true)
+        } else {
+            Announcer.say("Sonraki yer işareti yok")
+        }
+    }
+
+    /// O anki konuma işaret koyar. Aynı yerde işaret varsa `nil`.
+    @discardableResult
+    func addBookmark() -> Bookmark? {
+        guard status == .ready, let current else { return nil }
+        let bookmark = bookmarks.add(at: time, for: current)
+        Announcer.say(bookmark.map { "\($0.name) eklendi, \(TimeText.spoken($0.time))" } ?? "Burada zaten yer işareti var")
+        return bookmark
+    }
+
+    // MARK: İki nokta arasını tekrarlama
+
+    /// İlk basış başlangıcı, ikincisi bitişi koyar; üçüncüsü tekrarı kapatır.
+    func advanceLoop() {
+        guard status == .ready else { return }
+        switch loop {
+        case .off:
+            loop = .started(time)
+            Announcer.say("Tekrar başlangıcı \(TimeText.spoken(time))")
+        case let .started(start):
+            // Geri sarılmışsa iki nokta yer değiştirir.
+            let range = min(start, time)...max(start, time)
+            guard range.upperBound - range.lowerBound >= 1 else {
+                Announcer.say("Bitiş, başlangıçtan en az 1 saniye uzakta olmalı")
+                return
+            }
+            loop = .on(range)
+            seek(to: range.lowerBound)
+            Announcer.say("Tekrarlanıyor: \(TimeText.spoken(range.lowerBound)) ile \(TimeText.spoken(range.upperBound)) arası")
+        case .on:
+            loop = .off
+            Announcer.say("Tekrar kapatıldı")
+        }
+    }
+
+    // MARK: Sıradaki değişiklikler
 
     /// Dosyanın görünen adı değişti; çalma kesilmez.
     func rename(_ url: URL, to title: String) {
@@ -122,6 +233,8 @@ final class PlayerController {
     /// Oynatmayı bitirir ve sırayı boşaltır.
     func close() {
         savePosition()
+        sleepTimer.cancel()
+        loop = .off
         engine.unload()
         releaseFile()
         wantsPlayback = false
@@ -144,7 +257,10 @@ final class PlayerController {
 
     func play() {
         wantsPlayback = true
+        sleepTimer.discardIfExpired()
         guard status == .ready else { return }
+        if shouldRewind, settings.resumeRewind > 0 { seek(to: time - Double(settings.resumeRewind)) }
+        shouldRewind = false
         session.activate { [weak self] in
             // Oturum açılırken kullanıcı duraklatmış ya da dosya değişmiş olabilir.
             guard let self, self.wantsPlayback, self.status == .ready else { return }
@@ -153,9 +269,23 @@ final class PlayerController {
     }
 
     func pause() {
+        // Kulaklık çıkınca sistem önce kendisi durdurur; o yüzden `isPlaying` değil, istek önemlidir.
+        if wantsPlayback, status == .ready { shouldRewind = true }
         wantsPlayback = false
         engine.pause()
     }
+
+    private func fallAsleep() {
+        pause()
+        // Ses tam duraklamadan yükselmesin.
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if sleepTimer.mode == nil { engine.volume = 1 }
+        }
+    }
+
+    func skipForward() { skip(Double(settings.skipForward)) }
+    func skipBackward() { skip(-Double(settings.skipBackward)) }
 
     func skip(_ seconds: Double) {
         seek(to: time + seconds)
@@ -163,6 +293,8 @@ final class PlayerController {
 
     func seek(to position: Double) {
         guard status == .ready else { return }
+        // Kullanıcının seçtiği yerden devam edilir.
+        shouldRewind = false
         // Yeni konum hemen gösterilir; VoiceOver da doğru değeri okur.
         time = min(max(0, position), duration)
         engine.seek(to: time)
@@ -180,6 +312,8 @@ final class PlayerController {
     private func begin(at newIndex: Int, playing: Bool) {
         index = newIndex
         guard let item = current else { return }
+        loop = .off
+        shouldRewind = false
         engine.unload()
         releaseFile()
         if item.url.startAccessingSecurityScopedResource() { scopedURL = item.url }
@@ -188,7 +322,7 @@ final class PlayerController {
         status = .loading
         isPlaying = false
         details = MediaDetails(duration: 0)
-        time = positions.position(for: item)
+        time = positions.position(for: item, mode: settings.resume)
         lastSavedTime = time
         engine.load(item.url, startAt: time)
         onOpen?(item)
@@ -210,26 +344,53 @@ final class PlayerController {
         case let .time(newTime):
             guard status == .ready else { return }
             time = newTime
+            sleepTimer.fileProgressed(left: (duration - newTime) / Double(rate))
             if abs(newTime - lastSavedTime) >= 5 { savePosition() }
         case let .playing(isPlaying):
             guard status == .ready, self.isPlaying != isPlaying else { return }
             self.isPlaying = isPlaying
             if !isPlaying { savePosition() }
             onChange?()
+        case .boundary:
+            if case let .on(range) = loop, wantsPlayback { seek(to: range.lowerBound) }
         case .finished:
-            time = duration
-            if hasNext {
-                next()
-            } else {
-                wantsPlayback = false
-                isPlaying = false
-                seek(to: 0)
-                savePosition()
-            }
+            finish()
         case .failed:
             status = .failed
             isPlaying = false
             onChange?()
         }
+    }
+
+    private func finish() {
+        // Tekrarın bitişi dosyanın sonundaysa sınır bildirimi gelmeyebilir.
+        if case let .on(range) = loop, range.upperBound > duration - 1 {
+            replay(from: range.lowerBound)
+            return
+        }
+        time = duration
+        if sleepTimer.mode == .endOfFile {
+            stopAtEnd()
+            sleepTimer.cancel()
+            return
+        }
+        switch settings.endAction {
+        case .next where hasNext: next()
+        case .repeatFile: replay(from: 0)
+        case .next, .stop: stopAtEnd()
+        }
+    }
+
+    private func replay(from position: Double) {
+        seek(to: position)
+        savePosition()
+        if wantsPlayback { engine.play() }
+    }
+
+    private func stopAtEnd() {
+        wantsPlayback = false
+        isPlaying = false
+        seek(to: 0)
+        savePosition()
     }
 }

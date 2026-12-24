@@ -11,10 +11,13 @@ final class VoiceOverTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "voiceover-testleri")!
         defaults.removePersistentDomain(forName: "voiceover-testleri")
         let engine = FakeEngine()
-        let player = PlayerController(engine: engine, session: FakeSession(), defaults: defaults)
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let player = PlayerController(
+            engine: engine, session: FakeSession(), settings: AppSettings(defaults: defaults),
+            bookmarks: BookmarkStore(directory: folder), defaults: defaults
+        )
         player.open([MediaItem(url: URL(filePath: "/yok/a.mp3"))])
         engine.becomeReady()
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let library = LibraryStore(directory: folder, defaults: defaults)
 
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)

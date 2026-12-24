@@ -26,11 +26,18 @@ struct Scrubber: View {
         .accessibilityLabel("Zaman çubuğu")
         .accessibilityValue("\(TimeText.spoken(player.time)), toplam \(TimeText.spoken(player.duration))")
         .accessibilityAdjustableAction { direction in
-            let step = Self.accessibilityStep(for: player.duration)
+            let chosen = Double(player.settings.scrubberStep)
+            let step = chosen > 0 ? chosen : Self.accessibilityStep(for: player.duration)
             switch direction {
             case .increment: player.skip(step)
             case .decrement: player.skip(-step)
             @unknown default: break
+            }
+        }
+        .accessibilityActions {
+            if player.canGo(.forward, by: .bookmark) {
+                Button("Sonraki yer işareti") { player.go(.forward, by: .bookmark) }
+                Button("Önceki yer işareti") { player.go(.back, by: .bookmark) }
             }
         }
         .disabled(player.status != .ready)

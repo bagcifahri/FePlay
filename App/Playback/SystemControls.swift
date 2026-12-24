@@ -6,6 +6,8 @@ import UIKit
 final class SystemControls {
     private let player: PlayerController
     private let commands = MPRemoteCommandCenter.shared()
+    /// Ayarlar yalnızca değişince sisteme bildirilir.
+    private var applied: (values: SettingsValues, rate: Float)?
     /// Kapak her oynat/duraklatta sisteme yeniden hazırlanmasın diye saklanır.
     private var artwork: (image: UIImage, item: MPMediaItemArtwork)?
 
@@ -15,20 +17,16 @@ final class SystemControls {
         on(commands.playCommand) { player, _ in player.play() }
         on(commands.pauseCommand) { player, _ in player.pause() }
         on(commands.togglePlayPauseCommand) { player, _ in player.toggle() }
-        on(commands.nextTrackCommand) { player, _ in player.next() }
-        on(commands.previousTrackCommand) { player, _ in player.previous() }
-        on(commands.skipForwardCommand) { player, _ in player.skip(PlayerController.skipInterval) }
-        on(commands.skipBackwardCommand) { player, _ in player.skip(-PlayerController.skipInterval) }
+        on(commands.nextTrackCommand) { player, _ in player.go(.forward, by: player.settings.remoteRole) }
+        on(commands.previousTrackCommand) { player, _ in player.go(.back, by: player.settings.remoteRole) }
+        on(commands.skipForwardCommand) { player, _ in player.skipForward() }
+        on(commands.skipBackwardCommand) { player, _ in player.skipBackward() }
         on(commands.changePlaybackPositionCommand) { player, event in
             if let event = event as? MPChangePlaybackPositionCommandEvent { player.seek(to: event.positionTime) }
         }
         on(commands.changePlaybackRateCommand) { player, event in
             if let event = event as? MPChangePlaybackRateCommandEvent { player.rate = event.playbackRate }
         }
-        let interval = [NSNumber(value: PlayerController.skipInterval)]
-        commands.skipForwardCommand.preferredIntervals = interval
-        commands.skipBackwardCommand.preferredIntervals = interval
-        commands.changePlaybackRateCommand.supportedPlaybackRates = PlayerController.rates.map { NSNumber(value: $0) }
 
         player.onChange = { [weak self] in self?.update() }
         update()
@@ -46,7 +44,18 @@ final class SystemControls {
     }
 
     private func update() {
-        commands.nextTrackCommand.isEnabled = player.hasNext
+        let settings = player.settings
+        commands.nextTrackCommand.isEnabled = player.canGo(.forward, by: settings.remoteRole)
+        commands.previousTrackCommand.isEnabled = player.canGo(.back, by: settings.remoteRole)
+        if applied == nil || applied! != (settings.values, player.rate) {
+            applied = (settings.values, player.rate)
+            // Sarma kapalıyken kilit ekranı onların yerine Önceki ve Sonraki düğmelerini gösterir.
+            commands.skipForwardCommand.isEnabled = settings.showsSkipOnLockScreen
+            commands.skipBackwardCommand.isEnabled = settings.showsSkipOnLockScreen
+            commands.skipForwardCommand.preferredIntervals = [NSNumber(value: settings.skipForward)]
+            commands.skipBackwardCommand.preferredIntervals = [NSNumber(value: settings.skipBackward)]
+            commands.changePlaybackRateCommand.supportedPlaybackRates = settings.rates(including: player.rate).map { NSNumber(value: $0) }
+        }
 
         guard let item = player.current else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
