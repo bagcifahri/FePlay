@@ -66,6 +66,20 @@ final class ShareTests: XCTestCase {
         XCTAssertTrue(try inbox.items().isEmpty)
     }
 
+    /// "Şimdi Oynat", yeni eklenen ve zaten duran dosyaları paylaşıldıkları sırayla çalar.
+    func testPlayLinkCarriesFileNames() async throws {
+        _ = await share([try provider("Bir.mp3", contents: "eski")])
+        let model = ShareModel()
+        await model.importFiles(
+            from: [try provider("Şarkı & söz? 1+1.mp3"), try provider("Bir.mp3", contents: "eski"), try provider("Bir.mp3", contents: "yeni")],
+            to: inbox
+        )
+        XCTAssertEqual(model.fileNames, ["Şarkı & söz? 1+1.mp3", "Bir.mp3", "Bir 2.mp3"])
+        let link = try XCTUnwrap(PlayLink.url(for: model.fileNames))
+        XCTAssertEqual(PlayLink.fileNames(in: link), model.fileNames)
+        XCTAssertNil(PlayLink.fileNames(in: URL(filePath: "/tmp/a.mp3")))
+    }
+
     func testReasonIsFoundInsideOtherErrors() {
         let full = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
         let wrapped = NSError(domain: NSCocoaErrorDomain, code: 512, userInfo: [NSUnderlyingErrorKey: full])

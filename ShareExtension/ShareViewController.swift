@@ -16,7 +16,8 @@ final class ShareViewController: UIViewController {
                 },
                 onDone: { [weak self] in
                     self?.extensionContext?.completeRequest(returningItems: nil)
-                }
+                },
+                onPlay: { [weak self] in await self?.play() ?? true }
             )
         )
         addChild(host)
@@ -28,6 +29,20 @@ final class ShareViewController: UIViewController {
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
         let providers = items.flatMap { $0.attachments ?? [] }
         Task { await model.importFiles(from: providers, to: SharedStorage.inbox()) }
+    }
+
+    /// iOS, paylaşım eklentilerine uygulamalarını açmak için ayrı bir yol sunmuyor.
+    /// Bu yüzden eklentinin kendi `UIApplication` nesnesi bulunup bağlantı ondan açılır.
+    private func play() async -> Bool {
+        guard let link = PlayLink.url(for: model.fileNames) else { return false }
+        var responder: UIResponder? = self
+        while let current = responder, !(current is UIApplication) { responder = current.next }
+        guard let application = responder as? UIApplication else { return false }
+        let isOpened = await withCheckedContinuation { continuation in
+            application.open(link, options: [:]) { continuation.resume(returning: $0) }
+        }
+        if isOpened { extensionContext?.completeRequest(returningItems: nil) }
+        return isOpened
     }
 
     private func cancel() {

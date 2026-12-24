@@ -30,12 +30,15 @@ final class ShareModel {
 
     private enum Outcome {
         case added(URL)
-        case existing
+        case existing(URL)
     }
 
     private(set) var phase = Phase.working(current: 1, total: 1)
     /// O an kopyalanan dosyanın ilerlemesi.
     private(set) var progress: Progress?
+
+    /// Paylaşılan dosyaların Gelenler'deki adları, paylaşıldıkları sırayla.
+    private(set) var fileNames: [String] = []
 
     @ObservationIgnored private var addedFiles: [URL] = []
     @ObservationIgnored private var isRunning = false
@@ -59,8 +62,10 @@ final class ShareModel {
                 switch try await copy(provider, type: type, to: inbox) {
                 case let .added(url):
                     addedFiles.append(url)
+                    fileNames.append(url.lastPathComponent)
                     summary.added += 1
-                case .existing:
+                case let .existing(url):
+                    fileNames.append(url.lastPathComponent)
                     summary.existing += 1
                 }
             } catch {
@@ -100,8 +105,8 @@ final class ShareModel {
                     continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown))
                     return
                 }
-                if inbox.contains(url, suggestedName: suggestedName) {
-                    continuation.resume(returning: .existing)
+                if let existing = inbox.existing(url, suggestedName: suggestedName) {
+                    continuation.resume(returning: .existing(existing))
                     return
                 }
                 do {

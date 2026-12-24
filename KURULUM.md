@@ -50,7 +50,8 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 6. Dosyaya çift dokunarak oynatıcıyı aç. İki parmakla çift dokunmak çalar veya duraklatır, iki parmakla Z çizmek oynatıcıyı küçültür.
 7. Oynatıcıda "Kaydedilenlere ekle" düğmesine bas. Dosya Kaydedilenler sekmesinde görünmeli.
 8. Dosyalar'da birkaç dosyayı birlikte seçip FePlay ile paylaş. Kaç dosyanın eklendiği söylenmeli.
-9. Dosyalar'da bir ses dosyasını paylaş ve eylemlerden "FePlay'de Aç"ı seç. Dosya kopyalanmadan oynatıcıda açılmalı.
+9. Dosyalar'da bir ses dosyasını FePlay ile paylaş ve çıkan pencerede "Şimdi Oynat"a bas. Dosya oynatıcıda başlamalı.
+10. Dosyalar'da bir ses dosyasına çift dokunup basılı tut, "Birlikte Aç"tan FePlay'i seç. Dosya Gelenler'e eklenmeden açılmalı.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

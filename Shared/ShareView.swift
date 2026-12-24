@@ -4,8 +4,11 @@ struct ShareView: View {
     let model: ShareModel
     let onCancel: () -> Void
     let onDone: () -> Void
+    /// Uygulamayı açıp dosyaları çalar; uygulama açılamazsa `false`.
+    let onPlay: () async -> Bool
 
     @AccessibilityFocusState private var resultFocused: Bool
+    @State private var couldNotOpen = false
 
     var body: some View {
         NavigationStack {
@@ -25,6 +28,11 @@ struct ShareView: View {
                         }
                     }
                 }
+        }
+        .alert("FePlay açılamadı", isPresented: $couldNotOpen) {
+            Button("Tamam") {}
+        } message: {
+            Text("FePlay'i kendin aç. Dosya Gelenler bölümünde.")
         }
         .onChange(of: isWorking) {
             // Sonuç, VoiceOver odağı oraya taşınarak okunur; ayrıca duyuru yapılmaz.
@@ -65,6 +73,17 @@ struct ShareView: View {
                 detail: ShareText.detail(summary),
                 symbol: summary.added + summary.existing > 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
             )
+            if summary.added + summary.existing > 0 {
+                Button { Task { couldNotOpen = await !onPlay() } } label: {
+                    Label("Şimdi Oynat", systemImage: "play.fill")
+                        .font(.headline)
+                        .padding(.horizontal, 8)
+                        // Koyu görünümde düğmenin rengi açıktır; yazı da ona göre koyulaşır.
+                        .foregroundStyle(Color(.systemBackground))
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
             if !summary.failures.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(Array(summary.failures.enumerated()), id: \.offset) { _, failure in

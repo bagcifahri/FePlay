@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.0"
+    MARKETING_VERSION: "0.4.1"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -40,10 +40,38 @@ targets:
         # "FePlay'de Aç": dosya kopyalanmadan, olduğu yerden açılır.
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleDocumentTypes:
-          - CFBundleTypeName: Ses veya video
+          # iOS yalnızca genel türü bildiren uygulamayı "Birlikte Aç" listesine almayabiliyor; türler tek tek yazılır.
+          - CFBundleTypeName: Ses
             CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
-            LSItemContentTypes: [public.audiovisual-content]
+            LSHandlerRank: Default
+            LSItemContentTypes:
+              - public.audio
+              - public.mp3
+              - public.mpeg-4-audio
+              - com.apple.m4a-audio
+              - com.apple.protected-mpeg-4-audio
+              - com.apple.m4b-audio
+              - public.aac-audio
+              - com.microsoft.waveform-audio
+              - public.aiff-audio
+              - public.aifc-audio
+              - com.apple.coreaudio-format
+              - org.xiph.flac
+          - CFBundleTypeName: Video
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Default
+            LSItemContentTypes:
+              - public.audiovisual-content
+              - public.movie
+              - public.video
+              - public.mpeg-4
+              - com.apple.quicktime-movie
+              - com.apple.m4v-video
+              - public.3gpp
+        # Paylaşım penceresindeki "Şimdi Oynat" uygulamayı bu bağlantıyla açar.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.feplay.player
+            CFBundleURLSchemes: [feplay]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:

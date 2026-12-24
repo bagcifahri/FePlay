@@ -53,9 +53,13 @@ final class AppModel {
         }
     }
 
-    /// Başka bir uygulamadan "FePlay'de aç" ile gelen dosya. iOS birden çok dosyayı tek tek bildirir;
-    /// hepsi aynı sıraya girsin diye kısa bir süre beklenir.
+    /// Paylaşım penceresindeki "Şimdi Oynat" veya başka bir uygulamadaki "FePlay'de Aç".
     func openIncoming(_ url: URL) {
+        if let names = PlayLink.fileNames(in: url) {
+            Task { await playShared(names) }
+            return
+        }
+        // iOS birden çok dosyayı tek tek bildirir; hepsi aynı sıraya girsin diye kısa bir süre beklenir.
         guard url.isFileURL else { return }
         incoming.append(url)
         incomingTask?.cancel()
@@ -68,6 +72,13 @@ final class AppModel {
         }
     }
 
+    private func playShared(_ names: [String]) async {
+        inbox.refresh()
+        let items = names.compactMap { name in inbox.items.first { $0.url.lastPathComponent == name } }
+        await present(items.map { MediaItem(url: $0.url, isListed: true) })
+        if items.isEmpty { fail("Paylaşılan dosya Gelenler'de bulunamadı.") }
+    }
+
     private func playIncoming(_ urls: [URL]) async {
         var items: [MediaItem] = []
         var failure: String?
@@ -78,13 +89,19 @@ final class AppModel {
                 failure = "\(url.deletingPathExtension().lastPathComponent) açılamadı. \(error.localizedDescription)"
             }
         }
+        await present(items)
+        if let failure { fail(failure) }
+    }
+
+    private func present(_ items: [MediaItem]) async {
         if !player.isPresented { await PresentedScreen.dismiss() }
         player.open(items)
-        if let failure {
-            // Uyarı ile oynatıcı aynı anda açılamaz; oynatıcı bu durumda altta küçük kalır.
-            player.isPresented = false
-            errorMessage = failure
-        }
+    }
+
+    /// Uyarı ile oynatıcı aynı anda açılamaz; oynatıcı bu durumda altta küçük kalır.
+    private func fail(_ message: String) {
+        player.isPresented = false
+        errorMessage = message
     }
 
     func openPhotos(_ selection: [PhotosPickerItem]) async {
@@ -92,9 +109,7 @@ final class AppModel {
         await waitForPickerToClose()
         player.open(urls.map { MediaItem(url: $0) })
         if failed > 0 {
-            // Uyarı ile oynatıcı aynı anda açılamaz; oynatıcı bu durumda altta küçük kalır.
-            player.isPresented = false
-            errorMessage = failed == 1 ? "Bir video Fotoğraflar'dan alınamadı." : "\(failed) video Fotoğraflar'dan alınamadı."
+            fail(failed == 1 ? "Bir video Fotoğraflar'dan alınamadı." : "\(failed) video Fotoğraflar'dan alınamadı.")
         }
     }
 

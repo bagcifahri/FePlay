@@ -135,7 +135,7 @@ struct ShareScreenSample: View {
     @State private var model = ShareModel()
 
     var body: some View {
-        ShareView(model: model, onCancel: {}, onDone: {})
+        ShareView(model: model, onCancel: {}, onDone: {}, onPlay: { false })
             .task {
                 let folder = FileManager.default.temporaryDirectory
                 let audio = folder.appending(path: "Ders kaydı.wav")

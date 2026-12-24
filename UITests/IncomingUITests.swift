@@ -8,6 +8,7 @@ final class IncomingUITests: AppTestCase {
         XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(row("Notlar.txt, Ses ya da video dosyası değil", in: app).exists)
         XCTAssertTrue(app.buttons["Bitti"].exists)
+        XCTAssertTrue(app.buttons["Şimdi Oynat"].exists)
         capture("paylasim-sonucu")
         try audit(app)
     }
@@ -17,6 +18,34 @@ final class IncomingUITests: AppTestCase {
         XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
         capture("paylasim-sonucu-buyuk")
         try audit(app)
+    }
+
+    /// Gerçek paylaşma menüsünden eklentiye, oradan "Şimdi Oynat" ile oynatıcıya.
+    func testPlayNowFromTheShareSheet() throws {
+        let app = launch("--ornek-kayitlar")
+        app.tabBars.buttons["Kaydedilenler"].tap()
+        let sample = row("Birinci bölüm", in: app)
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        sample.press(forDuration: 1.2)
+        app.buttons["Paylaş"].firstMatch.tap()
+
+        let target = app.cells["FePlay"].firstMatch
+        let isListed = target.waitForExistence(timeout: 20)
+        sleep(2)
+        capture("paylasma-menusu")
+        try XCTSkipUnless(isListed, "Test telefonu FePlay'i paylaşma menüsünde göstermedi")
+        target.tap()
+
+        let play = app.buttons["Şimdi Oynat"]
+        XCTAssertTrue(play.waitForExistence(timeout: 20), "Paylaşım penceresi açılmadı")
+        capture("paylasim-penceresi")
+        play.tap()
+        XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 20), "Oynatıcı açılmadı")
+        XCTAssertTrue(row("Birinci bölüm", in: app).exists)
+        capture("simdi-oynat")
+        app.buttons["Oynatıcıyı küçült"].tap()
+        XCTAssertTrue(app.buttons["Oynatıcı, Birinci bölüm"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Şimdi Oynat"].exists)
     }
 
     /// Ekranda açık bir pencere varken bile dosya oynatıcıda açılmalı.

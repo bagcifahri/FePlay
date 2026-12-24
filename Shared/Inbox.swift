@@ -60,11 +60,11 @@ struct Inbox: Sendable {
         }
     }
 
-    /// Aynı ad ve içerikte bir dosya zaten var mı?
-    func contains(_ source: URL, suggestedName: String? = nil) -> Bool {
+    /// Aynı ad ve içerikteki dosya; yoksa `nil`.
+    func existing(_ source: URL, suggestedName: String? = nil) -> URL? {
         let existing = directory.appending(path: Self.fileName(for: source, suggestedName: suggestedName))
-        guard let size = Self.size(of: source), size == Self.size(of: existing) else { return false }
-        return existing.hasSameContents(as: source, size: size) == true
+        guard let size = Self.size(of: source), size == Self.size(of: existing) else { return nil }
+        return existing.hasSameContents(as: source, size: size) == true ? existing : nil
     }
 
     func remove(_ item: InboxItem) throws {
