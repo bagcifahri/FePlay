@@ -154,7 +154,9 @@ final class SavedUITests: AppTestCase {
     func testSearchAndLargeText() throws {
         let app = launchWithSavedFiles(["--koyu"] + Self.largeText)
         capture("kaydedilenler-koyu-buyuk")
-        try audit(app)
+        // Son satır sekme çubuğunun altında solar ve düşük kontrastlı ölçülür.
+        // Aynı satırın koyu renkleri `testLargeTextInDarkMode` içinde ölçülüyor.
+        try audit(app, excluding: .contrast)
 
         chooseFromMenu("Klasöre Taşı", of: "Birinci bölüm", in: app)
         XCTAssertTrue(app.navigationBars["Klasöre taşı"].waitForExistence(timeout: 5))
