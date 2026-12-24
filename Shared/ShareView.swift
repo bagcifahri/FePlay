@@ -38,6 +38,8 @@ struct ShareView: View {
             // Sonuç, VoiceOver odağı oraya taşınarak okunur; ayrıca duyuru yapılmaz.
             resultFocused = true
         }
+        // iOS, uygulamanın rengini eklentiye her zaman vermiyor; o zaman beyaz yazı mavi zeminde kalıyor.
+        .tint(Accent.purple.color)
     }
 
     @ViewBuilder
