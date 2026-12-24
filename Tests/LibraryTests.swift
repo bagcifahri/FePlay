@@ -26,7 +26,7 @@ final class LibraryTests: XCTestCase {
         return MediaItem(url: url)
     }
 
-    private func makeStore(with names: String...) async throws -> LibraryStore {
+    private func filledStore(_ names: String...) async throws -> LibraryStore {
         let store = makeStore()
         for name in names { await store.save(try source(name), duration: 10) }
         return store
@@ -59,7 +59,7 @@ final class LibraryTests: XCTestCase {
     }
 
     func testSameNameAndSizeWithOtherContentsIsNotSaved() async throws {
-        let store = try await makeStore(with: "a.mp3")
+        let store = try await filledStore("a.mp3")
         let folder = root.appending(path: "başka")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let other = folder.appending(path: "a.mp3")
@@ -84,7 +84,7 @@ final class LibraryTests: XCTestCase {
     }
 
     func testRenamingKeepsFileInPlaceAndIsUsedWhenSharing() async throws {
-        var store = try await makeStore(with: "a.mp3")
+        var store = try await filledStore("a.mp3")
         let item = try XCTUnwrap(store.items.first)
         let place = store.url(for: item)
         store.rename(item.id, to: "  Yeni / ad 1.5 ")
@@ -104,7 +104,7 @@ final class LibraryTests: XCTestCase {
     }
 
     func testOrdering() async throws {
-        var store = try await makeStore(with: "c.mp3", "a.mp3", "b.mp3", "d.mp3")
+        var store = try await filledStore("c.mp3", "a.mp3", "b.mp3", "d.mp3")
         XCTAssertEqual(titles(store), ["c", "a", "b", "d"])
 
         store.move(store.visible(in: nil), from: IndexSet(integer: 3), to: 0)
@@ -129,7 +129,7 @@ final class LibraryTests: XCTestCase {
     }
 
     func testFolders() async throws {
-        var store = try await makeStore(with: "a.mp3", "b.mp3", "c.mp3", "d.mp3")
+        var store = try await filledStore("a.mp3", "b.mp3", "c.mp3", "d.mp3")
         let folder = try XCTUnwrap(store.addFolder("Dersler"))
         XCTAssertNil(store.addFolder("dersler"))
         XCTAssertNotNil(store.errorMessage)
@@ -155,7 +155,7 @@ final class LibraryTests: XCTestCase {
     }
 
     func testDeleting() async throws {
-        var store = try await makeStore(with: "a.mp3", "b.mp3")
+        var store = try await filledStore("a.mp3", "b.mp3")
         let item = store.items[0]
         store.delete([item.id])
         XCTAssertFalse(exists(store.url(for: item)))
@@ -164,7 +164,7 @@ final class LibraryTests: XCTestCase {
     }
 
     func testBrokenListLosesNoFiles() async throws {
-        var store = try await makeStore(with: "b.mp3", "a.mp3")
+        var store = try await filledStore("b.mp3", "a.mp3")
         let partial = directory.appending(path: "\(UUID().uuidString).yarim")
         try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
         try Data("bozuk".utf8).write(to: directory.appending(path: "liste.json"))
