@@ -65,7 +65,7 @@ final class SettingsTests: XCTestCase {
         let other = MediaItem(url: URL(filePath: "/yok/ders.mp3"))
         let store = BookmarkStore(directory: folder)
         var second = try XCTUnwrap(store.add(at: 90, for: item))
-        try XCTUnwrap(store.add(at: 30, for: item))
+        XCTAssertNotNil(store.add(at: 30, for: item))
         XCTAssertEqual(store.bookmarks(for: item).map(\.name), ["Yer işareti 2", "Yer işareti 1"])
 
         second.name = "  Önemli yer "

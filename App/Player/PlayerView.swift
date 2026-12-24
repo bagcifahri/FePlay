@@ -49,10 +49,10 @@ struct PlayerView: View {
     private var standard: some View {
         GeometryReader { proxy in
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(spacing: 18) {
                     closeButton.frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 0)
-                    media(maxHeight: proxy.size.height * 0.42)
+                    media(maxHeight: proxy.size.height * 0.34)
                     Spacer(minLength: 0)
                     titles
                     if player.status == .failed {

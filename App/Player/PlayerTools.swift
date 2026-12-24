@@ -81,12 +81,18 @@ private struct ToolIcon: View {
     var text: String?
 
     var body: some View {
-        HStack(spacing: 6) {
+        // Büyük yazıda sığmazsa yalnızca simge kalır.
+        ViewThatFits(in: .horizontal) {
+            if let text {
+                HStack(spacing: 6) {
+                    Image(systemName: symbol)
+                    Text(text).lineLimit(1).fixedSize()
+                }
+                .padding(.horizontal, 14)
+            }
             Image(systemName: symbol)
-            if let text { Text(text).lineLimit(1) }
         }
         .font(.headline)
-        .padding(.horizontal, text == nil ? 0 : 14)
         .frame(minWidth: 48, minHeight: 48)
         .background(.white.opacity(0.16), in: Capsule())
         .contentShape(Capsule())

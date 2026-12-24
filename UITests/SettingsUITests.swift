@@ -28,7 +28,8 @@ final class SettingsUITests: AppTestCase {
         app.swipeUp()
         app.swipeUp()
         capture("ayarlar-alt")
-        try audit(app, excluding: .contrast)
+        // Kesilen yazı, gerçekten büyüdüğü `testSettingsWithLargeText` içinde aranır; burada yalnızca tahmin ediliyor.
+        try audit(app, excluding: [.contrast, .textClipped])
     }
 
     func testSettingsWithLargeText() throws {
@@ -39,6 +40,33 @@ final class SettingsUITests: AppTestCase {
         row("İleri sarma süresi", in: app).tap()
         XCTAssertTrue(app.navigationBars["İleri sarma süresi"].waitForExistence(timeout: 5))
         capture("sure-secimi-buyuk")
+        app.buttons["15 saniye"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Ayarlar"].waitForExistence(timeout: 5))
+        for step in 1...4 {
+            app.swipeUp()
+            app.swipeUp()
+            capture("ayarlar-buyuk-\(step)")
+            try audit(app, excluding: .contrast)
+        }
+    }
+
+    func testPlayerToolsWithLargeText() throws {
+        let app = launch(["--ornek-dosyalar"] + Self.largeText)
+        openPlayer("Sabah kaydı", in: app)
+        app.buttons["Duraklat"].tap()
+        let timer = app.buttons["Uyku zamanlayıcısı"]
+        if !timer.isHittable { app.swipeUp() }
+        timer.tap()
+        app.buttons["5 dakika"].firstMatch.tap()
+        app.buttons["Tekrar başlangıcını koy"].tap()
+        capture("oynatici-araclar-buyuk")
+        try auditPlayer(app)
+
+        app.buttons["Yer işareti ekle"].tap()
+        app.buttons["Yer işaretleri"].tap()
+        XCTAssertTrue(app.navigationBars["Yer işaretleri"].waitForExistence(timeout: 5))
+        capture("yer-isaretleri-buyuk")
+        try audit(app, excluding: .contrast)
     }
 
     /// Ayar değişince oynatıcının düğmeleri hemen değişir.
@@ -79,7 +107,8 @@ final class SettingsUITests: AppTestCase {
         app.buttons["Buraya Yer İşareti Ekle"].tap()
         XCTAssertTrue(row("Yer işareti 2", in: app).waitForExistence(timeout: 5))
         capture("yer-isaretleri")
-        try audit(app)
+        // Beyaz başlık koyu zeminde yanlış ölçülüyor; kesilen yazı `testPlayerToolsWithLargeText` içinde aranır.
+        try audit(app, excluding: [.contrast, .textClipped])
 
         row("Yer işareti 1", in: app).press(forDuration: 1.2)
         app.buttons["Düzenle"].firstMatch.tap()
@@ -115,7 +144,7 @@ final class SettingsUITests: AppTestCase {
         XCTAssertTrue(timer.waitForExistence(timeout: 5))
         XCTAssertEqual(timer.value as? String, "30 dakika kaldı")
         capture("tekrar-ve-uyku")
-        try auditPlayer(app)
+        try audit(app, excluding: [.contrast, .textClipped])
 
         // Kısa bir aralık gerçekten tekrarlanıyor: 20 saniye sonra hâlâ aralığın içinde.
         app.buttons["Oynat"].tap()
