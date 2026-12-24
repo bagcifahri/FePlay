@@ -53,14 +53,14 @@ final class MediaEngineTests: XCTestCase {
         ] {
             events = []
             let details = try await open(name)
-            XCTAssertEqual(details.duration, duration, accuracy: 0.5, name)
+            XCTAssertEqual(details.duration, duration, accuracy: 0.5, "\(name), VLC: \(engine.usesVLC)")
             XCTAssertEqual(details.hasVideo, hasVideo, name)
             XCTAssertEqual(engine.videoView != nil, hasVideo && engine.usesVLC, name)
             engine.play()
             try await wait("\(name) çalması") { (times.last ?? 0) > 0.6 }
             let probed = await MediaProbe.duration(of: try sample(name))
             XCTAssertEqual(try XCTUnwrap(probed, name), duration, accuracy: 0.5, name)
-            NSLog("FePlay: %@ %@ ile çaldı", name, engine.usesVLC ? "VLC" : "iOS")
+            XCTAssertFalse(events.contains { if case .duration = $0 { true } else { false } }, name)
         }
     }
 
@@ -195,6 +195,12 @@ final class MediaEngineTests: XCTestCase {
             try await wait("\(preset) ile çalma") { (times.last ?? 0) > time + 0.8 }
         }
         XCTAssertFalse(events.contains(.failed))
+    }
+
+    func testOggLength() throws {
+        XCTAssertEqual(try XCTUnwrap(OggLength.seconds(of: sample("ornek.opus"))), 30, accuracy: 0.05)
+        XCTAssertEqual(try XCTUnwrap(OggLength.seconds(of: sample("ornek.ogg"))), 30, accuracy: 0.05)
+        XCTAssertNil(OggLength.seconds(of: try sample("ornek.mkv")))
     }
 
     func testKinds() {

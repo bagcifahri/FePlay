@@ -44,7 +44,10 @@ struct PlaylistView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { MiniPlayer(player: model.player) }
-        .sheet(isPresented: $isAdding) { AddFilesSheet(model: model, id: id) }
+        .sheet(isPresented: $isAdding) {
+            AddFilesSheet(model: model, id: id)
+                .accessibilityAction(.magicTap) { model.player.toggle() }
+        }
     }
 
     private var emptyText: String {

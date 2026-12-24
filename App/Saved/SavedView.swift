@@ -104,6 +104,7 @@ struct SavedList: View {
             }
             .sheet(item: $addingToPlaylist) { request in
                 AddToPlaylistSheet(store: model.playlists, request: request) { endEditing() }
+                    .accessibilityAction(.magicTap) { model.player.toggle() }
             }
             .sheet(item: $sharing) { request in
                 ShareSheet(urls: request.urls) { sharing = nil }

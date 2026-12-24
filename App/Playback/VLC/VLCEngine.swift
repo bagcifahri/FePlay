@@ -85,7 +85,13 @@ final class VLCEngine: NSObject, PlaybackEngine {
     func play() {
         guard details != nil else { return }
         isPlaying = true
-        if isStarted { player?.play() } else { start() }
+        if isStarted {
+            player?.play()
+            // Kilit ekranından sürdürülmüş olabilir.
+            if UIApplication.shared.applicationState == .background { hideVideo() }
+        } else {
+            start()
+        }
         onEvent?(.playing(true))
     }
 
@@ -206,6 +212,8 @@ final class VLCEngine: NSObject, PlaybackEngine {
             if isStale { return }
             self.seek = nil
         }
+        // VLC ses dosyasında da ekranı açık tutuyor; pil boşuna harcanmasın.
+        if details?.hasVideo == false, UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = false }
         updateDuration()
         let previous = position
         position = time
@@ -217,7 +225,7 @@ final class VLCEngine: NSObject, PlaybackEngine {
     }
 
     private func updateDuration() {
-        guard let details, let duration = player?.media?.seconds, duration > 0, abs(duration - details.duration) > 1 else { return }
+        guard let details, !details.isDurationExact, let duration = player?.media?.seconds, duration > 0, abs(duration - details.duration) > 1 else { return }
         self.details?.duration = duration
         onEvent?(.duration(duration))
     }
@@ -254,12 +262,13 @@ final class VLCEngine: NSObject, PlaybackEngine {
     // MARK: Arka plan
 
     private func enterBackground() {
-        guard isStarted, isPlaying, details?.hasVideo == true, let player else { return }
-        guard playsVideoInBackground else {
-            pause()
-            return
-        }
-        // Görünmeyen görüntüyü çözmek pili boşuna harcar.
+        guard isStarted, isPlaying, details?.hasVideo == true else { return }
+        if playsVideoInBackground { hideVideo() } else { pause() }
+    }
+
+    /// Görünmeyen görüntüyü çözmek pili boşuna harcar.
+    private func hideVideo() {
+        guard hiddenVideoTrack == nil, let player else { return }
         let track = player.currentVideoTrackIndex
         guard track >= 0 else { return }
         hiddenVideoTrack = track

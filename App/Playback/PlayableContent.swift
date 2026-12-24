@@ -18,7 +18,7 @@ extension AVURLAsset {
         for tracks in [video, audio] where !tracks.isEmpty {
             guard try await Self.hasDecodable(tracks) else { throw CocoaError(.fileReadUnsupportedScheme) }
         }
-        return PlayableContent(duration: duration.seconds, hasVideo: !video.isEmpty, audioTracks: audio)
+        return PlayableContent(duration: OggLength.seconds(of: url) ?? duration.seconds, hasVideo: !video.isEmpty, audioTracks: audio)
     }
 
     private static func hasDecodable(_ tracks: [AVAssetTrack]) async throws -> Bool {

@@ -3,6 +3,8 @@ import UIKit
 
 struct MediaDetails: Equatable {
     var duration: Double
+    /// Dosyadan kesin okundu; oynatıcının tahmini bunun yerine geçmez.
+    var isDurationExact = false
     var hasVideo = false
     var artist: String?
     var artwork: UIImage?

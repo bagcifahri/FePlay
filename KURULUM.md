@@ -46,7 +46,6 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 3. "Dosya eklendi" mesajından sonra Bitti'ye bas, FePlay'i aç. Dosya Gelenler'de adı ve süresiyle görünmeli.
 4. Aynısını Fotoğraflar'dan bir videoyla dene.
 5. VoiceOver ile bir dosyanın üzerindeyken yukarı veya aşağı kaydırarak "Sil" eylemini bul.
-
 6. Dosyaya çift dokunarak oynatıcıyı aç. İki parmakla çift dokunmak çalar veya duraklatır, iki parmakla Z çizmek oynatıcıyı küçültür.
 7. Oynatıcıda "Kaydedilenlere ekle" düğmesine bas. Dosya Kaydedilenler sekmesinde görünmeli.
 8. Dosyalar'da birkaç dosyayı birlikte seçip FePlay ile paylaş. Kaç dosyanın eklendiği söylenmeli.
@@ -54,6 +53,9 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 10. Dosyalar'da bir ses dosyasına çift dokunup basılı tut, "Birlikte Aç"tan FePlay'i seç. Dosya Gelenler'e eklenmeden açılmalı.
 11. Bir videoda "Küçük pencerede izle"ye bas ve ana ekrana dön. Video küçük pencerede sürmeli.
 12. Ayarlar'da "Dosyalarla Birlikte Yedekle"ye bas ve yer olarak iCloud Drive'ı ya da iPhone'umda bölümünü seç. FePlay'i telefondan silmek bu yedeği silmez.
+13. Varsa bir MKV, AVI, WebM, OGG veya WMA dosyası aç. Ekranı kilitle, kilit ekranından duraklatıp sürdür. VoiceOver kesilmemeli.
+14. Listeler sekmesinde "Yeni Liste"ye bas, ad ver ve "Dosya Ekle" ile Kaydedilenler'den dosya seç. "Oynat" listeyi baştan başlatır.
+15. Oynatıcıda "Ekolayzer"e bas ve çalarken hazır ayarları değiştir. Ses hemen değişmeli, kesilmemeli.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

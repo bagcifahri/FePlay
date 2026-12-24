@@ -211,13 +211,17 @@ final class AppModel {
 
     // MARK: Çalma listeleri
 
-    /// `itemID` verilmezse baştan başlar.
+    /// `itemID` verilmezse listenin ilk dosyası çalar.
     func openPlaylist(_ id: UUID, at itemID: UUID? = nil) {
         let items = playlists.items(in: id, from: library)
-        if let first = itemID ?? items.first?.id { openSaved(items, at: first) }
+        guard let first = itemID ?? items.first?.id else { return }
+        openSaved(items, at: first)
+        // İlk dosya zaten açık ve duraklatılmış olabilir.
+        if itemID == nil { player.play() }
     }
 
     func shufflePlaylist(_ id: UUID) {
         player.open(playlists.items(in: id, from: library).shuffled().map(library.mediaItem))
+        player.play()
     }
 }

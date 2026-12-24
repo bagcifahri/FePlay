@@ -25,7 +25,6 @@ final class EqualizerProcessor: @unchecked Sendable {
     // Kilitle korunur: ayarlayan taraf yazar, ses tarafı fırsat bulunca alır.
     private let hasNews = OSAllocatedUnfairLock(initialState: false)
     private let nextFilters: UnsafeMutablePointer<Filter>
-    private var nextCount = 0
     private var nextGain: Float = 1
     private var settings: EqualizerSettings
     private var sampleRate = 0.0
@@ -34,7 +33,6 @@ final class EqualizerProcessor: @unchecked Sendable {
     private let filters: UnsafeMutablePointer<Filter>
     private let memories: UnsafeMutablePointer<Memory>
     private let channels: UnsafeMutablePointer<(samples: UnsafeMutablePointer<Float>, stride: Int)?>
-    private var count = 0
     private var gain: Float = 1
     private var envelope: Float = 0
     private var release: Float = 0
@@ -86,13 +84,13 @@ final class EqualizerProcessor: @unchecked Sendable {
 
     /// Kilit altındayken çağrılır.
     private func recalculate() {
-        nextCount = 0
         nextGain = Float(pow(10, Double(settings.boost.rawValue) / 20))
         guard sampleRate > 0 else { return }
-        // Düşük örnekleme hızlı kayıtlarda en tiz bantların karşılığı yoktur.
-        for (frequency, gain) in zip(EqualizerSettings.frequencies, settings.gains) where gain != 0 && frequency < sampleRate * 0.45 {
-            nextFilters[nextCount] = Self.peak(at: frequency, gain: gain, sampleRate: sampleRate)
-            nextCount += 1
+        // Her bandın yeri sabittir; böylece çalarken yapılan değişiklikte ses çıtlamaz.
+        for (index, (frequency, gain)) in zip(EqualizerSettings.frequencies, settings.gains).enumerated() {
+            // Düşük örnekleme hızlı kayıtlarda en tiz bantların karşılığı yoktur.
+            let exists = frequency < sampleRate * 0.45
+            nextFilters[index] = exists ? Self.peak(at: frequency, gain: gain, sampleRate: sampleRate) : Filter()
         }
     }
 
@@ -119,7 +117,7 @@ final class EqualizerProcessor: @unchecked Sendable {
         let channelCount = collectChannels(buffers, frames: frames)
         for channel in 0..<channelCount {
             guard let (samples, stride) = channels[channel] else { continue }
-            for band in 0..<count {
+            for band in 0..<EqualizerSettings.bandCount {
                 let filter = filters[band]
                 var memory = memories[channel * EqualizerSettings.bandCount + band]
                 var position = 0
@@ -146,11 +144,6 @@ final class EqualizerProcessor: @unchecked Sendable {
             guard hasNews else { return }
             hasNews = false
             filters.update(from: nextFilters, count: EqualizerSettings.bandCount)
-            // Bantların sırası değişmiş olabilir; eski kalıntı başka bir banda karışmasın.
-            if count != nextCount {
-                memories.update(repeating: Memory(), count: EqualizerSettings.bandCount * Self.maxChannels)
-            }
-            count = nextCount
             gain = nextGain
         }
     }

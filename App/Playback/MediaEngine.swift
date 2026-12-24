@@ -100,6 +100,8 @@ final class MediaEngine: PlaybackEngine {
                 if let self, let engine, self.active === engine { self.onEvent?(event) }
             }
         }
+        // Çalarken geçiliyorsa ekran, VLC başlayana dek "çalıyor" demesin.
+        onEvent?(.playing(false))
         active = engine
         apple.unload()
         apple.boundary = nil

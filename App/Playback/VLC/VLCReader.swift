@@ -11,10 +11,12 @@ final class VLCReader: NSObject {
     }
 
     private static let timeout = 15.0
+    private let url: URL
     private let media: VLCMedia
     private var continuation: CheckedContinuation<Void, Never>?
 
     private init(_ url: URL) {
+        self.url = url
         media = VLCMedia(url: url)
     }
 
@@ -24,7 +26,9 @@ final class VLCReader: NSObject {
         let hasVideo = types.contains(VLCMediaTracksInformationTypeVideo)
         guard hasVideo || types.contains(VLCMediaTracksInformationTypeAudio) else { return nil }
 
-        var details = MediaDetails(duration: media.seconds)
+        let exact = OggLength.seconds(of: url)
+        var details = MediaDetails(duration: exact ?? media.seconds)
+        details.isDurationExact = exact != nil
         details.hasVideo = hasVideo
         details.artist = media.metaData.artist
         if !hasVideo, let cover = media.metaData.artworkURL, cover.isFileURL {

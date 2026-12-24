@@ -62,7 +62,7 @@ Yedek yollar, sırasıyla:
 - En düşük sürüm: iOS 26. Telefonunda 27.3 olduğu için yeterli.
 - Derleme: GitHub'da `macos-26` makinesi, Xcode 26.6.
 - Birinci oynatma motoru: Apple'ın AVPlayer'ı. MP4, MOV, M4V, MP3, M4A, WAV, AIFF ve FLAC için.
-- İkinci oynatma motoru: VLCKit. MKV, AVI, WebM, OGG ve WMA gibi türler için Faz 6'da eklenir. Kararlı sürümü 3.7.5; 4.0 henüz beta.
+- İkinci oynatma motoru: VLCKit. MKV, AVI, WebM, OGG ve WMA gibi türler için Faz 6'da eklendi. Kararlı sürümü 3.7.5; 4.0 henüz beta. Dosya önce Apple'ın motoruyla denenir, olmazsa VLCKit'e geçilir. VLCKit 3 ile açılan videolar küçük pencerede izlenemez.
 - Motorlar ortak bir arayüzün arkasında duracak. Böylece ikinci motor eklenirken ekranlar yeniden yazılmayacak.
 
 ## 5. Dosyalar nasıl davranacak?
@@ -167,10 +167,10 @@ En riskli kısım bu olduğu için en başta. Uygulama neredeyse boş olacak, am
 
 Sırası isteğine göre belirlenir:
 
-- VLCKit ile MKV, AVI, WebM, OGG ve WMA desteği
-- Altyazı dosyaları ve ses parçası seçimi
-- Ekolayzer ve konuşma sesini güçlendirme
-- Çalma listeleri
+- 0.7.0'da: VLCKit ile MKV, AVI, WebM, OGG ve WMA desteği
+- 0.7.0'da: Ekolayzer ve ses yükseltme
+- 0.7.0'da: Çalma listeleri
+- Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 
 ## 9. Ayarlar listesi
@@ -201,7 +201,8 @@ Sırası isteğine göre belirlenir:
 - **Paylaşım eklentisi telefonda çalışmazsa:** AltStore'un kaynak koduna göre eklenti ile uygulama arasındaki ortak alan destekleniyor, ve 23 Aralık 2026'da telefonda çalıştığı görüldü. İleride bozulursa "Uygulamada aç" yolu kalır; Fotoğraflar için uygulama içi seçici kullanılır.
 - **Kurulum aracı bir gün çalışmaz olursa:** LocalDevVPN'de olduğu gibi bu araçlar ansızın kaldırılabiliyor. Büyük iOS güncellemelerini hemen kurma. Yedek yollar bölüm 3'te, kalıcı çözüm ücretli hesap.
 - **Mac'siz hata ayıklama daha yavaş:** Otomatik testler, GitHub'daki ekran görüntüleri ve uygulama içinden paylaşılabilen bir hata kaydıyla telafi edilecek.
-- **VLCKit uygulamanın boyutunu büyütür:** Bu yüzden sona bırakıldı.
+- **VLCKit uygulamanın boyutunu büyütür:** Bu yüzden sona bırakıldı. Eski telefonlara ait parçaları derlemede atılıyor.
+- **VLCKit'in iç yapısına bağlı bir çözüm var:** VLC'nin her duraklatmada ses oturumunu kapatması VoiceOver'ı kesebildiği için önleniyor (`VLCRuntime.swift`). VLCKit güncellenirse testler bunun hâlâ çalıştığını denetler.
 
 ## 11. Teknik notlar
 
