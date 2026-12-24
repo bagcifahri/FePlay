@@ -117,14 +117,15 @@ struct SavedList: View {
                     FolderRow(name: folder.name, count: library.count(in: folder.id))
                 }
                 .selectionDisabled()
-                .swipeActions {
-                    Button("Sil", systemImage: "trash") { folderToDelete = folder }.tint(.red)
-                }
                 .contextMenu {
                     renameButton(folder)
                     Button("Sil", systemImage: "trash", role: .destructive) { folderToDelete = folder }
                 }
-                .accessibilityActions { renameButton(folder) }
+                .rowActions {
+                    Button("Sil", systemImage: "trash") { folderToDelete = folder }
+                } others: {
+                    renameButton(folder)
+                }
             }
         } header: {
             header("Klasörler")
@@ -144,10 +145,6 @@ struct SavedList: View {
             }
             ForEach(files) { item in
                 row(item, in: files)
-                    .swipeActions {
-                        // Onay beklediği için .destructive değil; yoksa satır hemen kaybolur.
-                        Button("Sil", systemImage: "trash") { filesToDelete = [item] }.tint(.red)
-                    }
                     .contextMenu {
                         if !isEditing {
                             fileActions(item)
@@ -155,8 +152,10 @@ struct SavedList: View {
                             Button("Sil", systemImage: "trash", role: .destructive) { filesToDelete = [item] }
                         }
                     }
-                    // Sil, kaydırma düğmesinden kendiliğinden gelir.
-                    .accessibilityActions {
+                    .rowActions {
+                        // Onay beklediği için .destructive değil; yoksa satır hemen kaybolur.
+                        Button("Sil", systemImage: "trash") { filesToDelete = [item] }
+                    } others: {
                         fileActions(item)
                         moveActions(item, in: files)
                     }

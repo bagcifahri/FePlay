@@ -85,13 +85,11 @@ struct InboxView: View {
                     Button { model.openInbox(at: index) } label: { InboxRow(item: item, isSaved: isSaved) }
                         .buttonStyle(.plain)
                         .task(id: item.url) { await model.library.verify(fingerprint, at: item.url) }
-                        .swipeActions(edge: .leading) {
+                        .rowActions {
                             if !isSaved { saveButton { model.save(item) } }
-                        }
-                        .swipeActions {
+                        } trailing: {
                             // Onay beklediği için .destructive değil; yoksa satır hemen kaybolur.
                             Button("Sil", systemImage: "trash") { itemToDelete = item }
-                                .tint(.red)
                         }
                 }
             }
@@ -111,12 +109,10 @@ struct InboxView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .swipeActions(edge: .leading) {
+                .rowActions {
                     if !isSaved { saveButton { model.save(entry) } }
-                }
-                .swipeActions {
+                } trailing: {
                     Button("Listeden Çıkar", systemImage: "minus.circle") { model.recents.remove(entry) }
-                        .tint(.red)
                 }
             }
         } header: {
@@ -125,7 +121,7 @@ struct InboxView: View {
     }
 
     private func saveButton(_ action: @escaping () -> Void) -> some View {
-        Button("Kaydedilenlere Ekle", systemImage: "square.and.arrow.down", action: action).tint(.accentColor)
+        Button("Kaydedilenlere Ekle", systemImage: "square.and.arrow.down", action: action)
     }
 
     /// Sistemin gri başlık rengi yeterli kontrastı vermiyor.
