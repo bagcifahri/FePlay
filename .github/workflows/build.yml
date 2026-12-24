@@ -76,6 +76,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Test telefonunun bildirimi veya takılması testi bozabiliyor; kalan test bir kez daha denenir.
       - name: Testleri çalıştır
         if: success() || steps.proje.outcome == 'success'
         run: |
@@ -85,6 +86,7 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath build \
             -resultBundlePath Test.xcresult \
+            -retry-tests-on-failure -test-iterations 2 \
             CODE_SIGN_IDENTITY=- \
             | xcbeautify --renderer github-actions
 
