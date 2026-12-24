@@ -58,10 +58,24 @@ struct InboxRow: View {
         return parts.joined(separator: ", ")
     }
 
+    /// Süre bir kez okunur; liste kaydırıldıkça dosya yeniden açılmaz.
+    @MainActor private static var known: [String: Double] = [:]
+
     private func check() async {
+        let key = "\(item.url.path(percentEncoded: false))|\(item.size)"
+        if let duration = Self.known[key] {
+            playability = .playable(duration)
+            return
+        }
         do {
             let (duration, isPlayable) = try await AVURLAsset(url: item.url).load(.duration, .isPlayable)
-            playability = isPlayable && duration.isNumeric ? .playable(duration.seconds.rounded()) : .unsupported
+            guard isPlayable, duration.isNumeric else {
+                playability = .unsupported
+                return
+            }
+            let seconds = duration.seconds.rounded()
+            Self.known[key] = seconds
+            playability = .playable(seconds)
         } catch {
             if !Task.isCancelled { playability = .unsupported }
         }

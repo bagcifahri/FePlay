@@ -24,12 +24,18 @@ struct SettingsView: View {
                 accessibilitySection
                 Section {
                     ChoiceRow(title: "Tema", selection: $settings.values.theme, options: Theme.allCases, label: \.title)
+                    ChoiceRow(
+                        title: "Vurgu rengi", selection: $settings.values.accent,
+                        options: Accent.allCases, label: \.title, swatch: { $0.color }
+                    )
                 } header: { header("Görünüm") }
                 StorageSection(model: model)
+                BackupSection(manager: model.backup)
                 Section {
                     Button("Varsayılan Ayarlara Dön") { isConfirmingReset = true }
                         .disabled(settings.values == SettingsValues())
                 }
+                aboutSection
             }
             .navigationTitle("Ayarlar")
             .safeAreaInset(edge: .bottom) { MiniPlayer(player: model.player) }
@@ -43,6 +49,20 @@ struct SettingsView: View {
     }
 
     // MARK: Bölümler
+
+    private var aboutSection: some View {
+        Section {
+            StatusRow(title: "Paylaşım alanı", value: model.inbox.inbox == nil ? "Ulaşılamıyor" : "Çalışıyor")
+            StatusRow(title: "Sürüm", value: Self.version)
+        } header: { header("Hakkında") }
+    }
+
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
 
     private var skipSection: some View {
         Section {
@@ -92,6 +112,9 @@ struct SettingsView: View {
                 $0 == 0 ? "Kapalı" : TimeText.spoken(Double($0))
             }
             Toggle("Arka planda videonun sesi sürsün", isOn: $settings.values.playsVideoInBackground)
+            if VideoScreen.isSupported {
+                Toggle("Uygulamadan çıkınca video küçük pencerede sürsün", isOn: $settings.values.startsPictureInPicture)
+            }
         } header: { header("Oynatma") }
     }
 
@@ -137,10 +160,10 @@ private struct StorageSection: View {
     var body: some View {
         Section {
             // Bölümün kendisine eklenen iş ve uyarılar her satır için ayrı ayrı çalışırdı.
-            amount("Kaydedilenler", usage?.saved)
+            StatusRow(title: "Kaydedilenler", value: text(usage?.saved))
                 .task { usage = await model.storageUsage() }
-            amount("Gelenler", usage?.inbox)
-            amount("Geçici dosyalar", usage?.temporary)
+            StatusRow(title: "Gelenler", value: text(usage?.inbox))
+            StatusRow(title: "Geçici dosyalar", value: text(usage?.temporary))
             ChoiceRow(title: "Geçici dosyaları sil", selection: $settings.values.temporaryDays, options: [1, 7, 30]) {
                 "\($0) gün sonra"
             }
@@ -166,10 +189,20 @@ private struct StorageSection: View {
         }
     }
 
-    private func amount(_ title: String, _ bytes: Int64?) -> some View {
+    private func text(_ bytes: Int64?) -> String {
+        bytes.map { $0 == 0 ? "Boş" : $0.formatted(.byteCount(style: .file)) } ?? "Hesaplanıyor"
+    }
+}
+
+/// Ad ve değeri her yazı boyutunda alt alta gösterir; VoiceOver tek öğe olarak okur.
+private struct StatusRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.headline)
-            Text(bytes.map { $0 == 0 ? "Boş" : $0.formatted(.byteCount(style: .file)) } ?? "Hesaplanıyor").font(.subheadline)
+            Text(value).font(.subheadline)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)

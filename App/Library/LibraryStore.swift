@@ -33,7 +33,7 @@ struct SavedFolder: Codable, Identifiable, Equatable, Sendable {
     var name: String
 }
 
-enum SavedSort: String, CaseIterable, Identifiable {
+enum SavedSort: String, Codable, CaseIterable, Identifiable {
     case manual, name, newest
 
     var id: Self { self }
@@ -52,6 +52,12 @@ enum SavedSort: String, CaseIterable, Identifiable {
 final class LibraryStore {
     enum MoveStep { case up, down, top }
 
+    private struct VisibleQuery: Equatable {
+        let folderID: UUID?
+        let search: String
+        let sort: SavedSort
+    }
+
     private struct Contents: Codable {
         var items: [SavedItem]
         var folders: [SavedFolder]
@@ -60,7 +66,12 @@ final class LibraryStore {
     nonisolated static let sortKey = "kaydedilenler-sirasi"
 
     /// Kullanıcının kendi sırasıyla bütün dosyalar.
-    private(set) var items: [SavedItem] = []
+    private(set) var items: [SavedItem] = [] {
+        didSet {
+            fingerprints = nil
+            lastVisible = nil
+        }
+    }
     private(set) var folders: [SavedFolder] = []
     var sort: SavedSort { didSet { defaults.set(sort.rawValue, forKey: Self.sortKey) } }
     var errorMessage: String?
@@ -69,7 +80,11 @@ final class LibraryStore {
     /// Adı ve boyutu kayıtlı bir dosyayla aynı olsa da içeriği farklı çıkan dosyalar.
     private var different: Set<URL> = []
 
-    @ObservationIgnored private let files: LibraryFiles
+    // Büyük kitaplıkta her satır için bütün liste taranmasın diye; liste değişince yeniden kurulur.
+    @ObservationIgnored private var fingerprints: Set<String>?
+    @ObservationIgnored private var lastVisible: (query: VisibleQuery, items: [SavedItem])?
+
+    @ObservationIgnored let files: LibraryFiles
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let listFile: URL
 
@@ -86,12 +101,15 @@ final class LibraryStore {
     // MARK: Okuma
 
     func url(for item: SavedItem) -> URL { files.url(item.id, item.fileName) }
-    func mediaItem(for item: SavedItem) -> MediaItem { MediaItem(url: url(for: item), title: item.title, isListed: true) }
+    func mediaItem(for item: SavedItem) -> MediaItem { MediaItem(url: url(for: item), title: item.title, size: item.size, isListed: true) }
     func folder(_ id: UUID?) -> SavedFolder? { folders.first { $0.id == id } }
     func isSaved(_ item: MediaItem) -> Bool { isSaved(item.fingerprint, at: item.url) }
     func isSaved(_ fingerprint: String, at url: URL? = nil) -> Bool {
         if let url, different.contains(url) { return false }
-        return items.contains { $0.fingerprint == fingerprint }
+        // Hazır küme kullanılsa da ekran, listenin değiştiğini izlemeli.
+        let items = items
+        if fingerprints == nil { fingerprints = Set(items.map(\.fingerprint)) }
+        return fingerprints?.contains(fingerprint) == true
     }
     func isSaving(_ fingerprint: String) -> Bool { saving.contains(fingerprint) }
     func count(in folderID: UUID) -> Int { items.count(where: { $0.folderID == folderID }) }
@@ -99,15 +117,20 @@ final class LibraryStore {
     /// Ekranda görünecek dosyalar. Ana listede arama, klasörlerin içine de bakar.
     func visible(in folderID: UUID?, search: String = "") -> [SavedItem] {
         let query = search.trimmingCharacters(in: .whitespaces)
+        let items = items
+        let key = VisibleQuery(folderID: folderID, search: query, sort: sort)
+        if let lastVisible, lastVisible.query == key { return lastVisible.items }
         let matches = items.filter { item in
             if query.isEmpty { return item.folderID == folderID }
             return (folderID == nil || item.folderID == folderID) && item.title.localizedStandardContains(query)
         }
-        return switch sort {
+        let visible = switch sort {
         case .manual: matches
         case .name: matches.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         case .newest: matches.sorted { $0.addedAt > $1.addedAt }
         }
+        lastVisible = (key, visible)
+        return visible
     }
 
     // MARK: Ekleme
@@ -269,19 +292,104 @@ final class LibraryStore {
 
     /// Klasörü siler; içindeki dosyalar ana listeye döner.
     func deleteFolder(_ id: UUID) {
-        for index in items.indices where items[index].folderID == id { items[index].folderID = nil }
+        setFolder(nil) { $0.folderID == id }
         folders.removeAll { $0.id == id }
         persist()
     }
 
     func put(_ ids: Set<UUID>, in folderID: UUID?) {
-        for index in items.indices where ids.contains(items[index].id) { items[index].folderID = folderID }
+        setFolder(folderID) { ids.contains($0.id) }
         persist()
+    }
+
+    private func setFolder(_ folderID: UUID?, where isIncluded: (SavedItem) -> Bool) {
+        items = items.map { item in
+            guard isIncluded(item) else { return item }
+            var item = item
+            item.folderID = folderID
+            return item
+        }
     }
 
     private func sortFolders() {
         folders.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+
+    // MARK: Yedek
+
+    /// Yedekteki dosyalardan burada olmayanları ekler. Zaten kayıtlı olanlar yedekteki adını ve klasörünü alır;
+    /// ama burada adı değiştirilmiş ya da klasöre konmuşsa o korunur. `directory` yoksa yedekte dosya yoktur.
+    func restore(
+        _ backup: [SavedItem], folders backupFolders: [SavedFolder], from directory: URL?,
+        progress: (Int, Int) -> Void
+    ) async -> BackupManager.Report {
+        var report = BackupManager.Report()
+        var folderIDs: [UUID: UUID] = [:]
+        for folder in backupFolders {
+            // Klasörün adı yedekten sonra değişmiş olabilir; aynı kimlik iki kez eklenmemeli.
+            if let existing = self.folder(folder.id) ?? self.folder(named: folder.name) {
+                folderIDs[folder.id] = existing.id
+            } else {
+                folders.append(folder)
+                folderIDs[folder.id] = folder.id
+            }
+        }
+        sortFolders()
+
+        for (index, item) in backup.enumerated() {
+            progress(index + 1, backup.count)
+            // Ad yedekten gelir; başka bir klasörü gösteremez.
+            guard LibraryFiles.isPlainName(item.fileName) else {
+                report.missing += 1
+                continue
+            }
+            let title = Self.cleaned(item.title)
+            let folderID = item.folderID.flatMap { folderIDs[$0] }
+            let source = directory.map { LibraryFiles(directory: $0).url(item.id, item.fileName) }
+            if let id = await match(item, at: source) {
+                guard let index = items.firstIndex(where: { $0.id == id }) else { continue }
+                var existing = items[index]
+                if let title, existing.title == Self.originalTitle(existing) { existing.title = title }
+                if existing.folderID == nil { existing.folderID = folderID }
+                if existing != items[index] { items[index] = existing }
+                continue
+            }
+            guard let source else {
+                report.missing += 1
+                continue
+            }
+            let id = items.contains { $0.id == item.id } ? UUID() : item.id
+            do {
+                let size = try await Task.detached(priority: .userInitiated) { [files] in
+                    try files.add(copying: source, id: id)
+                }.value
+                var added = SavedItem(
+                    id: id, fileName: item.fileName, size: size, addedAt: item.addedAt, title: title, duration: item.duration
+                )
+                added.folderID = folderID
+                items.append(added)
+                // İş yarıda kesilirse eklenenlerin adı ve klasörü kaybolmasın.
+                persist()
+                report.added += 1
+            } catch {
+                NSLog("FePlay: yedekteki dosya eklenemedi: %@", String(describing: error))
+                report.missing += 1
+            }
+        }
+        persist()
+        return report
+    }
+
+    /// Yedekteki dosyanın buradaki karşılığı. Yedekte dosyanın kendisi yoksa ad ve boyut yeterli sayılır.
+    private func match(_ item: SavedItem, at source: URL?) async -> UUID? {
+        let candidates = items.filter { $0.fingerprint == item.fingerprint }.map { (id: $0.id, url: url(for: $0)) }
+        guard !candidates.isEmpty, let source else { return candidates.first?.id }
+        return await Task.detached {
+            candidates.first { $0.url.hasSameContents(as: source, size: item.size) ?? true }?.id
+        }.value
+    }
+
+    private static func originalTitle(_ item: SavedItem) -> String { (item.fileName as NSString).deletingPathExtension }
 
     // MARK: Disk
 
@@ -307,9 +415,7 @@ final class LibraryStore {
         items.removeAll { !files.exists($0) }
         items += files.unlisted(known: Set(items.map(\.id)))
         let known = Set(folders.map(\.id))
-        for index in items.indices {
-            if let folderID = items[index].folderID, !known.contains(folderID) { items[index].folderID = nil }
-        }
+        setFolder(nil) { $0.folderID.map { !known.contains($0) } ?? false }
     }
 
     private func persist() {

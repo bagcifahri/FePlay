@@ -12,6 +12,7 @@ final class AppModel {
     let inbox: InboxStore
     let recents: RecentStore
     let library: LibraryStore
+    let backup: BackupManager
     let photos: PhotoImporter
     let player: PlayerController
     /// Kullanıcıya gösterilecek hata.
@@ -38,7 +39,10 @@ final class AppModel {
         self.bookmarks = bookmarks
         inbox = InboxStore(inbox: SharedStorage.inbox())
         recents = RecentStore()
-        library = LibraryStore()
+        let library = LibraryStore()
+        self.library = library
+        backup = BackupManager(settings: settings, library: library, bookmarks: bookmarks)
+        Backup.removeLeftovers()
         photos = PhotoImporter()
         let player = PlayerController(
             engine: AVPlayerEngine(), session: AudioSessionCoordinator(), settings: settings, bookmarks: bookmarks

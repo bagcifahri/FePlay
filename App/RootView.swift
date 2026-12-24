@@ -33,6 +33,9 @@ struct RootView: View {
         }
         .onOpenURL { model.openIncoming($0) }
         .task { await model.library.loadMissingDurations() }
+        // En dışta: oynatıcıdan açılan pencereler de aynı rengi alır.
+        .tint(model.settings.accent.color)
+        .environment(\.accent, model.settings.accent.color)
     }
 }
 

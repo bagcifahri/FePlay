@@ -22,7 +22,7 @@ struct Bookmark: Codable, Identifiable, Equatable, Sendable {
 final class BookmarkStore {
     var errorMessage: String?
     @ObservationIgnored var onChange: (() -> Void)?
-    private var all: [String: [Bookmark]] = [:]
+    private(set) var all: [String: [Bookmark]] = [:]
     @ObservationIgnored private let file: URL
 
     init(directory: URL = .applicationSupportDirectory) {
@@ -74,10 +74,26 @@ final class BookmarkStore {
         set(bookmarks(for: item).filter { $0.id != id }, for: item)
     }
 
+    /// Yedekteki işaretleri ekler; aynı işaret ya da aynı yerdeki işaret ikinci kez eklenmez.
+    func merge(_ others: [String: [Bookmark]]) {
+        for (fingerprint, bookmarks) in others {
+            var list = all[fingerprint] ?? []
+            for bookmark in bookmarks where !list.contains(where: { $0.id == bookmark.id || abs($0.time - bookmark.time) < 0.5 }) {
+                list.append(bookmark)
+            }
+            all[fingerprint] = list.isEmpty ? nil : list.sorted { $0.time < $1.time }
+        }
+        persist()
+    }
+
     private static func standardName(_ number: Int) -> String { "Yer işareti \(number)" }
 
     private func set(_ list: [Bookmark], for item: MediaItem) {
         all[item.fingerprint] = list.isEmpty ? nil : list.sorted { $0.time < $1.time }
+        persist()
+    }
+
+    private func persist() {
         defer { onChange?() }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

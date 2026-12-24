@@ -184,7 +184,7 @@ Sırası isteğine göre belirlenir:
 - Dosya bitince: dur, sonrakine geç veya tekrarla
 - Kaldığı yerden devam: her zaman, yalnızca uzun dosyalarda veya hiç
 - Duraklatmadan sonra devam ederken birkaç saniye geri sarma
-- Video arka plana geçince sesi sürdürme
+- Video arka plana geçince sesi sürdürme veya küçük pencerede oynatma
 
 **Erişilebilirlik**
 - Duyuru miktarı

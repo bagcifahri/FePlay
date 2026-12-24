@@ -42,6 +42,8 @@ struct PlayerView: View {
         )
     }
 
+    private var showsPictureInPicture: Bool { player.details.hasVideo && VideoScreen.isSupported }
+
     private var tools: some View { PlayerTools(player: player) { showsBookmarks = true } }
 
     // MARK: Dikey düzen
@@ -75,7 +77,7 @@ struct PlayerView: View {
     @ViewBuilder
     private func media(maxHeight: CGFloat) -> some View {
         if player.details.hasVideo {
-            VideoSurface(player: player.engine.videoPlayer)
+            VideoSurface(screen: player.video)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .frame(maxHeight: maxHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -118,6 +120,10 @@ struct PlayerView: View {
             Spacer()
             SaveButton(player: player, library: library)
             Spacer()
+            if showsPictureInPicture {
+                PictureInPictureButton(screen: player.video)
+                Spacer()
+            }
             RoutePicker().frame(width: 48, height: 48)
         }
     }
@@ -145,7 +151,7 @@ struct PlayerView: View {
 
     private var fullScreenVideo: some View {
         ZStack {
-            VideoSurface(player: player.engine.videoPlayer)
+            VideoSurface(screen: player.video)
                 .ignoresSafeArea()
                 .onTapGesture { showsControls.toggle() }
                 .accessibilityElement()
@@ -161,6 +167,7 @@ struct PlayerView: View {
                         titles
                         SaveButton(player: player, library: library, isCompact: true)
                         SpeedMenu(player: player)
+                        if showsPictureInPicture { PictureInPictureButton(screen: player.video) }
                         RoutePicker().frame(width: 48, height: 48)
                     }
                     Spacer()
@@ -188,5 +195,25 @@ struct PlayerView: View {
     private struct HideTrigger: Equatable {
         let isPlaying: Bool
         let isVisible: Bool
+    }
+}
+
+private struct PictureInPictureButton: View {
+    let screen: VideoScreen
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            screen.toggle()
+        } label: {
+            Image(systemName: screen.isActive ? "pip.exit" : "pip.enter")
+                .font(.headline)
+                .frame(width: 48, height: 48)
+                .background(.white.opacity(0.16), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!screen.isPossible && !screen.isActive)
+        .accessibilityLabel(screen.isActive ? "Küçük pencereyi kapat" : "Küçük pencerede izle")
     }
 }

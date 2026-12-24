@@ -16,12 +16,6 @@ struct InboxView: View {
             List {
                 inboxSection
                 if !model.recents.entries.isEmpty { recentsSection }
-                Section {
-                    StatusRow(title: "Paylaşım alanı", value: model.inbox.inbox == nil ? "Ulaşılamıyor" : "Çalışıyor")
-                    StatusRow(title: "Sürüm", value: Self.version)
-                } header: {
-                    header("Kurulum denetimi")
-                }
             }
             .navigationTitle("Gelenler")
             .toolbar {
@@ -132,13 +126,6 @@ struct InboxView: View {
     private var isConfirmingDelete: Binding<Bool> {
         Binding(get: { itemToDelete != nil }, set: { if !$0 { itemToDelete = nil } })
     }
-
-    private static var version: String {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(version) (\(build))"
-    }
 }
 
 /// Fotoğraflar videoyu hazırlarken gösterilir; iCloud'daki büyük videolarda sürebilir.
@@ -164,20 +151,5 @@ private struct PhotoImportBar: View {
             .padding(.horizontal, 12)
             .onAppear { AccessibilityNotification.Announcement("Video hazırlanıyor").post() }
         }
-    }
-}
-
-/// Ad ve değeri her yazı boyutunda alt alta gösterir; VoiceOver tek öğe olarak okur.
-private struct StatusRow: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
-            Text(value).font(.subheadline)
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 }

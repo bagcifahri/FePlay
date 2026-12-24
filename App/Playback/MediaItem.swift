@@ -29,12 +29,13 @@ struct MediaItem: Identifiable, Equatable, Sendable {
 
     static func fingerprint(fileName: String, size: Int64) -> String { "\(fileName)|\(size)" }
 
-    init(url: URL, title: String? = nil, isListed: Bool = false) {
+    /// `size` biliniyorsa verilir; büyük bir liste açılırken her dosya için diske bakılmaz.
+    init(url: URL, title: String? = nil, size: Int64? = nil, isListed: Bool = false) {
         self.url = url
         self.isListed = isListed
         self.title = title ?? url.deletingPathExtension().lastPathComponent
         kind = Kind(fileExtension: url.pathExtension)
-        size = url.withSecurityScope { url in
+        self.size = size ?? url.withSecurityScope { url in
             Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
     }

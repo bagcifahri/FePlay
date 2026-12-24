@@ -26,11 +26,12 @@ private struct RowActions<Leading: View, Trailing: View, Others: View>: ViewModi
     let others: Others
 
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @Environment(\.accent) private var accent
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading) {
-                if !isVoiceOverOn { leading.tint(.accentColor) }
+                if !isVoiceOverOn { leading.tint(accent) }
             }
             .swipeActions(edge: .trailing) {
                 if !isVoiceOverOn { trailing.tint(.red) }

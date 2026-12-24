@@ -37,6 +37,11 @@ struct LibraryFiles: Sendable {
         }
     }
 
+    /// Yalnızca bir dosya adı mı, yoksa başka bir yeri mi gösteriyor?
+    static func isPlainName(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\0")
+    }
+
     func exists(_ item: SavedItem) -> Bool {
         FileManager.default.fileExists(atPath: url(item.id, item.fileName).path(percentEncoded: false))
     }

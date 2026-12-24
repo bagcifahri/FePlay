@@ -8,10 +8,12 @@ struct ChoiceRow<Value: Hashable>: View {
     let label: (Value) -> String
     /// Verilirse listeye "Özel süre" eklenir; saniyeyi değere çevirir.
     var custom: ((Int) -> Value)?
+    /// Verilirse seçeneğin yanında rengi gösterilir.
+    var swatch: ((Value) -> Color)?
 
     var body: some View {
         NavigationLink {
-            ChoiceList(title: title, selection: $selection, options: options, label: label, custom: custom)
+            ChoiceList(title: title, selection: $selection, options: options, label: label, custom: custom, swatch: swatch)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
@@ -32,6 +34,7 @@ private struct ChoiceList<Value: Hashable>: View {
     let options: [Value]
     let label: (Value) -> String
     let custom: ((Int) -> Value)?
+    let swatch: ((Value) -> Color)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var isAskingCustom = false
@@ -41,7 +44,7 @@ private struct ChoiceList<Value: Hashable>: View {
     var body: some View {
         List {
             ForEach(options, id: \.self) { option in
-                row(label(option), isSelected: option == selection) { choose(option) }
+                row(label(option), color: swatch?(option), isSelected: option == selection) { choose(option) }
             }
             if custom != nil {
                 let isSelected = !options.contains(selection)
@@ -78,9 +81,10 @@ private struct ChoiceList<Value: Hashable>: View {
         dismiss()
     }
 
-    private func row(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, color: Color? = nil, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 12) {
+                if let color { Image(systemName: "circle.fill").foregroundStyle(color).accessibilityHidden(true) }
                 Text(title).foregroundStyle(Color.primary).frame(maxWidth: .infinity, alignment: .leading)
                 if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
             }

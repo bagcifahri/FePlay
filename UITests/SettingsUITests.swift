@@ -10,7 +10,7 @@ final class SettingsUITests: AppTestCase {
 
     private func choose(_ option: String, for setting: String, in app: XCUIApplication) {
         let item = row(setting, in: app)
-        for _ in 0..<8 where !(item.exists && item.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<14 where !(item.exists && item.isHittable) { app.swipeUp(velocity: .slow) }
         item.tap()
         XCTAssertTrue(app.navigationBars[setting].waitForExistence(timeout: 5), setting)
         app.buttons[option].firstMatch.tap()
@@ -42,7 +42,7 @@ final class SettingsUITests: AppTestCase {
         capture("sure-secimi-buyuk")
         app.buttons["15 saniye"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Ayarlar"].waitForExistence(timeout: 5))
-        for step in 1...4 {
+        for step in 1...6 {
             app.swipeUp()
             app.swipeUp()
             capture("ayarlar-buyuk-\(step)")
@@ -155,5 +155,35 @@ final class SettingsUITests: AppTestCase {
         let seconds = Int(value.prefix { $0.isNumber }) ?? 99
         XCTAssertLessThan(seconds, 20, value)
         XCTAssertTrue(app.buttons["Tekrarı kapat"].exists)
+    }
+
+    func testAccentColor() throws {
+        let app = launch("--ornek-dosyalar")
+        openSettings(in: app)
+        choose("Turuncu", for: "Vurgu rengi", in: app)
+        XCTAssertTrue(row("Vurgu rengi, Turuncu", in: app).waitForExistence(timeout: 5))
+        app.tabBars.buttons["Gelenler"].tap()
+        XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 5))
+        capture("vurgu-rengi")
+        try audit(app)
+    }
+
+    /// Yedek hazırlanınca nereye kaydedileceği sorulur; geri yükleme önce ne olacağını söyler.
+    func testBackupAsksWhereToSave() throws {
+        let app = launch("--ornek-kayitlar")
+        openSettings(in: app)
+        let restore = app.buttons["Yedekten Geri Yükle"]
+        for _ in 0..<14 where !(restore.exists && restore.isHittable) { app.swipeUp(velocity: .slow) }
+        capture("yedekleme")
+        restore.tap()
+        let alert = app.alerts["Yedekten geri yüklensin mi?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        capture("geri-yukleme-onayi")
+        alert.buttons["Vazgeç"].tap()
+
+        app.buttons["Dosyalarla Birlikte Yedekle"].tap()
+        sleep(6)
+        capture("yedek-yeri-secme")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 }

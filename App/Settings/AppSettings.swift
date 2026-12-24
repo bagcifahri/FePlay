@@ -90,11 +90,14 @@ struct SettingsValues: Codable, Equatable {
     var resume = ResumeMode.longOnly
     var resumeRewind = 0
     var playsVideoInBackground = true
+    /// Uygulamadan çıkınca video küçük pencerede sürer.
+    var startsPictureInPicture = false
     var announcements = AnnouncementLevel.all
     /// 0: dosyanın uzunluğuna göre.
     var scrubberStep = 0
     var hasHaptics = false
     var theme = Theme.system
+    var accent = Accent.purple
     var temporaryDays = 7
 }
 
@@ -108,7 +111,7 @@ final class AppSettings {
     var values: SettingsValues {
         didSet {
             guard values != oldValue else { return }
-            defaults.set(try? JSONEncoder().encode(values), forKey: Self.key)
+            defaults.set(data, forKey: Self.key)
             onChange?()
         }
     }
@@ -118,13 +121,16 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        values = Self.load(defaults.data(forKey: Self.key))
+        values = Self.values(from: defaults.data(forKey: Self.key))
     }
+
+    /// Kaydedilen ve yedeklenen biçim.
+    var data: Data { (try? JSONEncoder().encode(values)) ?? Data() }
 
     subscript<Value>(dynamicMember path: KeyPath<SettingsValues, Value>) -> Value { values[keyPath: path] }
 
     /// Eski sürümün kaydında yeni ayarlar bulunmaz; onlar varsayılan değerini alır.
-    private static func load(_ data: Data?) -> SettingsValues {
+    static func values(from data: Data?) -> SettingsValues {
         let standard = SettingsValues()
         guard
             let data,

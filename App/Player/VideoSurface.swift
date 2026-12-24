@@ -1,67 +1,38 @@
 import AVKit
 import SwiftUI
 
-/// Videonun görüntüsü. Kontrolleri `PlayerView` çizer.
+/// Videonun görüntüsünü ekrana yerleştirir. Görüntünün kendisi `VideoScreen` içinde kalıcıdır;
+/// dikey ve yatay düzen arasında buradan oraya taşınır.
 struct VideoSurface: UIViewRepresentable {
-    let player: AVPlayer?
+    let screen: VideoScreen
 
-    func makeUIView(context: Context) -> LayerView {
-        let view = LayerView()
-        view.player = player
-        return view
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        place(in: container)
+        return container
     }
 
-    func updateUIView(_ view: LayerView, context: Context) {
-        view.player = player
+    func updateUIView(_ container: UIView, context: Context) {
+        if screen.view.superview == nil { place(in: container) }
     }
 
-    final class LayerView: UIView {
-        override class var layerClass: AnyClass { AVPlayerLayer.self }
-
-        var player: AVPlayer? {
-            didSet { if player !== oldValue { attach() } }
-        }
-
-        private var isInBackground = false
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            backgroundColor = .black
-            isAccessibilityElement = false
-            let center = NotificationCenter.default
-            center.addObserver(self, selector: #selector(enterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
-            center.addObserver(self, selector: #selector(enterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError() }
-
-        /// Görüntü ekrana bağlı kalırsa sistem, arka planda videonun sesini de durdurur.
-        @objc private func enterBackground() {
-            isInBackground = true
-            attach()
-        }
-
-        @objc private func enterForeground() {
-            isInBackground = false
-            attach()
-        }
-
-        private func attach() {
-            (layer as? AVPlayerLayer)?.player = isInBackground ? nil : player
-        }
+    private func place(in container: UIView) {
+        screen.view.frame = container.bounds
+        screen.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(screen.view)
     }
 }
 
 /// AirPlay ve Bluetooth çıkışını seçme düğmesi.
 struct RoutePicker: UIViewRepresentable {
+    @Environment(\.accent) private var accent
+
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
         view.tintColor = .white
-        view.activeTintColor = UIColor(named: "AccentColor") ?? .white
         view.prioritizesVideoDevices = true
         return view
     }
 
-    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+    func updateUIView(_ view: AVRoutePickerView, context: Context) { view.activeTintColor = UIColor(accent) }
 }

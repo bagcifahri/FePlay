@@ -47,6 +47,7 @@ final class PlayerController {
     let settings: AppSettings
     let bookmarks: BookmarkStore
     let sleepTimer = SleepTimer()
+    let video: VideoScreen
     @ObservationIgnored let engine: PlaybackEngine
     /// Kilit ekranını güncellemek için; saniye başı değil, yalnızca durum değişince çağrılır.
     @ObservationIgnored var onChange: (() -> Void)?
@@ -70,6 +71,7 @@ final class PlayerController {
         defaults: UserDefaults = .standard
     ) {
         self.engine = engine
+        video = VideoScreen(player: engine.videoPlayer)
         self.settings = settings
         self.bookmarks = bookmarks
         self.session = session
@@ -79,6 +81,11 @@ final class PlayerController {
         rate = Self.rateLimits.contains(savedRate) ? savedRate : 1
         engine.rate = rate
         engine.playsVideoInBackground = settings.playsVideoInBackground
+        video.startsAutomatically = settings.startsPictureInPicture
+        video.onRestore = { [weak self] in
+            guard let self, self.current != nil else { return }
+            self.isPresented = true
+        }
         engine.onEvent = { [weak self] in self?.handle($0) }
         session.onInterruptionEnded = { [weak self] shouldResume in
             guard let self, shouldResume, self.wantsPlayback else { return }
@@ -94,6 +101,7 @@ final class PlayerController {
     /// Ayarlar değişti: motor ve kilit ekranı hemen uyar.
     func settingsChanged() {
         engine.playsVideoInBackground = settings.playsVideoInBackground
+        video.startsAutomatically = settings.startsPictureInPicture
         onChange?()
     }
 
@@ -235,6 +243,7 @@ final class PlayerController {
         savePosition()
         sleepTimer.cancel()
         loop = .off
+        video.stop()
         engine.unload()
         releaseFile()
         wantsPlayback = false
@@ -339,6 +348,7 @@ final class PlayerController {
         case let .ready(details):
             self.details = details
             status = .ready
+            if !details.hasVideo { video.stop() }
             if wantsPlayback { play() }
             onChange?()
         case let .time(newTime):
@@ -349,6 +359,8 @@ final class PlayerController {
         case let .playing(isPlaying):
             guard status == .ready, self.isPlaying != isPlaying else { return }
             self.isPlaying = isPlaying
+            // Küçük pencerenin kendi oynat düğmesi doğrudan motoru çalıştırır.
+            if isPlaying, video.isActive { wantsPlayback = true }
             if !isPlaying { savePosition() }
             onChange?()
         case .boundary:

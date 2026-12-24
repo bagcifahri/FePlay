@@ -180,4 +180,42 @@ final class LibraryTests: XCTestCase {
         try FileManager.default.removeItem(at: store.url(for: store.items[1]))
         XCTAssertEqual(titles(makeStore()), ["A"])
     }
+
+    /// Hazır tutulan liste ve küme, her değişiklikten sonra yenilenmeli.
+    func testCachedListsFollowChanges() async throws {
+        let store = try await filledStore("b.mp3", "a.mp3")
+        let item = store.mediaItem(for: store.items[0])
+        XCTAssertTrue(store.isSaved(item.fingerprint))
+        XCTAssertEqual(titles(store), ["b", "a"])
+        store.sort = .name
+        XCTAssertEqual(titles(store), ["a", "b"])
+        store.rename(store.items[0].id, to: "0")
+        XCTAssertEqual(titles(store), ["0", "a"])
+        store.delete([store.items[0].id])
+        XCTAssertEqual(titles(store), ["a"])
+        XCTAssertFalse(store.isSaved(item.fingerprint))
+    }
+
+    func testLargeLibraryStaysFast() async throws {
+        let folder = directory
+        let items = (0..<2000).map { SavedItem(fileName: "Dosya \($0).mp3", size: Int64($0)) }
+        for item in items {
+            let place = folder.appending(path: item.id.uuidString)
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            try Data().write(to: place.appending(path: item.fileName))
+        }
+        struct Contents: Encodable {
+            let items: [SavedItem]
+            let folders: [SavedFolder]
+        }
+        try JSONEncoder().encode(Contents(items: items, folders: [])).write(to: folder.appending(path: "liste.json"))
+
+        let store = makeStore()
+        XCTAssertEqual(store.items.count, 2000)
+        // Listenin her satırı "kaydedildi mi" diye sorar; ekran çizilirken hepsi göz açıp kapayana dek bitmeli.
+        let start = ContinuousClock.now
+        for item in items { XCTAssertTrue(store.isSaved(item.fingerprint)) }
+        for _ in 0..<100 { XCTAssertEqual(store.visible(in: nil).count, 2000) }
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(1))
+    }
 }

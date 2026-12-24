@@ -41,7 +41,7 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 
 ## Bölüm 5: Deneme
 
-1. FePlay'i aç. "Kurulum denetimi" bölümünde "Paylaşım alanı, Çalışıyor" yazmalı.
+1. FePlay'i aç. Ayarlar sekmesinin en altında, "Hakkında" bölümünde "Paylaşım alanı, Çalışıyor" yazmalı.
 2. Dosyalar uygulamasında bir ses dosyasını paylaş ve FePlay'i seç. Listede yoksa "Daha Fazla" düğmesine bak.
 3. "Dosya eklendi" mesajından sonra Bitti'ye bas, FePlay'i aç. Dosya Gelenler'de adı ve süresiyle görünmeli.
 4. Aynısını Fotoğraflar'dan bir videoyla dene.
@@ -52,6 +52,8 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 8. Dosyalar'da birkaç dosyayı birlikte seçip FePlay ile paylaş. Kaç dosyanın eklendiği söylenmeli.
 9. Dosyalar'da bir ses dosyasını FePlay ile paylaş ve çıkan pencerede "Şimdi Oynat"a bas. Dosya oynatıcıda başlamalı.
 10. Dosyalar'da bir ses dosyasına çift dokunup basılı tut, "Birlikte Aç"tan FePlay'i seç. Dosya Gelenler'e eklenmeden açılmalı.
+11. Bir videoda "Küçük pencerede izle"ye bas ve ana ekrana dön. Video küçük pencerede sürmeli.
+12. Ayarlar'da "Dosyalarla Birlikte Yedekle"ye bas ve yer olarak iCloud Drive'ı ya da iPhone'umda bölümünü seç. FePlay'i telefondan silmek bu yedeği silmez.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

@@ -35,10 +35,28 @@ struct MiniPlayer: View {
             }
             .buttonStyle(.plain)
             .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(alignment: .bottomLeading) { MiniProgress(player: player) }
+            .background(.regularMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
         }
+    }
+}
+
+/// Çubuğun altındaki ince ilerleme çizgisi. Ayrı bir görünümdür; saniyede iki kez yalnızca bu çizilir.
+private struct MiniProgress: View {
+    let player: PlayerController
+
+    var body: some View {
+        let progress = CGFloat(min(1, player.time / max(player.duration, 1)))
+        GeometryReader { proxy in
+            Rectangle()
+                .fill(.tint)
+                .frame(width: proxy.size.width * progress, height: 3)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .accessibilityHidden(true)
     }
 }

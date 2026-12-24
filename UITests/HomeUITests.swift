@@ -41,16 +41,10 @@ final class HomeUITests: AppTestCase {
         XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 10))
         capture("koyu-buyuk-yazi")
         try audit(app)
-
-        app.swipeUp()
-        XCTAssertTrue(row("Paylaşım alanı", in: app).isHittable)
-        capture("koyu-buyuk-yazi-alt")
-        // Kaydırınca başlığın altında bulanıklaşan satır düşük kontrastlı ölçülüyor.
-        try audit(app, excluding: .contrast)
     }
 
     func testTextGrowsWithSystemSize() {
-        let labels = ["Sabah kaydı", "Kurulum denetimi", "Paylaşım alanı", "Sürüm"]
+        let labels = ["Sabah kaydı", "Uzun adıyla"]
 
         func heights(_ app: XCUIApplication) -> [String: CGFloat] {
             XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 10))
