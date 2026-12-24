@@ -123,7 +123,7 @@ final class MediaEngineTests: XCTestCase {
         XCTAssertLessThan(times[0], 2)
     }
 
-    /// VLC'de durdurulan oynatıcı kapanana dek kilitlidir; yeniden başlatmak bunu ana iş parçacığında beklememeli.
+    /// VLC kapanırken yeniden başlatmak ana iş parçacığını bekletmemeli.
     func testRestartingDoesNotBlock() async throws {
         for round in 1...8 {
             events = []
@@ -143,6 +143,22 @@ final class MediaEngineTests: XCTestCase {
             engine.play()
             XCTAssertLessThan(ContinuousClock.now - start, .seconds(1), "başlatma, \(round)")
             try await wait("\(round). bitiş") { events.contains(.finished) }
+        }
+    }
+
+    /// Motor, VLC görüntüyü açarken silinirse uygulama donmamalı.
+    func testRemovingTheEngineWhileOpeningDoesNotBlock() async throws {
+        for round in 0..<10 {
+            events = []
+            _ = try await open("ornek.mkv")
+            engine.play()
+            try await Task.sleep(for: .milliseconds(round * 30))
+            engine = nil
+            let start = ContinuousClock.now
+            try await Task.sleep(for: .milliseconds(1300))
+            XCTAssertLessThan(ContinuousClock.now - start, .seconds(3), "\(round)")
+            engine = MediaEngine()
+            engine.onEvent = { [weak self] in self?.events.append($0) }
         }
     }
 
