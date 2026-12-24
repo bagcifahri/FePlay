@@ -134,6 +134,7 @@ final class MediaEngineTests: XCTestCase {
             engine.unload()
             XCTAssertLessThan(ContinuousClock.now - start, .seconds(1), "kapatma, \(round)")
         }
+        events = []
         _ = try await open("ornek.avi", at: 5)
         for round in 1...4 {
             events = []

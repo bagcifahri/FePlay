@@ -133,8 +133,10 @@ final class PlaylistUITests: AppTestCase {
         app.swipeUp()
         app.swipeUp()
         capture("ekolayzer-bantlar")
-        try audit(app, excluding: .contrast)
+        // Denetim listeyi kaydırabildiği için bant ondan önce okunur.
+        XCTAssertTrue(row("16 kilohertz, tiz", in: app).waitForExistence(timeout: 5))
         XCTAssertEqual(row("16 kilohertz, tiz", in: app).value as? String, "eksi 2 desibel")
+        try audit(app, excluding: .contrast)
         app.buttons["Bitti"].tap()
         XCTAssertTrue(app.navigationBars["Ekolayzer"].waitForNonExistence(timeout: 5))
         XCTAssertEqual(button.value as? String, "Konuşma")
