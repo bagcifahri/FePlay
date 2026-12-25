@@ -80,6 +80,8 @@ Apple, paylaşım eklentilerinin ana uygulamayı kendiliğinden açmasına resmi
 - "Birlikte Aç": Dosyalar'da dosyayı doğrudan oynatıcıda açar. iOS, eklentisi olan uygulamaların "Aç" eylemini paylaşım menüsünde göstermiyor; bu yüzden yalnızca buradadır.
 - Paylaşım eklentisi: Fotoğraflar dahil her yerde görünür. Dosyayı Gelenler'e ekler. "Şimdi Oynat" düğmesi FePlay'i açıp dosyayı çalar; Apple bunu resmi olarak desteklemediği için ileride bozulursa uygulama elle açılır.
 
+Eklenti, uygulamanın kitaplığına ulaşamaz. Paylaşırken seçilen klasör ve listeler ortak alana not edilir; dosyayı oraya FePlay açılınca taşır (`ShareDesk`, `ShareDelivery`).
+
 ## 6. Ekranlar
 
 1. **Kitaplık:** Kaydedilenler, Son Açılanlar, Gelenler. Arama, sıralama, klasörler, dosya ekleme düğmesi.
@@ -171,6 +173,8 @@ Sırası isteğine göre belirlenir:
 - 0.7.0'da: Ekolayzer ve ses yükseltme
 - 0.7.0'da: Çalma listeleri
 - 0.8.0'da: Dosyaya özel ayarlar
+- 0.9.0'da: Klasör ve çalma listelerini Face ID ile kilitleme
+- 0.9.0'da: Paylaşma ekranında klasör ve çalma listesi seçme
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 
@@ -191,6 +195,11 @@ Sırası isteğine göre belirlenir:
 - Oynatmayla ilgili her ayar tek bir dosya için ayrıca seçilebilir; seçilmeyenler genel ayarı izler. Hem oynatıcıdan hem dosyanın eylemlerinden açılır.
 - Tema, vurgu rengi, duyuru miktarı ve geçici dosyaların süresi bütün uygulamaya aittir, dosyaya özel olmaz.
 - Yeni eklenen her oynatma ayarı dosyaya özel de yapılabilmeli (`PlaybackSettings`, `FileSettings`). Biri unutulursa testler uyarır.
+
+**Kilit**
+- Klasörler ve çalma listeleri tek tek kilitlenir; Face ID, Touch ID ya da iPhone parolasıyla açılır. Bir kez açınca hepsi açılır, FePlay arka plana geçince yeniden kilitlenir.
+- Kilitli klasörün dosyaları aramada ve çalma listelerinde de gizlenir. Kilitli listenin dosyaları Kaydedilenler'de görünmeye devam eder.
+- Kilit, telefonu eline alan birinden gizler; dosyaları şifrelemez. Yedek alırken kimlik sorulur, ama yedeğin kendisi kilitli değildir. Çalan dosyanın adı oynatıcıda ve kilit ekranında görünür.
 
 **Erişilebilirlik**
 - Duyuru miktarı

@@ -80,6 +80,40 @@ final class ShareTests: XCTestCase {
         XCTAssertNil(PlayLink.fileNames(in: URL(filePath: "/tmp/a.mp3")))
     }
 
+    func testChosenPlacesAreWrittenAtOnce() async throws {
+        let desk = ShareDesk(directory: root)
+        XCTAssertTrue(ShareModel(desk: desk).targets.isEmpty)
+        let folder = ShareTarget(id: UUID(), name: "Dersler", isLocked: true)
+        let lists = ["Akşam", "Spor", "Yolculuk"].map { ShareTarget(id: UUID(), name: $0, isLocked: false) }
+        try desk.write(ShareTargets(folders: [folder], playlists: lists))
+
+        let model = ShareModel(desk: desk)
+        XCTAssertEqual(model.targets.folders, [folder])
+        await model.importFiles(from: [try provider("Bir.mp3")], to: inbox)
+        XCTAssertTrue(desk.requests().isEmpty)
+        XCTAssertTrue(model.choose(folder: folder.id))
+        model.toggle(playlist: lists[2].id)
+        model.toggle(playlist: lists[0].id)
+        let saved = desk.requests().map(\.destination)
+        XCTAssertEqual(saved, [ShareDestination(fileNames: ["Bir.mp3"], folderID: folder.id, playlistIDs: [lists[2].id, lists[0].id])])
+        XCTAssertEqual(model.chosenPlaylists.map(\.name), ["Akşam", "Yolculuk"])
+
+        model.choose(folder: nil)
+        model.toggle(playlist: lists[2].id)
+        model.toggle(playlist: lists[0].id)
+        XCTAssertTrue(desk.requests().isEmpty, "seçim kalmayınca istek de silinir")
+    }
+
+    func testPlaceText() {
+        let summary = ShareModel.Summary(added: 1)
+        XCTAssertEqual(ShareText.detail(summary), "FePlay'i açtığında Gelenler bölümünde bulabilirsin.")
+        XCTAssertEqual(ShareText.detail(summary, folder: "Dersler"), "FePlay'i açtığında Dersler klasörüne eklenecek.")
+        XCTAssertEqual(
+            ShareText.detail(summary, playlists: ["Akşam", "Spor", "Yolculuk"]),
+            "FePlay'i açtığında Akşam, Spor ve Yolculuk listelerine eklenecek."
+        )
+    }
+
     func testReasonIsFoundInsideOtherErrors() {
         let full = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
         let wrapped = NSError(domain: NSCocoaErrorDomain, code: 512, userInfo: [NSUnderlyingErrorKey: full])

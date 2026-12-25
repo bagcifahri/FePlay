@@ -13,7 +13,8 @@ struct PlaylistView: View {
     private var isEditing: Bool { editMode.isEditing }
 
     var body: some View {
-        let items = store.items(in: id, from: model.library)
+        let items = model.items(inPlaylist: id)
+        let hiddenCount = model.hiddenCount(inPlaylist: id)
         List {
             if !items.isEmpty, !isEditing {
                 Section {
@@ -22,7 +23,13 @@ struct PlaylistView: View {
                 }
             }
             Section {
-                if items.isEmpty { Text(emptyText) }
+                if hiddenCount > 0 {
+                    Button("Kilitli Klasördeki \(hiddenCount) Dosyayı da Göster", systemImage: "lock.open") {
+                        Task { await model.lock.open() }
+                    }
+                } else if items.isEmpty {
+                    Text(emptyText)
+                }
                 ForEach(items) { item in row(item, in: items) }
                     .onMove(perform: isEditing ? { store.move(items.map(\.id), from: $0, to: $1, in: id) } : nil)
                     .onDelete(perform: isEditing ? { offsets in remove(offsets.map { items[$0] }) } : nil)
@@ -113,7 +120,7 @@ struct PlaylistView: View {
 
     private func remove(_ items: [SavedItem]) {
         withAnimation { store.remove(Set(items.map(\.id)), from: id) }
-        if store.items(in: id, from: model.library).isEmpty { editMode = .inactive }
+        if model.items(inPlaylist: id).isEmpty { editMode = .inactive }
         if let first = items.first { Announcer.say("\(first.title) listeden çıkarıldı") }
     }
 }

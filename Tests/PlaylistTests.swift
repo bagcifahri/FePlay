@@ -74,6 +74,25 @@ final class PlaylistTests: XCTestCase {
         XCTAssertEqual(store.playlist(two.id)?.itemIDs, [ids[1], ids[2]])
     }
 
+    /// Kilitli klasördeki dosya listede gizlenir; görünenler sıralanınca onun yeri değişmez.
+    func testFilesInLockedFoldersAreHiddenAndKeepTheirPlace() async throws {
+        let library = try await library("a", "b", "c")
+        let ids = library.items.map(\.id)
+        let folder = try XCTUnwrap(library.addFolder("Gizli"))
+        library.put([ids[1]], in: folder.id)
+        library.setLocked(true, folder: folder.id)
+        let store = PlaylistStore(directory: root)
+        let list = try XCTUnwrap(store.add("Liste"))
+        store.add(ids, to: list.id)
+        let visible = store.items(in: list.id, from: library, hiding: library.lockedFolders)
+        XCTAssertEqual(visible.map(\.title), ["a", "c"])
+        XCTAssertEqual(store.items(in: list.id, from: library).count, 3)
+        XCTAssertEqual(store.move(ids[2], .up, visible: visible.map(\.id), in: list.id), 0)
+        XCTAssertEqual(store.playlist(list.id)?.itemIDs, [ids[2], ids[1], ids[0]])
+        XCTAssertEqual(PlaylistsView.detail(visible, hiddenCount: 1), "2 dosya, 2 dakika, 1 dosya kilitli klasörde")
+        XCTAssertEqual(PlaylistsView.detail([], hiddenCount: 1), "1 dosya kilitli klasörde")
+    }
+
     func testMergeMapsFilesAndCompletesExistingLists() {
         let (old, new, extra) = (UUID(), UUID(), UUID())
         let store = PlaylistStore(directory: root)

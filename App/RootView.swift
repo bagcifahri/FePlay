@@ -26,12 +26,14 @@ struct RootView: View {
         .errorAlert($model.errorMessage, isEnabled: !model.player.isPresented)
         .onChange(of: scenePhase, initial: true) {
             switch scenePhase {
-            // Dosyalar uygulama arka plandayken eklentiden gelir.
-            case .active: model.inbox.refresh()
-            case .background: model.player.savePosition()
+            case .active: model.receiveShared()
+            case .background:
+                model.player.savePosition()
+                model.lock.close()
             default: break
             }
         }
+        .onChange(of: model.shareTargets, initial: true) { model.publishShareTargets() }
         .onOpenURL { model.openIncoming($0) }
         .task { await model.library.loadMissingDurations() }
         // En dışta: oynatıcıdan açılan pencereler de aynı rengi alır.

@@ -7,7 +7,12 @@ struct SavedView: View {
     var body: some View {
         NavigationStack {
             SavedList(model: model, folderID: nil)
-                .navigationDestination(for: FolderRoute.self) { SavedList(model: model, folderID: $0.id) }
+                .navigationDestination(for: FolderRoute.self) { route in
+                    let folder = model.library.folder(route.id)
+                    LockGate(model: model, title: folder?.name ?? "Klasör", isLocked: folder?.isLocked ?? false) {
+                        SavedList(model: model, folderID: route.id)
+                    }
+                }
         }
     }
 }
@@ -45,14 +50,17 @@ struct SavedList: View {
     @State private var sharing: ShareRequest?
     @State private var addingToPlaylist: AddToPlaylistRequest?
     @State private var settingsTarget: FileSettingsTarget?
+    @State private var locking: LockTarget?
 
     private var library: LibraryStore { model.library }
     private var isEditing: Bool { editMode.isEditing }
     private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        withSheets(withAlerts(list(library.visible(in: folderID, search: search))))
+        withSheets(withAlerts(list(visible)))
     }
+
+    private var visible: [SavedItem] { library.visible(in: folderID, search: search, hiding: model.hiddenFolders) }
 
     private func list(_ files: [SavedItem]) -> some View {
         List(selection: $selection) {
@@ -74,6 +82,7 @@ struct SavedList: View {
 
     private func withAlerts(_ content: some View) -> some View {
         content
+            .lockAlert($locking, model: model)
             .alert(naming?.title ?? "", isPresented: isPresent($naming), presenting: naming) { naming in
                 TextField("Ad", text: $name)
                 Button("Kaydet") { finish(naming) }
@@ -91,10 +100,10 @@ struct SavedList: View {
                 Text("\(subject) silinecek. Başka yerde kopyası yoksa geri getirilemez.")
             }
             .alert("Klasör silinsin mi?", isPresented: isPresent($folderToDelete), presenting: folderToDelete) { folder in
-                Button("Sil", role: .destructive) { library.deleteFolder(folder.id) }
+                Button("Sil", role: .destructive) { model.whenOpen(folder.isLocked) { library.deleteFolder(folder.id) } }
                 Button("Vazgeç", role: .cancel) {}
             } message: { folder in
-                Text("\(folder.name) klasörü silinecek. İçindeki dosyalar silinmez, ana listeye taşınır.")
+                Text("\(folder.name) klasörü silinecek. İçindeki dosyalar silinmez, ana listeye taşınır\(folder.isLocked ? " ve artık kilitli olmaz" : "").")
             }
     }
 
@@ -105,11 +114,15 @@ struct SavedList: View {
                 MoveSheet(library: library, request: request) { endEditing() }
             }
             .sheet(item: $addingToPlaylist) { request in
-                AddToPlaylistSheet(store: model.playlists, request: request) { endEditing() }
+                AddToPlaylistSheet(store: model.playlists, request: request, isLockOpen: model.lock.isOpen) { endEditing() }
                     .accessibilityAction(.magicTap) { model.player.toggle() }
             }
             .sheet(item: $sharing) { request in
-                ShareSheet(urls: request.urls) { sharing = nil }
+                ShareSheet(urls: request.urls) {
+                    sharing = nil
+                    // FePlay'in kendisiyle de paylaşılmış olabilir.
+                    model.receiveShared()
+                }
                     .presentationDetents([.medium, .large])
                     .ignoresSafeArea()
             }
@@ -121,18 +134,20 @@ struct SavedList: View {
         Section {
             ForEach(library.folders) { folder in
                 NavigationLink(value: FolderRoute(id: folder.id)) {
-                    let count = library.count(in: folder.id)
-                    ListRow(symbol: "folder.fill", name: folder.name, detail: count == 0 ? "Boş klasör" : "Klasör, \(count) dosya")
+                    ListRow(
+                        symbol: folder.isLocked && !model.lock.isOpen ? "lock.fill" : "folder.fill",
+                        name: folder.name, detail: detail(folder)
+                    )
                 }
                 .selectionDisabled()
                 .contextMenu {
-                    renameButton(folder)
-                    Button("Sil", systemImage: "trash", role: .destructive) { folderToDelete = folder }
+                    folderActions(folder)
+                    Button("Sil", systemImage: "trash", role: .destructive) { askToDelete(folder) }
                 }
                 .rowActions {
-                    Button("Sil", systemImage: "trash") { folderToDelete = folder }
+                    Button("Sil", systemImage: "trash") { askToDelete(folder) }
                 } others: {
-                    renameButton(folder)
+                    folderActions(folder)
                 }
             }
         } header: {
@@ -140,8 +155,23 @@ struct SavedList: View {
         }
     }
 
-    private func renameButton(_ folder: SavedFolder) -> some View {
-        Button("Yeniden Adlandır", systemImage: "pencil") { ask(.folder(folder), suggesting: folder.name) }
+    private func detail(_ folder: SavedFolder) -> String {
+        if folder.isLocked, !model.lock.isOpen { return "Kilitli klasör" }
+        let count = library.count(in: folder.id)
+        let detail = count == 0 ? "Boş klasör" : "Klasör, \(count) dosya"
+        return folder.isLocked ? "\(detail), kilidi açık" : detail
+    }
+
+    @ViewBuilder
+    private func folderActions(_ folder: SavedFolder) -> some View {
+        Button("Yeniden Adlandır", systemImage: "pencil") {
+            model.whenOpen(folder.isLocked) { ask(.folder(folder), suggesting: folder.name) }
+        }
+        LockButton(model: model, target: .folder(folder)) { locking = .folder(folder) }
+    }
+
+    private func askToDelete(_ folder: SavedFolder) {
+        model.whenOpen(folder.isLocked) { folderToDelete = folder }
     }
 
     // MARK: Dosyalar
@@ -195,7 +225,10 @@ struct SavedList: View {
     }
 
     private var emptyText: String {
-        if isSearching { return "Aramaya uyan dosya yok." }
+        if isSearching {
+            let isPartial = folderID == nil && !model.hiddenFolders.isEmpty
+            return "Aramaya uyan dosya yok.\(isPartial ? " Kilitli klasörlerin içine bakılmadı." : "")"
+        }
         if folderID != nil { return "Bu klasör boş. Bir dosyayı buraya koymak için dosyanın Klasöre Taşı eylemini kullan." }
         if !library.folders.isEmpty { return "Ana listede dosya yok." }
         return "Henüz kaydedilen dosya yok. Bir dosyayı açıp oynatıcıdaki Kaydedilenlere ekle düğmesine bas; kopyası burada kalır."
@@ -330,7 +363,7 @@ struct SavedList: View {
     private func delete(_ items: [SavedItem]) {
         withAnimation { model.deleteSaved(Set(items.map(\.id))) }
         selection = []
-        if library.visible(in: folderID, search: search).isEmpty { endEditing() }
+        if visible.isEmpty { endEditing() }
     }
 
     private func endEditing() {

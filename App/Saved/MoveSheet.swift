@@ -33,7 +33,9 @@ struct MoveSheet: View {
                 }
                 Section {
                     row("Ana liste", symbol: "books.vertical", folderID: nil)
-                    ForEach(library.folders) { row($0.name, symbol: "folder", folderID: $0.id) }
+                    ForEach(library.folders) { folder in
+                        row(folder.name, symbol: folder.isLocked ? "lock.fill" : "folder", folderID: folder.id, isLocked: folder.isLocked)
+                    }
                 }
             }
             .navigationTitle("Klasöre taşı")
@@ -52,7 +54,7 @@ struct MoveSheet: View {
         }
     }
 
-    private func row(_ title: String, symbol: String, folderID: UUID?) -> some View {
+    private func row(_ title: String, symbol: String, folderID: UUID?, isLocked: Bool = false) -> some View {
         let isCurrent = folderID == request.from
         return Button { move(to: folderID, name: title) } label: {
             HStack {
@@ -63,6 +65,7 @@ struct MoveSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(isLocked ? "\(title), kilitli" : title)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 

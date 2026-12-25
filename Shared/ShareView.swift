@@ -32,7 +32,14 @@ struct ShareView: View {
         .alert("FePlay açılamadı", isPresented: $couldNotOpen) {
             Button("Tamam") {}
         } message: {
-            Text("FePlay'i kendin aç. Dosya Gelenler bölümünde.")
+            Text(model.destination.isEmpty
+                ? "FePlay'i kendin aç. Dosya Gelenler bölümünde."
+                : "FePlay'i kendin aç. Dosya seçtiğin yere eklenecek.")
+        }
+        .alert("Seçim kaydedilemedi", isPresented: Bindable(model).couldNotSaveChoice) {
+            Button("Tamam") {}
+        } message: {
+            Text("iPhone'da yeterli boş yer olmayabilir. Dosyayı FePlay'de kendin taşıyabilirsin.")
         }
         .onChange(of: isWorking) {
             // Sonuç, VoiceOver odağı oraya taşınarak okunur; ayrıca duyuru yapılmaz.
@@ -72,7 +79,9 @@ struct ShareView: View {
         VStack(spacing: 24) {
             result(
                 title: ShareText.title(summary),
-                detail: ShareText.detail(summary),
+                detail: ShareText.detail(
+                    summary, folder: model.chosenFolder?.name, playlists: model.chosenPlaylists.map(\.name)
+                ),
                 symbol: summary.added + summary.existing > 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
             )
             if summary.added + summary.existing > 0 {
@@ -85,6 +94,7 @@ struct ShareView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                if !model.targets.isEmpty { ShareTargetRows(model: model) }
             }
             if !summary.failures.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {

@@ -40,9 +40,57 @@ final class ShareModel {
     /// Paylaşılan dosyaların Gelenler'deki adları, paylaşıldıkları sırayla.
     private(set) var fileNames: [String] = []
 
+    /// Uygulamadaki klasör ve listeler. Uygulama hiç açılmadıysa boştur.
+    private(set) var targets = ShareTargets()
+    private(set) var destination = ShareDestination()
+    var couldNotSaveChoice = false
+
+    @ObservationIgnored private let desk: ShareDesk?
+    @ObservationIgnored private let id = UUID()
     @ObservationIgnored private var addedFiles: [URL] = []
     @ObservationIgnored private var isRunning = false
     @ObservationIgnored private var isCancelled = false
+
+    init(desk: ShareDesk? = nil) {
+        self.desk = desk
+        targets = desk?.targets() ?? ShareTargets()
+    }
+
+    // MARK: Yer seçimi
+
+    var chosenFolder: ShareTarget? { targets.folders.first { $0.id == destination.folderID } }
+    var chosenPlaylists: [ShareTarget] { targets.playlists.filter { destination.playlistIDs.contains($0.id) } }
+
+    @discardableResult
+    func choose(folder id: UUID?) -> Bool {
+        var new = destination
+        new.folderID = id
+        return save(new)
+    }
+
+    @discardableResult
+    func toggle(playlist id: UUID) -> Bool {
+        var new = destination
+        if new.playlistIDs.contains(id) { new.playlistIDs.removeAll { $0 == id } } else { new.playlistIDs.append(id) }
+        return save(new)
+    }
+
+    /// Pencere kapatılsa da seçim kaybolmasın diye hemen yazılır.
+    private func save(_ new: ShareDestination) -> Bool {
+        var new = new
+        new.fileNames = fileNames
+        do {
+            try desk?.save(new, for: self.id)
+            destination = new
+            return true
+        } catch {
+            NSLog("FePlay: seçilen yer yazılamadı: %@", String(describing: error))
+            couldNotSaveChoice = true
+            return false
+        }
+    }
+
+    // MARK: Ekleme
 
     func importFiles(from providers: [NSItemProvider], to inbox: Inbox?) async {
         guard let inbox else {

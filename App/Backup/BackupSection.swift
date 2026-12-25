@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 /// Ayarlar'daki yedekleme bölümü.
 struct BackupSection: View {
     let manager: BackupManager
+    /// Kilitli klasör ya da liste varsa kimlik sorar.
+    let authorize: () async -> Bool
 
     @State private var prepared: URL?
     @State private var isExporting = false
@@ -52,7 +54,7 @@ struct BackupSection: View {
         } header: {
             Text("Yedekleme").foregroundStyle(Color.primary)
         } footer: {
-            Text("Kaydedilenler, klasörler, çalma listeleri, yer işaretleri, kaldığın yerler, ayarlar ve dosyalara özel ayarlar yedeklenir. Gelenler ve Son Açılanlar yedeğe girmez. Kayıtların yedeği küçüktür, ama içinde ses ve video dosyaları yoktur.")
+            Text("Kaydedilenler, klasörler, çalma listeleri, yer işaretleri, kaldığın yerler, ayarlar ve dosyalara özel ayarlar yedeklenir. Gelenler ve Son Açılanlar yedeğe girmez. Kayıtların yedeği küçüktür, ama içinde ses ve video dosyaları yoktur. Yedeğin kendisi kilitli değildir; kilitli klasörlerindeki dosyalar da ona açık olarak girer.")
                 .foregroundStyle(Color.primary)
         }
     }
@@ -68,6 +70,7 @@ struct BackupSection: View {
 
     private func create(includingFiles: Bool) {
         Task {
+            guard await authorize() else { return }
             do {
                 prepared = try await manager.create(includingFiles: includingFiles)
                 isExporting = true

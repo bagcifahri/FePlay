@@ -92,6 +92,27 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(new.fileSettings.settings(for: item.fingerprint).applied(to: SettingsValues()).skipForward, 7)
     }
 
+    /// Kilitli klasörün dosyaları, geri yüklenince de kilitli kalır.
+    func testLocksAreRestored() async throws {
+        let old = try await filledPhone()
+        old.library.setLocked(true, folder: try XCTUnwrap(old.library.folders.first).id)
+        old.playlists.setLocked(true, try XCTUnwrap(old.playlists.playlists.first).id)
+        let url = try await old.manager.create(includingFiles: true)
+
+        let empty = Phone("yeni", in: root)
+        _ = try await empty.manager.restore(from: url)
+        XCTAssertEqual(empty.library.folders.map(\.isLocked), [true])
+        XCTAssertEqual(empty.playlists.playlists.map(\.isLocked), [true])
+
+        // Aynı adda, kilitsiz bir klasör ve liste zaten varsa onlar da kilitlenir.
+        let other = Phone("diger", in: root)
+        other.library.addFolder("dersler")
+        other.playlists.add("yolculuk")
+        _ = try await other.manager.restore(from: url)
+        XCTAssertEqual(other.library.folders.map(\.isLocked), [true])
+        XCTAssertEqual(other.playlists.playlists.map(\.isLocked), [true])
+    }
+
     func testRestoringTwiceAddsNothingAndKeepsNewerChanges() async throws {
         let phone = try await filledPhone()
         let url = try await phone.manager.create(includingFiles: true)

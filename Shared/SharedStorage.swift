@@ -21,6 +21,8 @@ enum SharedStorage {
         return nil
     }
 
+    static func desk() -> ShareDesk? { containerURL().map(ShareDesk.init) }
+
     /// Ortak alana ulaşılamıyorsa `nil` döner; çağıran taraf bunu kullanıcıya söylemelidir.
     static func inbox() -> Inbox? {
         guard let container = containerURL() else { return nil }

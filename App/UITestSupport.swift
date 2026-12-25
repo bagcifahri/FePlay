@@ -1,11 +1,24 @@
 #if DEBUG
 import AVFoundation
+import LocalAuthentication
 import SwiftUI
 
 /// Arayüz testleri için Gelenler klasörünü bilinen bir duruma getirir.
 enum UITestSupport {
     static var colorScheme: ColorScheme? {
         ProcessInfo.processInfo.arguments.contains("--koyu") ? .dark : nil
+    }
+
+    /// Face ID'nin yerine geçer. "--kimlik=101": ilk soru doğrulanır, ikincisinden vazgeçilir, sonrakiler doğrulanır.
+    @MainActor
+    static var authenticator: ContentLock.Authenticator? {
+        let prefix = "--kimlik="
+        guard let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(prefix) }) else { return nil }
+        var answers = Array(argument.dropFirst(prefix.count))
+        return { _ in
+            let answer = answers.count > 1 ? answers.removeFirst() : answers.first
+            if answer != "1" { throw LAError(.userCancel) }
+        }
     }
 
     // MARK: Paylaşım ve dışarıdan açma
@@ -44,6 +57,10 @@ enum UITestSupport {
         guard let inbox, wantsSamples || wantsVideo || wantsSaved || !extra.isEmpty || arguments.contains("--bos-gelenler") else { return }
 
         resetLibrary(addingSamples: wantsSaved)
+        if let desk = SharedStorage.desk() {
+            for request in desk.requests() { desk.remove(request) }
+            try? desk.write(showsShareScreen ? sampleTargets : ShareTargets())
+        }
         for item in (try? inbox.items()) ?? [] { try? inbox.remove(item) }
         for path in extra {
             do { try inbox.add(copying: URL(filePath: path)) } catch { NSLog("FePlay: örnek dosya eklenemedi: %@", String(describing: error)) }
@@ -60,6 +77,15 @@ enum UITestSupport {
         _ = try? inbox.add(copying: source, suggestedName: "Sabah kaydı")
         _ = try? inbox.add(copying: source, suggestedName: "Uzun adıyla satıra sığmayan bir röportajın ikinci bölümü")
     }
+
+    private static let sampleTargets = ShareTargets(
+        folders: [
+            ShareTarget(id: UUID(), name: "Dersler", isLocked: false), ShareTarget(id: UUID(), name: "Günlük", isLocked: true),
+        ],
+        playlists: [
+            ShareTarget(id: UUID(), name: "Spor", isLocked: false), ShareTarget(id: UUID(), name: "Yolculuk", isLocked: false),
+        ]
+    )
 
     /// Kaydedilenler'i boşaltır, isteniyorsa örnekleri koyar. Uygulama onları listede olmayan dosyalar olarak bulur.
     private static func resetLibrary(addingSamples: Bool) {
@@ -139,7 +165,7 @@ enum UITestSupport {
 
 /// Paylaşım eklentisinin ekranı, biri ses diğeri metin olan iki dosyayla.
 struct ShareScreenSample: View {
-    @State private var model = ShareModel()
+    @State private var model = ShareModel(desk: SharedStorage.desk())
 
     var body: some View {
         ShareView(model: model, onCancel: {}, onDone: {}, onPlay: { false })

@@ -30,6 +30,13 @@ struct SavedItem: Codable, Identifiable, Equatable, Sendable {
 struct SavedFolder: Codable, Identifiable, Equatable, Sendable {
     let id: UUID
     var name: String
+    /// 0.9.0'dan önceki kayıtlarda yok; `isLocked` kullanılır.
+    var locked: Bool?
+
+    var isLocked: Bool {
+        get { locked == true }
+        set { locked = newValue ? true : nil }
+    }
 }
 
 enum SavedSort: String, Codable, CaseIterable, Identifiable {
@@ -67,6 +74,7 @@ final class LibraryStore {
         let folderID: UUID?
         let search: String
         let sort: SavedSort
+        let hidden: Set<UUID>
     }
 
     private struct Contents: Codable {
@@ -125,14 +133,17 @@ final class LibraryStore {
     func isSaving(_ fingerprint: String) -> Bool { saving.contains(fingerprint) }
     func count(in folderID: UUID) -> Int { items.count(where: { $0.folderID == folderID }) }
 
-    /// Ekranda görünecek dosyalar. Ana listede arama, klasörlerin içine de bakar.
-    func visible(in folderID: UUID?, search: String = "") -> [SavedItem] {
+    var lockedFolders: Set<UUID> { Set(folders.filter(\.isLocked).map(\.id)) }
+
+    /// Ekranda görünecek dosyalar. Ana listede arama, `hidden` dışındaki klasörlerin içine de bakar.
+    func visible(in folderID: UUID?, search: String = "", hiding hidden: Set<UUID> = []) -> [SavedItem] {
         let query = search.trimmingCharacters(in: .whitespaces)
         let items = items
-        let key = VisibleQuery(folderID: folderID, search: query, sort: sort)
+        let key = VisibleQuery(folderID: folderID, search: query, sort: sort, hidden: hidden)
         if let lastVisible, lastVisible.query == key { return lastVisible.items }
         let matches = items.filter { item in
             if query.isEmpty { return item.folderID == folderID }
+            if let id = item.folderID, hidden.contains(id) { return false }
             return (folderID == nil || item.folderID == folderID) && item.title.localizedStandardContains(query)
         }
         let visible = switch sort {
@@ -147,22 +158,26 @@ final class LibraryStore {
     // MARK: Ekleme
 
     /// Kayıtlı görünen dosyanın içeriğine de bakar. Aynı ad ve boyutta başka bir dosya kayıtlı sanılmasın.
-    func verify(_ fingerprint: String, at url: URL) async {
-        let candidates = items.filter { $0.fingerprint == fingerprint }
-        guard let size = candidates.first?.size else { return }
-        let saved = candidates.map { self.url(for: $0) }
-        guard !saved.contains(url) else { return }
-        let isSame = await Task.detached {
+    /// Dosya kayıtlıysa kaydının kimliğini döner.
+    @discardableResult
+    func verify(_ fingerprint: String, at url: URL) async -> UUID? {
+        let candidates = items.filter { $0.fingerprint == fingerprint }.map { (id: $0.id, url: self.url(for: $0), size: $0.size) }
+        guard !candidates.isEmpty else { return nil }
+        if let same = candidates.first(where: { $0.url == url }) { return same.id }
+        let id = await Task.detached {
             // Okunamayan dosyanın farklı olduğu söylenemez.
-            saved.contains { $0.hasSameContents(as: url, size: size) ?? true }
+            candidates.first { $0.url.hasSameContents(as: url, size: $0.size) ?? true }?.id
         }.value
-        if isSame { different.remove(url) } else { different.insert(url) }
+        if id != nil { different.remove(url) } else { different.insert(url) }
+        return id
     }
 
-    /// Dosyanın kopyasını saklar. Zaten kayıtlıysa bir şey yapmaz.
-    func save(_ item: MediaItem, duration: Double? = nil) async {
-        await verify(item.fingerprint, at: item.url)
-        guard !isSaved(item), saving.insert(item.fingerprint).inserted else { return }
+    /// Dosyanın kopyasını saklar. Zaten kayıtlıysa bir şey yapmaz. Kaydın kimliğini, kaydedilemediyse `nil` döner.
+    /// `quietly`: duyuru yapmaz ve süreyi beklemez; süre sonra `loadMissingDurations` ile tamamlanır.
+    @discardableResult
+    func save(_ item: MediaItem, duration: Double? = nil, quietly: Bool = false) async -> UUID? {
+        if let id = await verify(item.fingerprint, at: item.url), items.contains(where: { $0.id == id }) { return id }
+        guard !isSaved(item), saving.insert(item.fingerprint).inserted else { return nil }
         let background = BackgroundTime()
         defer {
             saving.remove(item.fingerprint)
@@ -174,13 +189,15 @@ final class LibraryStore {
                 try files.add(copying: item.url, id: id)
             }.value
             var saved = SavedItem(id: id, fileName: item.url.lastPathComponent, size: size, title: item.title, duration: duration)
-            if duration == nil { saved.duration = await Self.duration(of: url(for: saved)) }
+            if duration == nil, !quietly { saved.duration = await Self.duration(of: url(for: saved)) }
             items.append(saved)
             different.remove(item.url)
             persist()
-            Announcer.say("Kaydedilenlere eklendi")
+            if !quietly { Announcer.say("Kaydedilenlere eklendi") }
+            return id
         } catch {
             errorMessage = "\(item.title) kaydedilemedi. \(error.localizedDescription)"
+            return nil
         }
     }
 
@@ -287,6 +304,12 @@ final class LibraryStore {
         persist()
     }
 
+    func setLocked(_ isLocked: Bool, folder id: UUID) {
+        guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
+        folders[index].isLocked = isLocked
+        persist()
+    }
+
     func folder(named name: String) -> SavedFolder? {
         folders.first { $0.name.localizedCaseInsensitiveCompare(name.trimmingCharacters(in: .whitespaces)) == .orderedSame }
     }
@@ -339,6 +362,8 @@ final class LibraryStore {
             // Klasörün adı yedekten sonra değişmiş olabilir; aynı kimlik iki kez eklenmemeli.
             if let existing = self.folder(folder.id) ?? self.folder(named: folder.name) {
                 folderIDs[folder.id] = existing.id
+                // Kilitli klasörün dosyaları kilitsiz bir klasöre düşmesin.
+                if folder.isLocked { setLocked(true, folder: existing.id) }
             } else {
                 folders.append(folder)
                 folderIDs[folder.id] = folder.id

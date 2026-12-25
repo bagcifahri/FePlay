@@ -7,11 +7,19 @@ struct Playlist: Codable, Identifiable, Equatable, Sendable {
     let id: UUID
     var name: String
     var itemIDs: [UUID]
+    /// 0.9.0'dan önceki kayıtlarda yok; `isLocked` kullanılır.
+    var locked: Bool?
 
-    init(id: UUID = UUID(), name: String, itemIDs: [UUID] = []) {
+    init(id: UUID = UUID(), name: String, itemIDs: [UUID] = [], isLocked: Bool = false) {
         self.id = id
         self.name = name
         self.itemIDs = itemIDs
+        self.isLocked = isLocked
+    }
+
+    var isLocked: Bool {
+        get { locked == true }
+        set { locked = newValue ? true : nil }
     }
 }
 
@@ -45,11 +53,13 @@ final class PlaylistStore {
         playlists.first { $0.name.localizedCaseInsensitiveCompare(name.trimmingCharacters(in: .whitespaces)) == .orderedSame }
     }
 
-    /// Listedeki dosyalar. Kaydedilenler'de artık bulunmayanlar atlanır.
-    func items(in id: UUID, from library: LibraryStore) -> [SavedItem] {
+    /// Listedeki dosyalar. Kaydedilenler'de artık bulunmayanlar ve `hidden` klasörlerindekiler atlanır.
+    func items(in id: UUID, from library: LibraryStore, hiding hidden: Set<UUID> = []) -> [SavedItem] {
         guard let playlist = playlist(id), !playlist.itemIDs.isEmpty else { return [] }
         let items = Dictionary(library.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return playlist.itemIDs.compactMap { items[$0] }
+        return playlist.itemIDs.compactMap { items[$0] }.filter { item in
+            item.folderID.map { !hidden.contains($0) } ?? true
+        }
     }
 
     // MARK: Listeler
@@ -71,6 +81,12 @@ final class PlaylistStore {
         else { return }
         playlists[index].name = name
         sortAndPersist()
+    }
+
+    func setLocked(_ isLocked: Bool, _ id: UUID) {
+        guard let index = playlists.firstIndex(where: { $0.id == id }) else { return }
+        playlists[index].isLocked = isLocked
+        persist()
     }
 
     func delete(_ id: UUID) {
@@ -112,13 +128,14 @@ final class PlaylistStore {
         persist()
     }
 
-    /// `visible`: ekranda görünen dosyalar, görünen sırasıyla.
+    /// `visible`: ekranda görünen dosyalar, görünen sırasıyla. Görünmeyenlerin yeri değişmez.
     func move(_ visible: [UUID], from source: IndexSet, to destination: Int, in id: UUID) {
         guard let index = playlists.firstIndex(where: { $0.id == id }) else { return }
         var order = visible
         order.move(fromOffsets: source, toOffset: destination)
         let moved = Set(order)
-        playlists[index].itemIDs = order + playlists[index].itemIDs.filter { !moved.contains($0) }
+        var next = order.makeIterator()
+        playlists[index].itemIDs = playlists[index].itemIDs.map { moved.contains($0) ? next.next() ?? $0 : $0 }
         persist()
     }
 
@@ -139,8 +156,9 @@ final class PlaylistStore {
             let itemIDs = other.itemIDs.compactMap { ids[$0] }
             if let existing = playlist(other.id) ?? playlist(named: name) {
                 add(itemIDs, to: existing.id)
+                if other.isLocked { setLocked(true, existing.id) }
             } else {
-                playlists.append(Playlist(id: other.id, name: name))
+                playlists.append(Playlist(id: other.id, name: name, isLocked: other.isLocked))
                 add(itemIDs, to: other.id)
             }
         }

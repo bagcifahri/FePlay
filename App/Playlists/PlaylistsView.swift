@@ -13,6 +13,7 @@ struct PlaylistsView: View {
     @State private var naming: Naming?
     @State private var name = ""
     @State private var toDelete: Playlist?
+    @State private var locking: LockTarget?
 
     private var store: PlaylistStore { model.playlists }
 
@@ -34,14 +35,22 @@ struct PlaylistsView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { MiniPlayer(player: model.player) }
-            .navigationDestination(for: UUID.self) { PlaylistView(model: model, id: $0) }
+            .navigationDestination(for: UUID.self) { id in
+                let playlist = store.playlist(id)
+                LockGate(model: model, title: playlist?.name ?? "Liste", isLocked: playlist?.isLocked ?? false) {
+                    PlaylistView(model: model, id: id)
+                }
+            }
+            .lockAlert($locking, model: model)
             .alert(namingTitle, isPresented: isPresent($naming), presenting: naming) { naming in
                 TextField("Ad", text: $name)
                 Button("Kaydet") { finish(naming) }
                 Button("Vazgeç", role: .cancel) {}
             }
             .alert("Liste silinsin mi?", isPresented: isPresent($toDelete), presenting: toDelete) { playlist in
-                Button("Sil", role: .destructive) { withAnimation { store.delete(playlist.id) } }
+                Button("Sil", role: .destructive) {
+                    model.whenOpen(playlist.isLocked) { withAnimation { store.delete(playlist.id) } }
+                }
                 Button("Vazgeç", role: .cancel) {}
             } message: { playlist in
                 Text("\(playlist.name) listesi silinecek. İçindeki dosyalar Kaydedilenler'de kalır.")
@@ -50,36 +59,56 @@ struct PlaylistsView: View {
     }
 
     private func row(_ playlist: Playlist) -> some View {
-        let items = store.items(in: playlist.id, from: model.library)
+        let isHidden = playlist.isLocked && !model.lock.isOpen
+        let items = model.items(inPlaylist: playlist.id)
+        let detail = Self.detail(items, hiddenCount: model.hiddenCount(inPlaylist: playlist.id))
         return NavigationLink(value: playlist.id) {
-            ListRow(symbol: "music.note.list", name: playlist.name, detail: Self.detail(items))
+            ListRow(
+                symbol: isHidden ? "lock.fill" : "music.note.list", name: playlist.name,
+                detail: isHidden ? "Kilitli liste" : playlist.isLocked ? "\(detail), kilidi açık" : detail
+            )
         }
         .contextMenu {
-            actions(playlist, isEmpty: items.isEmpty)
-            Button("Sil", systemImage: "trash", role: .destructive) { toDelete = playlist }
+            actions(playlist, isEmpty: items.isEmpty && !isHidden)
+            Button("Sil", systemImage: "trash", role: .destructive) { askToDelete(playlist) }
         }
         .rowActions {
             // Onay beklediği için .destructive değil; yoksa satır hemen kaybolur.
-            Button("Sil", systemImage: "trash") { toDelete = playlist }
+            Button("Sil", systemImage: "trash") { askToDelete(playlist) }
         } others: {
-            actions(playlist, isEmpty: items.isEmpty)
+            actions(playlist, isEmpty: items.isEmpty && !isHidden)
         }
     }
 
     @ViewBuilder
     private func actions(_ playlist: Playlist, isEmpty: Bool) -> some View {
         if !isEmpty {
-            Button("Oynat", systemImage: "play") { model.openPlaylist(playlist.id) }
-            Button("Karışık Oynat", systemImage: "shuffle") { model.shufflePlaylist(playlist.id) }
+            Button("Oynat", systemImage: "play") {
+                model.whenOpen(playlist.isLocked) { model.openPlaylist(playlist.id) }
+            }
+            Button("Karışık Oynat", systemImage: "shuffle") {
+                model.whenOpen(playlist.isLocked) { model.shufflePlaylist(playlist.id) }
+            }
         }
         Button("Yeniden Adlandır", systemImage: "pencil") {
-            name = playlist.name
-            naming = .rename(playlist)
+            model.whenOpen(playlist.isLocked) {
+                name = playlist.name
+                naming = .rename(playlist)
+            }
         }
+        LockButton(model: model, target: .playlist(playlist)) { locking = .playlist(playlist) }
+    }
+
+    private func askToDelete(_ playlist: Playlist) {
+        model.whenOpen(playlist.isLocked) { toDelete = playlist }
     }
 
     /// "5 dosya, 1 saat 2 dakika". Süresi bilinmeyen dosya varsa toplam yazılmaz.
-    static func detail(_ items: [SavedItem]) -> String {
+    static func detail(_ items: [SavedItem], hiddenCount: Int = 0) -> String {
+        if hiddenCount > 0 {
+            let hidden = "\(hiddenCount) dosya kilitli klasörde"
+            return items.isEmpty ? hidden : "\(detail(items)), \(hidden)"
+        }
         guard !items.isEmpty else { return "Boş liste" }
         let durations = items.compactMap(\.duration)
         guard durations.count == items.count else { return "\(items.count) dosya" }

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 final class ShareViewController: UIViewController {
-    private let model = ShareModel()
+    private let model = ShareModel(desk: SharedStorage.desk())
     private var isCancelling = false
 
     override func viewDidLoad() {

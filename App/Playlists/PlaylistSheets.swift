@@ -13,13 +13,18 @@ struct AddFilesSheet: View {
     var body: some View {
         let known = Set(model.playlists.playlist(id)?.itemIDs ?? [])
         let query = search.trimmingCharacters(in: .whitespaces)
-        let items = model.library.items.filter {
-            !known.contains($0.id) && (query.isEmpty || $0.title.localizedStandardContains(query))
+        let hidden = model.hiddenFolders
+        let items = model.library.items.filter { item in
+            !known.contains(item.id) && (query.isEmpty || item.title.localizedStandardContains(query))
+                && !(item.folderID.map(hidden.contains) ?? false)
         }
         NavigationStack {
             List {
                 if items.isEmpty {
-                    Text(query.isEmpty ? "Kaydedilenler'deki bütün dosyalar bu listede." : "Aramaya uyan dosya yok.")
+                    Text(query.isEmpty ? "Eklenebilecek başka dosya yok." : "Aramaya uyan dosya yok.")
+                }
+                if !hidden.isEmpty {
+                    Button("Kilitli Klasörleri de Göster", systemImage: "lock.open") { Task { await model.lock.open() } }
                 }
                 ForEach(items) { item in row(item) }
             }
@@ -67,6 +72,8 @@ struct AddToPlaylistRequest: Identifiable {
 struct AddToPlaylistSheet: View {
     let store: PlaylistStore
     let request: AddToPlaylistRequest
+    /// Kapalıyken kilitli listelerin içinde ne olduğu söylenmez.
+    let isLockOpen: Bool
     let onAdded: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -86,7 +93,7 @@ struct AddToPlaylistSheet: View {
                     Section {
                         ForEach(store.playlists) { playlist in
                             Button { add(to: playlist) } label: {
-                                ListRow(symbol: "music.note.list", name: playlist.name, detail: detail(playlist))
+                                ListRow(symbol: isHidden(playlist) ? "lock.fill" : "music.note.list", name: playlist.name, detail: detail(playlist))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
@@ -111,7 +118,10 @@ struct AddToPlaylistSheet: View {
         }
     }
 
+    private func isHidden(_ playlist: Playlist) -> Bool { playlist.isLocked && !isLockOpen }
+
     private func detail(_ playlist: Playlist) -> String {
+        if isHidden(playlist) { return "Kilitli liste" }
         let known = Set(playlist.itemIDs)
         let existing = request.itemIDs.count(where: known.contains)
         if existing == 0 { return playlist.itemIDs.isEmpty ? "Boş liste" : "\(playlist.itemIDs.count) dosya" }

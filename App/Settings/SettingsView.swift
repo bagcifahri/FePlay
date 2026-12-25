@@ -23,7 +23,7 @@ struct SettingsView: View {
                     )
                 } header: { header("Görünüm") }
                 StorageSection(model: model)
-                BackupSection(manager: model.backup)
+                BackupSection(manager: model.backup) { await model.authorizeBackup() }
                 Section {
                     Button("Varsayılan Ayarlara Dön") { isConfirmingReset = true }
                         .disabled(settings.values == SettingsValues())

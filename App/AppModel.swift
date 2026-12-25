@@ -14,13 +14,14 @@ final class AppModel {
     let recents: RecentStore
     let library: LibraryStore
     let playlists: PlaylistStore
+    let lock = ContentLock()
     let backup: BackupManager
     let photos: PhotoImporter
     let player: PlayerController
     /// Kullanıcıya gösterilecek hata.
     private var ownErrorMessage: String?
     var errorMessage: String? {
-        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage ?? fileSettings.errorMessage }
+        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage ?? fileSettings.errorMessage ?? lock.errorMessage }
         set {
             ownErrorMessage = newValue
             guard newValue == nil else { return }
@@ -29,9 +30,11 @@ final class AppModel {
             playlists.errorMessage = nil
             bookmarks.errorMessage = nil
             fileSettings.errorMessage = nil
+            lock.errorMessage = nil
         }
     }
 
+    @ObservationIgnored private let delivery: ShareDelivery
     @ObservationIgnored private let systemControls: SystemControls
     @ObservationIgnored private var incoming: [URL] = []
     @ObservationIgnored private var incomingTask: Task<Void, Never>?
@@ -43,7 +46,8 @@ final class AppModel {
         self.fileSettings = fileSettings
         let bookmarks = BookmarkStore()
         self.bookmarks = bookmarks
-        inbox = InboxStore(inbox: SharedStorage.inbox())
+        let inbox = InboxStore(inbox: SharedStorage.inbox())
+        self.inbox = inbox
         recents = RecentStore()
         let library = LibraryStore()
         self.library = library
@@ -59,6 +63,9 @@ final class AppModel {
             fileSettings: fileSettings, bookmarks: bookmarks
         )
         self.player = player
+        delivery = ShareDelivery(desk: SharedStorage.desk(), inbox: inbox, library: library, playlists: playlists) { [player] url in
+            player.queue.contains { $0.url == url }
+        }
         systemControls = SystemControls(player: player)
         player.onOpen = { [recents] in recents.record($0) }
         settings.onChange = { [weak self] in self?.applySettings() }
@@ -86,6 +93,17 @@ final class AppModel {
 
     func clearTemporaryCopies() {
         TemporaryCopies.removeOld(olderThan: -1, except: player.queue.map(\.url))
+    }
+
+    // MARK: Paylaşılanlar
+
+    var shareTargets: ShareTargets { delivery.targets }
+    func publishShareTargets() { delivery.publishTargets() }
+
+    /// Dosyalar uygulama arka plandayken eklentiden gelir.
+    func receiveShared() {
+        inbox.refresh()
+        Task { await delivery.deliver() }
     }
 
     // MARK: Açma
@@ -125,8 +143,15 @@ final class AppModel {
 
     private func playShared(_ names: [String]) async {
         inbox.refresh()
-        let items = names.compactMap { name in inbox.items.first { $0.url.lastPathComponent == name } }
-        await present(items.map { MediaItem(url: $0.url, isListed: true) })
+        await delivery.deliver()
+        let items = names.compactMap { name -> MediaItem? in
+            if let item = inbox.items.first(where: { $0.url.lastPathComponent == name }) {
+                return MediaItem(url: item.url, isListed: true)
+            }
+            // Paylaşırken yeri seçilen dosya artık Kaydedilenler'dedir.
+            return library.items.first { $0.id == delivery.delivered[name] }.map(library.mediaItem)
+        }
+        await present(items)
         if items.isEmpty { fail("Paylaşılan dosya Gelenler'de bulunamadı.") }
     }
 
@@ -215,11 +240,49 @@ final class AppModel {
         playlists.removeEverywhere(ids.subtracting(library.items.map(\.id)))
     }
 
+    // MARK: Kilit
+
+    /// Dosyaları şu an hiçbir yerde gösterilmeyecek klasörler.
+    var hiddenFolders: Set<UUID> { lock.isOpen ? [] : library.lockedFolders }
+
+    /// Kilitli bir şeyle ilgili işi, gerekiyorsa önce kilidi açtırarak yapar.
+    func whenOpen(_ isLocked: Bool, _ action: @escaping () -> Void) {
+        guard isLocked, !lock.isOpen else { return action() }
+        Task { if await lock.open() { action() } }
+    }
+
+    func setLocked(_ isLocked: Bool, _ target: LockTarget) {
+        Task {
+            // Kilitlerken de sorulur: açılamayacak bir kilit kurulmasın.
+            guard await lock.confirm(isLocked ? "\(target.name) kilitlenecek." : "\(target.name) artık kilitli olmayacak.") else { return }
+            switch target {
+            case let .folder(folder): library.setLocked(isLocked, folder: folder.id)
+            case let .playlist(playlist): playlists.setLocked(isLocked, playlist.id)
+            }
+            if isLocked { lock.close() }
+            Announcer.say(isLocked ? "\(target.name) kilitlendi" : "\(target.name) artık kilitli değil")
+        }
+    }
+
+    /// Yedek, kilitli klasörlerdeki dosyaları da açık olarak içerir.
+    func authorizeBackup() async -> Bool {
+        guard !library.lockedFolders.isEmpty || playlists.playlists.contains(where: \.isLocked) else { return true }
+        return await lock.confirm("Kilitli klasörlerini ve listelerini de yedeklemek için.")
+    }
+
     // MARK: Çalma listeleri
+
+    /// Listenin şu an gösterilebilen dosyaları.
+    func items(inPlaylist id: UUID) -> [SavedItem] { playlists.items(in: id, from: library, hiding: hiddenFolders) }
+
+    /// Listenin, kilitli klasörde olduğu için gösterilmeyen dosyalarının sayısı.
+    func hiddenCount(inPlaylist id: UUID) -> Int {
+        hiddenFolders.isEmpty ? 0 : playlists.items(in: id, from: library).count - items(inPlaylist: id).count
+    }
 
     /// `itemID` verilmezse listenin ilk dosyası çalar.
     func openPlaylist(_ id: UUID, at itemID: UUID? = nil) {
-        let items = playlists.items(in: id, from: library)
+        let items = items(inPlaylist: id)
         guard let first = itemID ?? items.first?.id else { return }
         openSaved(items, at: first)
         // İlk dosya zaten açık ve duraklatılmış olabilir.
@@ -227,7 +290,7 @@ final class AppModel {
     }
 
     func shufflePlaylist(_ id: UUID) {
-        player.open(playlists.items(in: id, from: library).shuffled().map(library.mediaItem))
+        player.open(items(inPlaylist: id).shuffled().map(library.mediaItem))
         player.play()
     }
 }

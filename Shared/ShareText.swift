@@ -1,3 +1,5 @@
+import Foundation
+
 /// Paylaşım sonucunun kullanıcıya söylenen hâli.
 enum ShareText {
     static func title(_ summary: ShareModel.Summary) -> String {
@@ -10,15 +12,27 @@ enum ShareText {
         }
     }
 
-    static func detail(_ summary: ShareModel.Summary) -> String {
+    static func detail(_ summary: ShareModel.Summary, folder: String? = nil, playlists: [String] = []) -> String {
         if summary.added + summary.existing == 0 {
             return summary.failures.isEmpty ? "Paylaşılan içerikte dosya yok." : "Nedenini aşağıda görebilirsin."
         }
         var parts: [String] = []
         if summary.added > 0, summary.existing > 0 { parts.append("\(summary.existing) dosya zaten oradaydı, yeniden eklenmedi.") }
         if !summary.failures.isEmpty { parts.append("\(summary.failures.count) dosya eklenemedi.") }
-        parts.append("FePlay'i açtığında Gelenler bölümünde bulabilirsin.")
+        let places = [
+            folder.map { "\($0) klasörüne" },
+            playlists.isEmpty ? nil : "\(list(playlists)) \(playlists.count == 1 ? "listesine" : "listelerine")",
+        ].compactMap { $0 }
+        parts.append(places.isEmpty
+            ? "FePlay'i açtığında Gelenler bölümünde bulabilirsin."
+            : "FePlay'i açtığında \(places.joined(separator: ", ayrıca ")) eklenecek.")
         return parts.joined(separator: " ")
+    }
+
+    /// "Spor, Yolculuk ve Akşam"
+    static func list(_ names: [String]) -> String {
+        guard let last = names.last, names.count > 1 else { return names.first ?? "" }
+        return "\(names.dropLast().joined(separator: ", ")) ve \(last)"
     }
 
     static func reason(_ reason: ShareModel.Failure.Reason) -> String {

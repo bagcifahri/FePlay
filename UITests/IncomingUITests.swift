@@ -11,6 +11,28 @@ final class IncomingUITests: AppTestCase {
         XCTAssertTrue(app.buttons["Şimdi Oynat"].exists)
         capture("paylasim-sonucu")
         try audit(app)
+
+        app.buttons["Klasör, Seçilmedi"].tap()
+        XCTAssertTrue(app.navigationBars["Klasör seç"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Klasör seçme"].isSelected)
+        XCTAssertTrue(app.buttons["Günlük, kilitli"].exists)
+        capture("paylasim-klasor")
+        try audit(app)
+        app.buttons["Dersler"].tap()
+        XCTAssertTrue(app.buttons["Klasör, Dersler"].waitForExistence(timeout: 5))
+
+        app.buttons["Çalma listeleri, Seçilmedi"].tap()
+        XCTAssertTrue(app.navigationBars["Çalma listesi seç"].waitForExistence(timeout: 5))
+        app.buttons["Spor"].tap()
+        app.buttons["Yolculuk"].tap()
+        XCTAssertTrue(app.buttons["Yolculuk"].isSelected)
+        capture("paylasim-listeler")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Çalma listeleri, Spor ve Yolculuk"].waitForExistence(timeout: 5))
+        let place = "Dersler klasörüne, ayrıca Spor ve Yolculuk listelerine eklenecek"
+        let result = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", place)).firstMatch
+        XCTAssertTrue(result.exists)
+        capture("paylasim-secildi")
     }
 
     func testShareScreenWithLargeText() throws {
@@ -46,6 +68,42 @@ final class IncomingUITests: AppTestCase {
         app.buttons["Oynatıcıyı küçült"].tap()
         XCTAssertTrue(app.buttons["Oynatıcı, Birinci bölüm"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Şimdi Oynat"].exists)
+    }
+
+    /// Paylaşırken seçilen klasör: dosya oraya gider, Gelenler'de kalmaz ve "Şimdi Oynat" yine çalar.
+    func testChooseAFolderInTheShareSheet() throws {
+        let app = launch("--ornek-kayitlar")
+        app.tabBars.buttons["Kaydedilenler"].tap()
+        let sample = row("Birinci bölüm", in: app)
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        app.buttons["Sıralama ve klasör"].tap()
+        app.buttons["Yeni Klasör"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.textFields.firstMatch.typeText("Dersler")
+        alert.buttons["Kaydet"].tap()
+        XCTAssertTrue(row("Dersler, Boş klasör", in: app).waitForExistence(timeout: 5))
+
+        sample.press(forDuration: 1.2)
+        app.buttons["Paylaş"].firstMatch.tap()
+        let target = app.cells["FePlay"].firstMatch
+        try XCTSkipUnless(target.waitForExistence(timeout: 20), "Test telefonu FePlay'i paylaşma menüsünde göstermedi")
+        sleep(2)
+        target.tap()
+
+        let folders = app.buttons["Klasör, Seçilmedi"]
+        XCTAssertTrue(folders.waitForExistence(timeout: 20), "Klasör seçimi görünmedi")
+        folders.tap()
+        XCTAssertTrue(app.navigationBars["Klasör seç"].waitForExistence(timeout: 5))
+        app.buttons["Dersler"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Klasör, Dersler"].waitForExistence(timeout: 5))
+        capture("paylasim-penceresi-klasor")
+        app.buttons["Şimdi Oynat"].tap()
+        XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 20), "Oynatıcı açılmadı")
+        app.buttons["Oynatıcıyı küçült"].tap()
+        XCTAssertTrue(row("Dersler, Klasör, 1 dosya", in: app).waitForExistence(timeout: 10))
+        app.tabBars.buttons["Gelenler"].tap()
+        XCTAssertTrue(row("Henüz dosya yok", in: app).waitForExistence(timeout: 10))
     }
 
     /// Ekranda açık bir pencere varken bile dosya oynatıcıda açılmalı.
