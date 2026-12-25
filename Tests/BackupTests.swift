@@ -7,6 +7,7 @@ final class BackupTests: XCTestCase {
     @MainActor
     private struct Phone {
         let settings: AppSettings
+        let fileSettings: FileSettingsStore
         let library: LibraryStore
         let playlists: PlaylistStore
         let bookmarks: BookmarkStore
@@ -18,11 +19,15 @@ final class BackupTests: XCTestCase {
             defaults.removePersistentDomain(forName: "yedek-\(name)")
             let folder = root.appending(path: name)
             settings = AppSettings(defaults: defaults)
+            fileSettings = FileSettingsStore(directory: folder)
             library = LibraryStore(directory: folder.appending(path: "Kaydedilenler"), defaults: defaults)
             playlists = PlaylistStore(directory: folder)
             bookmarks = BookmarkStore(directory: folder)
             positions = PositionStore(defaults: defaults)
-            manager = BackupManager(settings: settings, library: library, playlists: playlists, bookmarks: bookmarks, positions: positions)
+            manager = BackupManager(
+                settings: settings, fileSettings: fileSettings, library: library, playlists: playlists,
+                bookmarks: bookmarks, positions: positions
+            )
         }
     }
 
@@ -57,6 +62,7 @@ final class BackupTests: XCTestCase {
         let item = phone.library.mediaItem(for: phone.library.items[0])
         phone.bookmarks.add(at: 30, for: item)
         phone.positions.save(400, duration: 1000, for: item)
+        phone.fileSettings.update(item.fingerprint) { $0.set(\.skipForward, to: 7) }
         phone.settings.values.skipForward = 45
         phone.settings.values.accent = .green
         return phone
@@ -83,6 +89,7 @@ final class BackupTests: XCTestCase {
         let item = new.library.mediaItem(for: saved)
         XCTAssertEqual(new.bookmarks.bookmarks(for: item).map(\.time), [30])
         XCTAssertEqual(new.positions.position(for: item), 400)
+        XCTAssertEqual(new.fileSettings.settings(for: item.fingerprint).applied(to: SettingsValues()).skipForward, 7)
     }
 
     func testRestoringTwiceAddsNothingAndKeepsNewerChanges() async throws {

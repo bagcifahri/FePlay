@@ -45,6 +45,7 @@ final class PlayerControllerTests: XCTestCase {
     private var engine = FakeEngine()
     private var session = FakeSession()
     private var settings = AppSettings(defaults: UserDefaults(suiteName: "oynatici-testleri")!)
+    private var fileSettings = FileSettingsStore(directory: .temporaryDirectory.appending(path: UUID().uuidString))
     private var bookmarkFolder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
 
     override func tearDown() async throws {
@@ -58,8 +59,9 @@ final class PlayerControllerTests: XCTestCase {
         session = FakeSession()
         settings = AppSettings(defaults: defaults)
         if !keepingData { bookmarkFolder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString) }
+        fileSettings = FileSettingsStore(directory: bookmarkFolder)
         return PlayerController(
-            engine: engine, session: session, settings: settings,
+            engine: engine, session: session, settings: settings, fileSettings: fileSettings,
             bookmarks: BookmarkStore(directory: bookmarkFolder), defaults: defaults
         )
     }
@@ -491,5 +493,96 @@ final class PlayerControllerTests: XCTestCase {
         XCTAssertFalse(player.isPlaying)
         XCTAssertNil(player.sleepTimer.mode)
         XCTAssertEqual(engine.volume, 1)
+    }
+
+    // MARK: Dosyaya özel ayarlar
+
+    func testFilesUseTheirOwnSettings() {
+        let player = makePlayer()
+        let files = items("a.mp3", "b.mp3")
+        settings.values.skipForward = 30
+        fileSettings.update(files[1].fingerprint) {
+            $0.set(\.skipForward, to: 5)
+            $0.set(\.equalizer, to: EqualizerSettings(preset: .speech))
+            $0.set(\.endAction, to: .repeatFile)
+            $0.set(\.playsVideoInBackground, to: false)
+        }
+        openReady(player, files)
+        XCTAssertEqual(player.settings.skipForward, 30)
+        XCTAssertEqual(engine.equalizer, EqualizerSettings())
+
+        player.next()
+        // Dosya hazır olmadan motor yeni sesi bilir.
+        XCTAssertEqual(engine.equalizer.preset, .speech)
+        XCTAssertFalse(engine.playsVideoInBackground)
+        engine.becomeReady()
+        engine.onEvent?(.time(100))
+        player.skipForward()
+        XCTAssertEqual(player.time, 105)
+        engine.onEvent?(.finished)
+        XCTAssertEqual(player.current?.title, "b")
+
+        // Dosyanın dokunulmamış ayarları genel ayarı izler, dokunulmuş olanlar izlemez.
+        settings.values.skipForward = 60
+        settings.values.skipBackward = 45
+        XCTAssertEqual(player.settings.skipForward, 5)
+        XCTAssertEqual(player.settings.skipBackward, 45)
+
+        player.close()
+        XCTAssertEqual(engine.equalizer, EqualizerSettings())
+        XCTAssertTrue(engine.playsVideoInBackground)
+    }
+
+    func testChangingTheOpenFilesSettingsAppliesAtOnce() {
+        let player = makePlayer()
+        let files = items("a.mp3")
+        openReady(player, files)
+        var updates = 0
+        player.onChange = { updates += 1 }
+        fileSettings.update(files[0].fingerprint) { $0.set(\.equalizer, to: EqualizerSettings(preset: .bass)) }
+        XCTAssertEqual(engine.equalizer.preset, .bass)
+        XCTAssertEqual(updates, 1)
+        fileSettings.reset(files[0].fingerprint)
+        XCTAssertEqual(engine.equalizer, EqualizerSettings())
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    /// Bir dosyanın kendi hızı ne diğer dosyaları ne de hatırlanan hızı değiştirir.
+    func testOwnRateStaysWithTheFile() {
+        let player = makePlayer()
+        let files = items("a.mp3", "b.mp3")
+        fileSettings.update(files[1].fingerprint) { $0.set(\.fixedRate, to: 2) }
+        openReady(player, files)
+        player.rate = 1.25
+        player.next()
+        XCTAssertEqual(player.rate, 2)
+        XCTAssertEqual(engine.rate, 2)
+
+        // Oynatıcıdaki hız menüsü bu dosyada yalnızca dosyanın hızını değiştirir.
+        player.rate = 1.75
+        XCTAssertEqual(engine.rate, 1.75)
+        XCTAssertEqual(fileSettings.settings(for: files[1].fingerprint).applied(to: SettingsValues()).fixedRate, 1.75)
+        engine.becomeReady()
+        player.previous()
+        XCTAssertEqual(player.rate, 1.25)
+        XCTAssertEqual(engine.rate, 1.25)
+
+        // Uygulama, hızı özel bir dosya açıkken kapansa da genel hız hatırlanır.
+        player.next()
+        XCTAssertEqual(makePlayer(keepingData: true).rate, 1.25)
+    }
+
+    func testOwnResumeMode() {
+        let player = makePlayer()
+        let files = items("a.mp3", "b.mp3")
+        fileSettings.update(files[0].fingerprint) { $0.set(\.resume, to: .never) }
+        for index in [0, 1] {
+            openReady(player, files, at: index)
+            engine.onEvent?(.time(400))
+            player.close()
+            openReady(player, files, at: index)
+            XCTAssertEqual(engine.loaded.last?.position, index == 0 ? 0 : 400)
+            player.close()
+        }
     }
 }

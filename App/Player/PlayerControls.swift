@@ -113,6 +113,6 @@ struct SpeedMenu: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Hız")
-        .accessibilityValue(RateText.spoken(player.rate))
+        .accessibilityValue(RateText.spoken(player.rate) + (player.hasOwnRate ? ", bu dosyaya özel" : ""))
     }
 }

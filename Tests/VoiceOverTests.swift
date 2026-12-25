@@ -14,7 +14,7 @@ final class VoiceOverTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let player = PlayerController(
             engine: engine, session: FakeSession(), settings: AppSettings(defaults: defaults),
-            bookmarks: BookmarkStore(directory: folder), defaults: defaults
+            fileSettings: FileSettingsStore(directory: folder), bookmarks: BookmarkStore(directory: folder), defaults: defaults
         )
         player.open([MediaItem(url: URL(filePath: "/yok/a.mp3"))])
         engine.becomeReady()
@@ -37,6 +37,52 @@ final class VoiceOverTests: XCTestCase {
             performEscape(from: start)
             XCTAssertFalse(player.isPresented, "Z hareketi karşılanmadı: \(type(of: start)) \(start.accessibilityLabel ?? "")")
         }
+    }
+
+    /// VoiceOver ile sürüklerken parmağın kalkışı her zaman bildirilmez; seçilen yere yine de gidilmeli.
+    func testScrubberGoesWhereItWasDragged() async throws {
+        let defaults = UserDefaults(suiteName: "voiceover-testleri")!
+        defaults.removePersistentDomain(forName: "voiceover-testleri")
+        let engine = FakeEngine()
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let player = PlayerController(
+            engine: engine, session: FakeSession(), settings: AppSettings(defaults: defaults),
+            fileSettings: FileSettingsStore(directory: folder), bookmarks: BookmarkStore(directory: folder), defaults: defaults
+        )
+        player.open([MediaItem(url: URL(filePath: "/yok/a.mp3"))])
+        engine.becomeReady()
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Scrubber(player: player))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        let slider = try XCTUnwrap(descendants(of: window).compactMap { $0 as? UISlider }.first)
+        XCTAssertEqual(slider.maximumValue, 1000)
+
+        // Hareket yarıda kesildi (dokunuş iptal edildi).
+        slider.value = 300
+        slider.sendActions(for: .valueChanged)
+        XCTAssertEqual(engine.seeks, [])
+        XCTAssertEqual(slider.accessibilityValue, TimeText.spoken(300))
+        slider.sendActions(for: .touchCancel)
+        XCTAssertEqual(engine.seeks, [300])
+
+        // Oynatma sürerken sürüklendi, bırakılış hiç bildirilmedi.
+        slider.value = 600
+        slider.sendActions(for: .valueChanged)
+        engine.onEvent?(.time(301))
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(slider.value, 600)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(engine.seeks, [300, 600])
+        XCTAssertEqual(player.time, 600)
+
+        // Bundan sonra çubuk yeniden oynatmayı izler.
+        engine.onEvent?(.time(610))
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(slider.value, 610)
     }
 
     func testAudioSessionIsOpenedOnlyOnce() async throws {

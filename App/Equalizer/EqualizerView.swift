@@ -1,23 +1,25 @@
 import SwiftUI
 
 /// Hazır ayarlar, ses yükseltme ve bantlar. Değişiklik çalan sese hemen yansır.
-struct EqualizerView: View {
-    @Bindable var settings: AppSettings
+struct EqualizerView<Scope: View>: View {
+    @Binding var equalizer: EqualizerSettings
+    /// Listenin başı: ayarın bütün dosyalar için mi, bir dosya için mi olduğu.
+    @ViewBuilder let scope: Scope
 
     var body: some View {
-        let equalizer = settings.equalizer
         List {
+            scope
             Section {
                 ForEach(EqualizerSettings.Preset.allCases, id: \.self) { preset in
                     CheckRow(title: preset.title, isSelected: equalizer.preset == preset) {
-                        settings.values.equalizer.preset = preset
+                        equalizer.preset = preset
                     }
                 }
             } header: { header("Hazır ayarlar") }
             Section {
                 ForEach(EqualizerSettings.Boost.allCases, id: \.self) { boost in
                     CheckRow(title: boost.title, isSelected: equalizer.boost == boost) {
-                        settings.values.equalizer.boost = boost
+                        equalizer.boost = boost
                     }
                 }
             } header: { header("Ses yükseltme") } footer: {
@@ -26,7 +28,7 @@ struct EqualizerView: View {
             Section {
                 ForEach(Array(zip(EqualizerSettings.frequencies.indices, EqualizerSettings.frequencies)), id: \.0) { index, frequency in
                     BandRow(frequency: frequency, gain: equalizer.gains[index]) {
-                        settings.values.equalizer.set($0, forBand: index)
+                        equalizer.set($0, forBand: index)
                     }
                 }
             } header: { header("Bantlar") } footer: {
@@ -41,15 +43,25 @@ struct EqualizerView: View {
     private func footer(_ text: String) -> some View { Text(text).foregroundStyle(Color.primary) }
 }
 
-/// Oynatıcıdan açılan hâli.
+/// Oynatıcıdan açılan hâli. Dosyanın kendi ekolayzeri varsa onu, yoksa genel ekolayzeri değiştirir.
 struct EqualizerSheet: View {
-    let settings: AppSettings
+    let player: PlayerController
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let general = SettingsEditor(general: player.generalSettings)
+        let own = player.current.map { SettingsEditor(general: player.generalSettings, file: (player.fileSettings, $0.fingerprint)) }
+        let isOwn = own?.isOwn(\.equalizer) == true
         NavigationStack {
-            EqualizerView(settings: settings)
+            EqualizerView(equalizer: (isOwn ? own : nil)?.binding(\.equalizer) ?? general.binding(\.equalizer)) {
+                if let own {
+                    OwnEqualizerToggle(
+                        editor: own,
+                        note: isOwn ? "Değişiklikler yalnızca çalan dosyayı etkiler." : "Kapalıyken değişiklikler, kendi ekolayzeri olmayan bütün dosyaları etkiler."
+                    )
+                }
+            }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
                 }

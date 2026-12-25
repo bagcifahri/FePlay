@@ -10,11 +10,14 @@ struct Scrubber: View {
         let end = max(player.duration, 1)
         let shown = min(dragged ?? player.time, end)
         VStack(spacing: 2) {
-            Slider(value: Binding(get: { shown }, set: { dragged = $0 }), in: 0...end) { isEditing in
-                guard !isEditing, let target = dragged else { return }
-                player.seek(to: target)
+            SeekSlider(value: shown, end: end) {
+                dragged = $0
+            } onRelease: { target in
                 dragged = nil
+                player.seek(to: target)
+                Announcer.say(TimeText.spoken(target), isDetail: true)
             }
+            .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text(TimeText.clock(shown))
                 Spacer()
@@ -24,7 +27,7 @@ struct Scrubber: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Zaman çubuğu")
-        .accessibilityValue("\(TimeText.spoken(player.time)), toplam \(TimeText.spoken(player.duration))")
+        .accessibilityValue("\(TimeText.spoken(shown)), toplam \(TimeText.spoken(player.duration))")
         .accessibilityAdjustableAction { direction in
             let chosen = Double(player.settings.scrubberStep)
             let step = chosen > 0 ? chosen : Self.accessibilityStep(for: player.duration)

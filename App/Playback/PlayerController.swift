@@ -36,15 +36,28 @@ final class PlayerController {
     /// Tam ekran oynatıcı açık mı?
     var isPresented = false
 
+    /// Kullanıcının seçtiği hız. Kendi hızı olan dosyada yalnızca o dosyanınki değişir.
     var rate: Float {
-        didSet {
-            engine.rate = rate
-            defaults.set(rate, forKey: Self.rateKey)
-            onChange?()
+        get { activeRate }
+        set {
+            if let current, hasOwnRate {
+                fileSettings.update(current.fingerprint) { $0.set(\.fixedRate, to: newValue) }
+            } else {
+                generalRate = newValue
+                settingsChanged()
+            }
         }
     }
+    private var activeRate: Float
+    /// Kendi hızı olmayan dosyaların hızı.
+    @ObservationIgnored private var generalRate: Float { didSet { defaults.set(generalRate, forKey: Self.rateKey) } }
+    var hasOwnRate: Bool { ownSettings.contains(\.fixedRate) }
 
-    let settings: AppSettings
+    let generalSettings: AppSettings
+    let fileSettings: FileSettingsStore
+    /// Çalan dosyada geçerli olan ayarlar: genel ayarların üzerinde dosyanın kendi ayarları.
+    var settings: SettingsValues { ownSettings.applied(to: generalSettings.values) }
+    var ownSettings: FileSettings { current.map { fileSettings.settings(for: $0.fingerprint) } ?? FileSettings() }
     let bookmarks: BookmarkStore
     let sleepTimer = SleepTimer()
     let video: VideoScreen
@@ -67,18 +80,22 @@ final class PlayerController {
         engine: PlaybackEngine,
         session: AudioSessionControlling,
         settings: AppSettings,
+        fileSettings: FileSettingsStore,
         bookmarks: BookmarkStore,
         defaults: UserDefaults = .standard
     ) {
         self.engine = engine
         video = VideoScreen(player: engine.videoPlayer)
-        self.settings = settings
+        generalSettings = settings
+        self.fileSettings = fileSettings
         self.bookmarks = bookmarks
         self.session = session
         self.defaults = defaults
         positions = PositionStore(defaults: defaults)
         let savedRate = defaults.float(forKey: Self.rateKey)
-        rate = Self.rateLimits.contains(savedRate) ? savedRate : 1
+        let rate = Self.rateLimits.contains(savedRate) ? savedRate : 1
+        generalRate = rate
+        activeRate = rate
         engine.rate = rate
         applySettings()
         video.onRestore = { [weak self] in
@@ -93,6 +110,7 @@ final class PlayerController {
         }
         session.onOutputLost = { [weak self] in self?.pause() }
         bookmarks.onChange = { [weak self] in self?.onChange?() }
+        fileSettings.onChange = { [weak self] in self?.settingsChanged() }
         sleepTimer.onVolume = { [weak self] in self?.engine.volume = $0 }
         sleepTimer.onExpire = { [weak self] in self?.fallAsleep() }
     }
@@ -104,9 +122,15 @@ final class PlayerController {
     }
 
     private func applySettings() {
+        let settings = settings
         engine.playsVideoInBackground = settings.playsVideoInBackground
         engine.equalizer = settings.equalizer
         video.startsAutomatically = settings.startsPictureInPicture
+        Haptics.isOn = settings.hasHaptics
+        let rate = hasOwnRate ? settings.fixedRate ?? generalRate : generalRate
+        guard rate != activeRate else { return }
+        activeRate = rate
+        engine.rate = rate
     }
 
     var current: MediaItem? { queue.indices.contains(index) ? queue[index] : nil }
@@ -129,7 +153,7 @@ final class PlayerController {
         }
         savePosition()
         queue = items
-        if let fixedRate = settings.fixedRate, fixedRate != rate { rate = fixedRate }
+        if let fixedRate = generalSettings.fixedRate { generalRate = fixedRate }
         begin(at: start, playing: true)
     }
 
@@ -260,6 +284,7 @@ final class PlayerController {
         isPresented = false
         time = 0
         details = MediaDetails(duration: 0)
+        applySettings()
         session.deactivate()
         onChange?()
     }
@@ -338,6 +363,7 @@ final class PlayerController {
         status = .loading
         isPlaying = false
         details = MediaDetails(duration: 0)
+        applySettings()
         time = positions.position(for: item, mode: settings.resume)
         lastSavedTime = time
         engine.load(item.url, startAt: time)

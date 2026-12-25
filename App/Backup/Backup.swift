@@ -22,6 +22,8 @@ struct Backup: Codable, Sendable {
     var createdAt = Date.now
     /// Ayarlar kendi biçimiyle saklanır; böylece eski yedekte olmayan ayarlar varsayılan değerini alır.
     let settings: Data
+    /// 0.8.0'dan önceki yedeklerde yok.
+    let fileSettings: [String: FileSettings]?
     let sort: SavedSort
     let items: [SavedItem]
     let folders: [SavedFolder]

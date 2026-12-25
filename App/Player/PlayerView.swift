@@ -9,6 +9,7 @@ struct PlayerView: View {
     @State private var showsControls = true
     @State private var showsBookmarks = false
     @State private var showsEqualizer = false
+    @State private var settingsTarget: FileSettingsTarget?
 
     var body: some View {
         EscapeHost(onEscape: { player.isPresented = false }) {
@@ -29,20 +30,22 @@ struct PlayerView: View {
         .errorAlert(errorMessage)
         .sheet(isPresented: $showsBookmarks) { BookmarksView(player: player) }
         .sheet(isPresented: $showsEqualizer) {
-            EqualizerSheet(settings: player.settings)
+            EqualizerSheet(player: player)
                 .accessibilityAction(.magicTap) { player.toggle() }
         }
+        .fileSettingsSheet($settingsTarget, player: player)
         .statusBarHidden(isVideoFullScreen && !areControlsVisible)
         .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
     }
 
     private var errorMessage: Binding<String?> {
         Binding(
-            get: { library.errorMessage ?? player.bookmarks.errorMessage },
+            get: { library.errorMessage ?? player.bookmarks.errorMessage ?? player.fileSettings.errorMessage },
             set: {
                 guard $0 == nil else { return }
                 library.errorMessage = nil
                 player.bookmarks.errorMessage = nil
+                player.fileSettings.errorMessage = nil
             }
         )
     }
@@ -50,7 +53,13 @@ struct PlayerView: View {
     private var showsPictureInPicture: Bool { player.details.hasVideo && VideoScreen.isSupported && !player.video.isExternal }
 
     private var tools: some View {
-        PlayerTools(player: player) { showsBookmarks = true } onShowEqualizer: { showsEqualizer = true }
+        PlayerTools(player: player) {
+            showsBookmarks = true
+        } onShowEqualizer: {
+            showsEqualizer = true
+        } onShowFileSettings: {
+            settingsTarget = player.current.map(FileSettingsTarget.init)
+        }
     }
 
     // MARK: Dikey düzen

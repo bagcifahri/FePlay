@@ -47,8 +47,8 @@ final class SystemControls {
         let settings = player.settings
         commands.nextTrackCommand.isEnabled = player.canGo(.forward, by: settings.remoteRole)
         commands.previousTrackCommand.isEnabled = player.canGo(.back, by: settings.remoteRole)
-        if applied == nil || applied! != (settings.values, player.rate) {
-            applied = (settings.values, player.rate)
+        if applied == nil || applied! != (settings, player.rate) {
+            applied = (settings, player.rate)
             // Sarma kapalıyken kilit ekranı onların yerine Önceki ve Sonraki düğmelerini gösterir.
             commands.skipForwardCommand.isEnabled = settings.showsSkipOnLockScreen
             commands.skipBackwardCommand.isEnabled = settings.showsSkipOnLockScreen

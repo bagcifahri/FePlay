@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Listelerdeki dosya satırı. VoiceOver tek öğe olarak okur.
 struct MediaRow: View {
+    static let ownSettingsNote = "özel ayarlı"
+
     let title: String
     let kind: MediaItem.Kind
     let detail: String
@@ -29,6 +31,7 @@ struct MediaRow: View {
 struct InboxRow: View {
     let item: InboxItem
     let isSaved: Bool
+    let hasOwnSettings: Bool
 
     private enum Playability: Equatable {
         case checking
@@ -54,6 +57,7 @@ struct InboxRow: View {
         }
         parts.append(item.size.formatted(.byteCount(style: .file)))
         if isSaved { parts.append("kaydedildi") }
+        if hasOwnSettings { parts.append(MediaRow.ownSettingsNote) }
         return parts.joined(separator: ", ")
     }
 

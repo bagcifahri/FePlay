@@ -56,6 +56,9 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 13. Varsa bir MKV, AVI, WebM, OGG veya WMA dosyası aç. Ekranı kilitle, kilit ekranından duraklatıp sürdür. VoiceOver kesilmemeli.
 14. Listeler sekmesinde "Yeni Liste"ye bas, ad ver ve "Dosya Ekle" ile Kaydedilenler'den dosya seç. "Oynat" listeyi baştan başlatır.
 15. Oynatıcıda "Ekolayzer"e bas ve çalarken hazır ayarları değiştir. Ses hemen değişmeli, kesilmemeli.
+16. VoiceOver açıkken zaman çubuğuna çift dokunup basılı tut, parmağını kaydır ve bırak. Oynatma bıraktığın yere gitmeli ve yeni konum söylenmeli.
+17. Bir dosyanın Eylemler listesinden "Dosyaya Özel Ayarlar"ı seç ve ileri sarma süresini değiştir. O dosyada yeni süre, diğerlerinde eskisi geçerli olmalı. Aynı ekran oynatıcıda "Bu dosyanın ayarları" düğmesiyle açılır.
+18. Oynatıcıda ekolayzeri aç, "Yalnızca bu dosyada"yı açıp hazır bir ayar seç. Sonraki dosyaya geçince ses genel ayara dönmeli.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

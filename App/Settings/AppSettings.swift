@@ -132,7 +132,7 @@ final class AppSettings {
     subscript<Value>(dynamicMember path: KeyPath<SettingsValues, Value>) -> Value { values[keyPath: path] }
 
     /// Eski sürümün kaydında yeni ayarlar bulunmaz; onlar varsayılan değerini alır.
-    static func values(from data: Data?) -> SettingsValues {
+    nonisolated static func values(from data: Data?) -> SettingsValues {
         let standard = SettingsValues()
         guard
             let data,
@@ -143,12 +143,14 @@ final class AppSettings {
         else { return standard }
         return (try? JSONDecoder().decode(SettingsValues.self, from: merged)) ?? standard
     }
+}
 
+extension SettingsValues {
     /// Hız menüsündeki seçenekler. O anki hız listede yoksa eklenir.
     func rates(including current: Float) -> [Float] {
-        let percents = values.rateStep == 25
+        let percents = rateStep == 25
             ? [50, 75, 100, 125, 150, 175, 200, 250, 300]
-            : Array(stride(from: 50, through: 300, by: max(1, values.rateStep)))
+            : Array(stride(from: 50, through: 300, by: max(1, rateStep)))
         let rates = percents.map { Float($0) / 100 }
         return rates.contains(current) ? rates : (rates + [current]).sorted()
     }

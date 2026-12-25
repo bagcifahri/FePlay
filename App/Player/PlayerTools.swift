@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// Yer işareti, tekrar, ekolayzer ve uyku zamanlayıcısı düğmeleri.
+/// Yer işareti, tekrar, ekolayzer, dosyaya özel ayarlar ve uyku zamanlayıcısı düğmeleri.
 struct PlayerTools: View {
     let player: PlayerController
     let onShowBookmarks: () -> Void
     let onShowEqualizer: () -> Void
+    let onShowFileSettings: () -> Void
 
     var body: some View {
+        let own = player.ownSettings
         VStack(spacing: 8) {
-            HStack {
+            // Altı düğme dar telefonda da sığsın diye aralığı yalnızca Spacer verir.
+            HStack(spacing: 0) {
                 button("Yer işareti ekle", "bookmark") { player.addBookmark() }
                 Spacer()
                 button("Yer işaretleri", "list.bullet", action: onShowBookmarks)
@@ -18,7 +21,10 @@ struct PlayerTools: View {
                     .accessibilityValue(loopValue)
                 Spacer()
                 button("Ekolayzer", "slider.vertical.3", action: onShowEqualizer)
-                    .accessibilityValue(player.settings.equalizer.summary)
+                    .accessibilityValue(player.settings.equalizer.summary + (own.contains(\.equalizer) ? ", bu dosyaya özel" : ""))
+                Spacer()
+                button("Bu dosyanın ayarları", own.isEmpty ? "gearshape" : "gearshape.fill", action: onShowFileSettings)
+                    .accessibilityValue(own.isEmpty ? "Genel ayarlar" : "Özel ayar var")
                 Spacer()
                 SleepMenu(timer: player.sleepTimer)
             }

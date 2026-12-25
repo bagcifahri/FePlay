@@ -41,7 +41,7 @@ struct BackupSection: View {
                     Button("Kayıtların Yedeğini Seç") { pick(.json) }
                     Button("Vazgeç", role: .cancel) {}
                 } message: {
-                    Text("Eksik dosyalar, klasörler, çalma listeleri ve yer işaretleri eklenir; hiçbir şey silinmez. Ayarların yedektekiyle değişir.")
+                    Text("Eksik dosyalar, klasörler, çalma listeleri ve yer işaretleri eklenir; hiçbir şey silinmez. Ayarların ve dosyalara özel ayarların yedektekiyle değişir.")
                 }
                 .fileImporter(isPresented: $isPicking, allowedContentTypes: [pickedType]) { result in
                     restore(result)
@@ -52,7 +52,7 @@ struct BackupSection: View {
         } header: {
             Text("Yedekleme").foregroundStyle(Color.primary)
         } footer: {
-            Text("Kaydedilenler, klasörler, çalma listeleri, yer işaretleri, kaldığın yerler ve ayarlar yedeklenir. Gelenler ve Son Açılanlar yedeğe girmez. Kayıtların yedeği küçüktür, ama içinde ses ve video dosyaları yoktur.")
+            Text("Kaydedilenler, klasörler, çalma listeleri, yer işaretleri, kaldığın yerler, ayarlar ve dosyalara özel ayarlar yedeklenir. Gelenler ve Son Açılanlar yedeğe girmez. Kayıtların yedeği küçüktür, ama içinde ses ve video dosyaları yoktur.")
                 .foregroundStyle(Color.primary)
         }
     }

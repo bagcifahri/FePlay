@@ -8,6 +8,7 @@ import SwiftUI
 @Observable
 final class AppModel {
     let settings: AppSettings
+    let fileSettings: FileSettingsStore
     let bookmarks: BookmarkStore
     let inbox: InboxStore
     let recents: RecentStore
@@ -19,7 +20,7 @@ final class AppModel {
     /// Kullanıcıya gösterilecek hata.
     private var ownErrorMessage: String?
     var errorMessage: String? {
-        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage }
+        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage ?? fileSettings.errorMessage }
         set {
             ownErrorMessage = newValue
             guard newValue == nil else { return }
@@ -27,6 +28,7 @@ final class AppModel {
             library.errorMessage = nil
             playlists.errorMessage = nil
             bookmarks.errorMessage = nil
+            fileSettings.errorMessage = nil
         }
     }
 
@@ -37,6 +39,8 @@ final class AppModel {
     init() {
         let settings = AppSettings()
         self.settings = settings
+        let fileSettings = FileSettingsStore()
+        self.fileSettings = fileSettings
         let bookmarks = BookmarkStore()
         self.bookmarks = bookmarks
         inbox = InboxStore(inbox: SharedStorage.inbox())
@@ -45,11 +49,14 @@ final class AppModel {
         self.library = library
         let playlists = PlaylistStore()
         self.playlists = playlists
-        backup = BackupManager(settings: settings, library: library, playlists: playlists, bookmarks: bookmarks)
+        backup = BackupManager(
+            settings: settings, fileSettings: fileSettings, library: library, playlists: playlists, bookmarks: bookmarks
+        )
         Backup.removeLeftovers()
         photos = PhotoImporter()
         let player = PlayerController(
-            engine: MediaEngine(), session: AudioSessionCoordinator(), settings: settings, bookmarks: bookmarks
+            engine: MediaEngine(), session: AudioSessionCoordinator(), settings: settings,
+            fileSettings: fileSettings, bookmarks: bookmarks
         )
         self.player = player
         systemControls = SystemControls(player: player)
@@ -61,7 +68,6 @@ final class AppModel {
 
     private func applySettings() {
         Announcer.level = settings.announcements
-        Haptics.isOn = settings.hasHaptics
         player.settingsChanged()
     }
 

@@ -170,6 +170,7 @@ Sırası isteğine göre belirlenir:
 - 0.7.0'da: VLCKit ile MKV, AVI, WebM, OGG ve WMA desteği
 - 0.7.0'da: Ekolayzer ve ses yükseltme
 - 0.7.0'da: Çalma listeleri
+- 0.8.0'da: Dosyaya özel ayarlar
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 
@@ -185,6 +186,11 @@ Sırası isteğine göre belirlenir:
 - Kaldığı yerden devam: her zaman, yalnızca uzun dosyalarda veya hiç
 - Duraklatmadan sonra devam ederken birkaç saniye geri sarma
 - Video arka plana geçince sesi sürdürme veya küçük pencerede oynatma
+
+**Dosyaya özel ayarlar**
+- Oynatmayla ilgili her ayar tek bir dosya için ayrıca seçilebilir; seçilmeyenler genel ayarı izler. Hem oynatıcıdan hem dosyanın eylemlerinden açılır.
+- Tema, vurgu rengi, duyuru miktarı ve geçici dosyaların süresi bütün uygulamaya aittir, dosyaya özel olmaz.
+- Yeni eklenen her oynatma ayarı dosyaya özel de yapılabilmeli (`PlaybackSettings`, `FileSettings`). Biri unutulursa testler uyarır.
 
 **Erişilebilirlik**
 - Duyuru miktarı

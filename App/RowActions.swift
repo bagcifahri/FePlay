@@ -2,6 +2,15 @@ import SwiftUI
 
 /// Liste satırının eylemleri: parmakla kaydırınca çıkan düğmeler ve VoiceOver'ın Eylemler listesi.
 extension View {
+    /// `others` yalnızca VoiceOver ve benzeri araçlar içindir; ekranda başka bir yoldan da sunulmalıdır.
+    func rowActions<Leading: View, Trailing: View, Others: View>(
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder trailing: () -> Trailing,
+        @ViewBuilder others: () -> Others
+    ) -> some View {
+        modifier(RowActions(leading: leading(), trailing: trailing(), others: others()))
+    }
+
     func rowActions<Leading: View, Trailing: View>(
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder trailing: () -> Trailing
@@ -9,7 +18,6 @@ extension View {
         modifier(RowActions(leading: leading(), trailing: trailing(), others: EmptyView()))
     }
 
-    /// `others` yalnızca VoiceOver ve benzeri araçlar içindir; ekranda başka bir yoldan da sunulmalıdır.
     func rowActions<Trailing: View, Others: View>(
         @ViewBuilder trailing: () -> Trailing,
         @ViewBuilder others: () -> Others

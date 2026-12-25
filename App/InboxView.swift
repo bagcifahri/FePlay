@@ -10,6 +10,7 @@ struct InboxView: View {
     @State private var isPickingFiles = false
     @State private var isPickingPhotos = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
+    @State private var settingsTarget: FileSettingsTarget?
 
     var body: some View {
         NavigationStack {
@@ -49,6 +50,7 @@ struct InboxView: View {
             pickedPhotos = []
             Task { await model.openPhotos(selection) }
         }
+        .fileSettingsSheet($settingsTarget, player: model.player)
         .alert("Dosya silinsin mi?", isPresented: isConfirmingDelete, presenting: itemToDelete) { item in
             Button("Sil", role: .destructive) { model.delete(item) }
             Button("Vazgeç", role: .cancel) {}
@@ -76,14 +78,26 @@ struct InboxView: View {
                 ForEach(Array(model.inbox.items.enumerated()), id: \.element.id) { index, item in
                     let fingerprint = MediaItem.fingerprint(fileName: item.url.lastPathComponent, size: item.size)
                     let isSaved = model.library.isSaved(fingerprint, at: item.url)
-                    Button { model.openInbox(at: index) } label: { InboxRow(item: item, isSaved: isSaved) }
+                    let target = FileSettingsTarget(
+                        title: item.name, id: fingerprint, kind: MediaItem.Kind(fileExtension: item.url.pathExtension)
+                    )
+                    Button { model.openInbox(at: index) } label: {
+                        InboxRow(item: item, isSaved: isSaved, hasOwnSettings: model.fileSettings.hasOwn(fingerprint))
+                    }
                         .buttonStyle(.plain)
                         .task(id: item.url) { await model.library.verify(fingerprint, at: item.url) }
+                        .contextMenu {
+                            if !isSaved { saveButton { model.save(item) } }
+                            FileSettingsButton { settingsTarget = target }
+                            Button("Sil", systemImage: "trash", role: .destructive) { itemToDelete = item }
+                        }
                         .rowActions {
                             if !isSaved { saveButton { model.save(item) } }
                         } trailing: {
                             // Onay beklediği için .destructive değil; yoksa satır hemen kaybolur.
                             Button("Sil", systemImage: "trash") { itemToDelete = item }
+                        } others: {
+                            FileSettingsButton { settingsTarget = target }
                         }
                 }
             }
@@ -95,23 +109,32 @@ struct InboxView: View {
             ForEach(model.recents.entries) { entry in
                 let isSaved = model.library.isSaved(entry.id)
                 Button { model.openRecent(entry) } label: {
-                    MediaRow(
-                        title: entry.title,
-                        kind: entry.kind,
-                        detail: "\(entry.kind.name), \(entry.openedAt.formatted(date: .long, time: .shortened))"
-                            + (isSaved ? ", kaydedildi" : "")
-                    )
+                    MediaRow(title: entry.title, kind: entry.kind, detail: detail(entry, isSaved: isSaved))
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    if !isSaved { saveButton { model.save(entry) } }
+                    FileSettingsButton { settingsTarget = FileSettingsTarget(entry) }
+                    Button("Listeden Çıkar", systemImage: "minus.circle") { model.recents.remove(entry) }
+                }
                 .rowActions {
                     if !isSaved { saveButton { model.save(entry) } }
                 } trailing: {
                     Button("Listeden Çıkar", systemImage: "minus.circle") { model.recents.remove(entry) }
+                } others: {
+                    FileSettingsButton { settingsTarget = FileSettingsTarget(entry) }
                 }
             }
         } header: {
             header("Son Açılanlar")
         }
+    }
+
+    private func detail(_ entry: RecentEntry, isSaved: Bool) -> String {
+        var parts = [entry.kind.name, entry.openedAt.formatted(date: .long, time: .shortened)]
+        if isSaved { parts.append("kaydedildi") }
+        if model.fileSettings.hasOwn(entry.id) { parts.append(MediaRow.ownSettingsNote) }
+        return parts.joined(separator: ", ")
     }
 
     private func saveButton(_ action: @escaping () -> Void) -> some View {

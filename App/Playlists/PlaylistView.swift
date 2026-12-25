@@ -7,6 +7,7 @@ struct PlaylistView: View {
 
     @State private var editMode = EditMode.inactive
     @State private var isAdding = false
+    @State private var settingsTarget: FileSettingsTarget?
 
     private var store: PlaylistStore { model.playlists }
     private var isEditing: Bool { editMode.isEditing }
@@ -48,6 +49,7 @@ struct PlaylistView: View {
             AddFilesSheet(model: model, id: id)
                 .accessibilityAction(.magicTap) { model.player.toggle() }
         }
+        .fileSettingsSheet($settingsTarget, player: model.player)
     }
 
     private var emptyText: String {
@@ -60,6 +62,7 @@ struct PlaylistView: View {
         content(of: item)
             .contextMenu {
                 if !isEditing {
+                    settingsButton(item)
                     moveActions(item, in: items)
                     removeButton(item)
                 }
@@ -67,17 +70,23 @@ struct PlaylistView: View {
             .rowActions {
                 if !isEditing { removeButton(item) }
             } others: {
+                settingsButton(item)
                 moveActions(item, in: items)
             }
     }
 
     @ViewBuilder
     private func content(of item: SavedItem) -> some View {
+        let label = SavedRow(item: item, hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint))
         if isEditing {
-            SavedRow(item: item)
+            label
         } else {
-            Button { model.openPlaylist(id, at: item.id) } label: { SavedRow(item: item) }.buttonStyle(.plain)
+            Button { model.openPlaylist(id, at: item.id) } label: { label }.buttonStyle(.plain)
         }
+    }
+
+    private func settingsButton(_ item: SavedItem) -> some View {
+        FileSettingsButton { settingsTarget = FileSettingsTarget(item) }
     }
 
     private func removeButton(_ item: SavedItem) -> some View {
@@ -114,6 +123,7 @@ struct SavedRow: View {
     let item: SavedItem
     /// Satırın sonuna eklenen bilgi.
     var note: String?
+    var hasOwnSettings = false
 
     var body: some View { MediaRow(title: item.title, kind: item.kind, detail: detail) }
 
@@ -122,6 +132,7 @@ struct SavedRow: View {
         if let duration = item.duration { parts.append(TimeText.spoken(duration.rounded())) }
         parts.append(item.size.formatted(.byteCount(style: .file)))
         if let note { parts.append(note) }
+        if hasOwnSettings { parts.append(MediaRow.ownSettingsNote) }
         return parts.joined(separator: ", ")
     }
 }

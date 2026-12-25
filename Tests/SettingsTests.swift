@@ -45,10 +45,10 @@ final class SettingsTests: XCTestCase {
 
     func testRateChoices() {
         let settings = AppSettings(defaults: defaults)
-        XCTAssertEqual(settings.rates(including: 1), [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3])
+        XCTAssertEqual(settings.values.rates(including: 1), [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3])
         settings.values.rateStep = 10
-        XCTAssertEqual(settings.rates(including: 1).count, 26)
-        XCTAssertTrue(settings.rates(including: 1.25).contains(1.25))
+        XCTAssertEqual(settings.values.rates(including: 1).count, 26)
+        XCTAssertTrue(settings.values.rates(including: 1.25).contains(1.25))
     }
 
     func testAnnouncementLevels() {

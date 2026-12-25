@@ -10,14 +10,19 @@ struct ChoiceRow<Value: Hashable>: View {
     var custom: ((Int) -> Value)?
     /// Verilirse seçeneğin yanında rengi gösterilir.
     var swatch: ((Value) -> Color)?
+    /// Verilirse seçeneklerin başına "Genel ayar" eklenir.
+    var general: GeneralChoice<Value>?
 
     var body: some View {
         NavigationLink {
-            ChoiceList(title: title, selection: $selection, options: options, label: label, custom: custom, swatch: swatch)
+            ChoiceList(
+                title: title, selection: $selection, options: options, label: label,
+                custom: custom, swatch: swatch, general: general
+            )
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                Text(label(selection)).font(.subheadline)
+                Text(GeneralChoice.summary(label, of: selection, general: general)).font(.subheadline)
             }
             .foregroundStyle(Color.primary)
             .padding(.vertical, 4)
@@ -35,6 +40,7 @@ private struct ChoiceList<Value: Hashable>: View {
     let label: (Value) -> String
     let custom: ((Int) -> Value)?
     let swatch: ((Value) -> Color)?
+    let general: GeneralChoice<Value>?
 
     @Environment(\.dismiss) private var dismiss
     @State private var isAskingCustom = false
@@ -42,12 +48,20 @@ private struct ChoiceList<Value: Hashable>: View {
     @State private var text = ""
 
     var body: some View {
+        // Genel ayar izlenirken aynı değerdeki seçenek seçili sayılmaz.
+        let isGeneral = general?.isUsed == true
         List {
+            if let general {
+                row("Genel ayar: \(label(general.value))", isSelected: isGeneral) {
+                    general.use()
+                    dismiss()
+                }
+            }
             ForEach(options, id: \.self) { option in
-                row(label(option), color: swatch?(option), isSelected: option == selection) { choose(option) }
+                row(label(option), color: swatch?(option), isSelected: option == selection && !isGeneral) { choose(option) }
             }
             if custom != nil {
-                let isSelected = !options.contains(selection)
+                let isSelected = !options.contains(selection) && !isGeneral
                 row(isSelected ? "Özel süre: \(label(selection))" : "Özel süre", isSelected: isSelected) {
                     text = ""
                     isAskingCustom = true

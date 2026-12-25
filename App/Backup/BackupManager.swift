@@ -15,16 +15,18 @@ final class BackupManager {
     private(set) var status: String?
 
     @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private let fileSettings: FileSettingsStore
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let playlists: PlaylistStore
     @ObservationIgnored private let bookmarks: BookmarkStore
     @ObservationIgnored private let positions: PositionStore
 
     init(
-        settings: AppSettings, library: LibraryStore, playlists: PlaylistStore, bookmarks: BookmarkStore,
-        positions: PositionStore = PositionStore()
+        settings: AppSettings, fileSettings: FileSettingsStore, library: LibraryStore, playlists: PlaylistStore,
+        bookmarks: BookmarkStore, positions: PositionStore = PositionStore()
     ) {
         self.settings = settings
+        self.fileSettings = fileSettings
         self.library = library
         self.playlists = playlists
         self.bookmarks = bookmarks
@@ -33,8 +35,8 @@ final class BackupManager {
 
     func create(includingFiles: Bool) async throws -> URL {
         let backup = Backup(
-            settings: settings.data, sort: library.sort, items: library.items, folders: library.folders,
-            playlists: playlists.playlists, bookmarks: bookmarks.all, positions: positions.entries()
+            settings: settings.data, fileSettings: fileSettings.all, sort: library.sort, items: library.items,
+            folders: library.folders, playlists: playlists.playlists, bookmarks: bookmarks.all, positions: positions.entries()
         )
         let files = includingFiles ? library.files : nil
         return try await working("Yedek hazırlanıyor") {
@@ -55,6 +57,7 @@ final class BackupManager {
             bookmarks.merge(backup.bookmarks)
             positions.merge(backup.positions)
             library.sort = backup.sort
+            fileSettings.merge(backup.fileSettings ?? [:])
             settings.values = AppSettings.values(from: backup.settings)
             return report
         }

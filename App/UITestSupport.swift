@@ -65,7 +65,7 @@ enum UITestSupport {
     private static func resetLibrary(addingSamples: Bool) {
         let files = LibraryFiles(directory: LibraryStore.defaultDirectory)
         try? FileManager.default.removeItem(at: files.directory)
-        for name in ["son-acilanlar.json", "yer-isaretleri.json", "calma-listeleri.json"] {
+        for name in ["son-acilanlar.json", "yer-isaretleri.json", "calma-listeleri.json", "dosya-ayarlari.json"] {
             try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: name))
         }
         for key in [RootView.screenKey, LibraryStore.sortKey, AppSettings.key] { UserDefaults.standard.removeObject(forKey: key) }
