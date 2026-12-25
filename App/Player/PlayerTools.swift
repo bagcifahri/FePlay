@@ -29,8 +29,9 @@ struct PlayerTools: View {
                 SleepMenu(timer: player.sleepTimer)
             }
             .disabled(player.status != .ready)
-            if let loopText {
-                Text(loopText).font(.subheadline.monospacedDigit()).accessibilityHidden(true)
+            // VoiceOver bunları düğmelerin değerinden okur.
+            ForEach([loopText, sleepText].compactMap { $0 }, id: \.self) {
+                Text($0).font(.subheadline.monospacedDigit()).accessibilityHidden(true)
             }
         }
     }
@@ -44,6 +45,10 @@ struct PlayerTools: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+
+    private var sleepText: String? {
+        player.sleepTimer.mode == nil ? nil : "Uyku: \(player.sleepTimer.summary)"
     }
 
     private var countText: String {
@@ -88,24 +93,23 @@ struct PlayerTools: View {
 
 private struct ToolIcon: View {
     let symbol: String
-    var text: String?
 
     var body: some View {
-        // Büyük yazıda sığmazsa yalnızca simge kalır.
-        ViewThatFits(in: .horizontal) {
-            if let text {
-                HStack(spacing: 6) {
-                    Image(systemName: symbol)
-                    Text(text).lineLimit(1).fixedSize()
-                }
-                .padding(.horizontal, 14)
-            }
-            Image(systemName: symbol)
+        Image(systemName: symbol)
+            .font(.headline)
+            .frame(minWidth: 48, minHeight: 48)
+            .background(.white.opacity(0.16), in: Capsule())
+            .contentShape(Capsule())
+    }
+}
+
+private extension SleepTimer {
+    var summary: String {
+        switch mode {
+        case nil: "Kapalı"
+        case .until: "\(minutesLeft ?? 0) dakika kaldı"
+        case .endOfFile: "Dosya bitince"
         }
-        .font(.headline)
-        .frame(minWidth: 48, minHeight: 48)
-        .background(.white.opacity(0.16), in: Capsule())
-        .contentShape(Capsule())
     }
 }
 
@@ -122,7 +126,7 @@ private struct SleepMenu: View {
                 if timer.minutesLeft != nil {
                     Button("5 Dakika Uzat", systemImage: "plus") {
                         timer.extend(minutes: 5)
-                        Announcer.say("Uyku zamanlayıcısı: \(value)")
+                        Announcer.say("Uyku zamanlayıcısı: \(timer.summary)")
                     }
                 }
             }
@@ -137,26 +141,10 @@ private struct SleepMenu: View {
                 Announcer.say("Dosya bitince duracak")
             }
         } label: {
-            ToolIcon(symbol: timer.mode == nil ? "moon.zzz" : "moon.zzz.fill", text: shortText)
+            ToolIcon(symbol: timer.mode == nil ? "moon.zzz" : "moon.zzz.fill")
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Uyku zamanlayıcısı")
-        .accessibilityValue(value)
-    }
-
-    private var shortText: String? {
-        switch timer.mode {
-        case nil: nil
-        case .until: "\(timer.minutesLeft ?? 0) dk"
-        case .endOfFile: "Bitince"
-        }
-    }
-
-    private var value: String {
-        switch timer.mode {
-        case nil: "Kapalı"
-        case .until: "\(timer.minutesLeft ?? 0) dakika kaldı"
-        case .endOfFile: "Dosya bitince"
-        }
+        .accessibilityValue(timer.summary)
     }
 }
