@@ -66,14 +66,14 @@ final class VLCEngine: NSObject, PlaybackEngine {
     }
 
     /// VLC'nin oynatıcısı silinirken kapanmayı bekler, görüntüyü açan parçası ise ana iş parçacığını.
-    /// Ana iş parçacığında silinirse ikisi birbirini sonsuza dek bekler; bu yüzden arka planda bırakılır.
-    /// Bir saniye içinde, ana iş parçacığındaki geçici başvurular da bitmiş olur.
+    /// Ana iş parçacığında silinirse ikisi birbirini sonsuza dek bekler. VLCKit'in o kuyrukta bekleyen
+    /// bildirimleri de oynatıcıya tutunduğundan, son başvurunun nerede biteceği bilinemez.
+    /// Bu yüzden oynatıcı durdurulur, ama hiç silinmez. Uygulamada tek motor olduğu için bellek birikmez.
     deinit {
         guard let player else { return }
         player.delegate = nil
         player.stop()
-        nonisolated(unsafe) let closing = Unmanaged.passRetained(player)
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1) { closing.release() }
+        _ = Unmanaged.passRetained(player)
     }
 
     func load(_ url: URL, startAt position: Double) {

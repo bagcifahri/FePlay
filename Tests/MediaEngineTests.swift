@@ -162,6 +162,26 @@ final class MediaEngineTests: XCTestCase {
         }
     }
 
+    /// Ana iş parçacığı o sırada uzun süre meşgulse VLCKit'in bekleyen bildirimleri oynatıcıya en son tutunan
+    /// olur. Oynatıcı onlarla birlikte ana iş parçacığında silinirse uygulama bir daha açılmamak üzere donar.
+    func testRemovingTheEngineWhileBusyDoesNotBlock() async throws {
+        for round in 0..<10 {
+            events = []
+            _ = try await open("ornek.mkv")
+            engine.play()
+            try await Task.sleep(for: .milliseconds(round * 30))
+            engine = nil
+            Self.blockMainThread(seconds: 1.5)
+            let start = ContinuousClock.now
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertLessThan(ContinuousClock.now - start, .seconds(3), "\(round)")
+            engine = MediaEngine()
+            engine.onEvent = { [weak self] in self?.events.append($0) }
+        }
+    }
+
+    private static func blockMainThread(seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
+
     func testBoundaryAndRate() async throws {
         _ = try await open("ornek.mkv", at: 2)
         engine.rate = 2
