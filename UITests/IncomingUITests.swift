@@ -39,7 +39,9 @@ final class IncomingUITests: AppTestCase {
         let app = launch(["--koyu", "--bos-gelenler", "--paylasim-ekrani"] + Self.largeText)
         XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
         capture("paylasim-sonucu-buyuk")
-        try audit(app)
+        // Diğer denetimler yazı boyutunu değiştirip ekranı kaydırıyor; karşıtlık o zaman yanlış ölçülüyor.
+        try audit(app, excluding: .all.subtracting(.contrast))
+        try audit(app, excluding: .contrast)
     }
 
     /// Gerçek paylaşma menüsünden eklentiye, oradan "Şimdi Oynat" ile oynatıcıya.
