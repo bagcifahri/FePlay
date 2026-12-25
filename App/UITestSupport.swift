@@ -16,6 +16,8 @@ enum UITestSupport {
         guard let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(prefix) }) else { return nil }
         var answers = Array(argument.dropFirst(prefix.count))
         return { _ in
+            // Gerçek doğrulama da hemen bitmez.
+            try await Task.sleep(for: .milliseconds(400))
             let answer = answers.count > 1 ? answers.removeFirst() : answers.first
             if answer != "1" { throw LAError(.userCancel) }
         }

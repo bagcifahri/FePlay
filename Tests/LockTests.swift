@@ -48,6 +48,21 @@ final class LockTests: XCTestCase {
         XCTAssertFalse(lock.isOpen, "onay almak kilidi açmaz")
     }
 
+    /// Ekran iki kez hazırlansa da vazgeçen kullanıcıya hemen yeniden sorulmaz; düğme ise hep sorar.
+    func testDoesNotAskAgainRightAfterRefusal() async {
+        var questions = 0
+        let lock = ContentLock { _ in
+            questions += 1
+            if questions == 1 { throw LAError(.userCancel) }
+        }
+        await lock.openAutomatically()
+        await lock.openAutomatically()
+        XCTAssertEqual(questions, 1)
+        XCTAssertFalse(lock.isOpen)
+        await lock.open()
+        XCTAssertTrue(lock.isOpen)
+    }
+
     func testOnlyOneQuestionAtATime() async {
         var questions = 0
         let lock = ContentLock { _ in

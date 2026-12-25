@@ -40,7 +40,8 @@ class AppTestCase: XCTestCase {
     func audit(_ app: XCUIApplication, excluding extra: XCUIAccessibilityAuditType = []) throws {
         dismissSystemBanner()
         let tabBar = app.tabBars.firstMatch
-        let tabBarTop = tabBar.exists ? tabBar.frame.minY : .infinity
+        let hasTabBar = tabBar.exists
+        let bottom = hasTabBar ? tabBar.frame.minY : app.frame.maxY
         try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType).subtracting(extra)) { issue in
             let element = issue.element
             switch issue.auditType {
@@ -53,8 +54,9 @@ class AppTestCase: XCTestCase {
             case .contrast:
                 // Sistem, sekme çubuğunun altına giren yazıyı soldurur; kaydırınca netleşir.
                 // Çubuğun arkasında tamamen kalan öğe hiç bildirilmiyor.
-                guard let element else { return tabBarTop < .infinity }
-                return element.frame.maxY > tabBarTop - 24
+                guard let element else { return hasTabBar }
+                // Sekme çubuğu yoksa: ekranın altında yarım kalan yazı.
+                return element.frame.maxY > bottom - 24
             default:
                 return false
             }

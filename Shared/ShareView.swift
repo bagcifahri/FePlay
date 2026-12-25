@@ -14,7 +14,6 @@ struct ShareView: View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding()
                 .navigationTitle("FePlay")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -59,11 +58,12 @@ struct ShareView: View {
                     Text(title).font(.headline).accessibilityHidden(true)
                     ProgressView(progress).labelsHidden().accessibilityLabel(title)
                 }
+                .padding()
             } else {
                 ProgressView(title)
             }
         case let .finished(summary):
-            ScrollView { finished(summary) }
+            ScrollView { finished(summary).padding() }
                 .defaultScrollAnchor(.center, for: .alignment)
                 .scrollBounceBehavior(.basedOnSize)
         case .storageUnavailable:
@@ -72,6 +72,7 @@ struct ShareView: View {
                 detail: "FePlay'in paylaşım alanına ulaşılamadı. FePlay'i AltStore ile yeniden kur ve eklentileri koru.",
                 symbol: "exclamationmark.triangle.fill"
             )
+            .padding()
         }
     }
 

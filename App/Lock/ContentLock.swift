@@ -13,6 +13,7 @@ final class ContentLock {
     var errorMessage: String?
     @ObservationIgnored private let authenticate: Authenticator
     @ObservationIgnored private var isAsking = false
+    @ObservationIgnored private var refusedAt: ContinuousClock.Instant?
 
     init(authenticate: Authenticator? = nil) {
         #if DEBUG
@@ -32,6 +33,13 @@ final class ContentLock {
         return true
     }
 
+    /// Kilitli ekran açılınca kendiliğinden sorar. iOS yeni ekranı iki kez hazırlayabildiği için,
+    /// az önce vazgeçildiyse yeniden sormaz.
+    func openAutomatically() async {
+        if let refusedAt, refusedAt.duration(to: .now) < .seconds(1) { return }
+        await open()
+    }
+
     func close() { isOpen = false }
 
     /// Kilit açık olsa da sorar.
@@ -43,6 +51,7 @@ final class ContentLock {
             try await authenticate(reason)
             return true
         } catch {
+            refusedAt = .now
             errorMessage = Self.message(for: error)
             return false
         }

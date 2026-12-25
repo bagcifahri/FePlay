@@ -53,7 +53,7 @@ private struct LockedScreen: View {
                 }
                 .multilineTextAlignment(.center)
                 .accessibilityElement(children: .combine)
-                Button { open() } label: {
+                Button { Task { await model.lock.open() } } label: {
                     Label("Kilidi Aç", systemImage: "lock.open.fill")
                         .font(.headline)
                         .padding(.horizontal, 8)
@@ -73,11 +73,9 @@ private struct LockedScreen: View {
         .onAppear {
             guard asksAtOnce, !didAsk else { return }
             didAsk = true
-            open()
+            Task { await model.lock.openAutomatically() }
         }
     }
-
-    private func open() { Task { await model.lock.open() } }
 }
 
 /// Kilitlenebilen şeyler.
