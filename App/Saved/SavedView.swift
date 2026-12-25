@@ -4,9 +4,11 @@ import SwiftUI
 struct SavedView: View {
     let model: AppModel
 
+    @State private var path: [FolderRoute] = []
+
     var body: some View {
-        NavigationStack {
-            SavedList(model: model, folderID: nil)
+        NavigationStack(path: $path) {
+            SavedList(model: model, folderID: nil, openFolder: { path = [FolderRoute(id: $0)] })
                 .navigationDestination(for: FolderRoute.self) { route in
                     let folder = model.library.folder(route.id)
                     LockGate(model: model, title: folder?.name ?? "Klasör", isLocked: folder?.isLocked ?? false) {
@@ -17,7 +19,6 @@ struct SavedView: View {
     }
 }
 
-/// Listenin seçim türünden (`UUID`) farklı olmalı; yoksa bağlantı açılmak yerine satırı seçebilir.
 private struct FolderRoute: Hashable {
     let id: UUID
 }
@@ -25,6 +26,7 @@ private struct FolderRoute: Hashable {
 struct SavedList: View {
     let model: AppModel
     let folderID: UUID?
+    var openFolder: (UUID) -> Void = { _ in }
 
     /// Ad sorulan işler.
     private enum Naming {
@@ -133,11 +135,13 @@ struct SavedList: View {
     private var folderSection: some View {
         Section {
             ForEach(library.folders) { folder in
-                NavigationLink(value: FolderRoute(id: folder.id)) {
-                    ListRow(
-                        symbol: folder.isLocked && !model.lock.isOpen ? "lock.fill" : "folder.fill",
-                        name: folder.name, detail: detail(folder)
-                    )
+                // NavigationLink, seçilebilen listede klasörü üst üste iki kez açabiliyor.
+                Group {
+                    if isEditing {
+                        folderRow(folder)
+                    } else {
+                        Button { openFolder(folder.id) } label: { folderRow(folder) }.buttonStyle(.plain)
+                    }
                 }
                 .selectionDisabled()
                 .contextMenu {
@@ -153,6 +157,21 @@ struct SavedList: View {
         } header: {
             header("Klasörler")
         }
+    }
+
+    private func folderRow(_ folder: SavedFolder) -> some View {
+        HStack(spacing: 8) {
+            ListRow(
+                symbol: folder.isLocked && !model.lock.isOpen ? "lock.fill" : "folder.fill",
+                name: folder.name, detail: detail(folder)
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
     }
 
     private func detail(_ folder: SavedFolder) -> String {

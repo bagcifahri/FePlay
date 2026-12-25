@@ -23,6 +23,10 @@ final class LockUITests: AppTestCase {
         app.activate()
     }
 
+    private func goBack(in app: XCUIApplication) {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
     func testLockedFolder() throws {
         // Kilitlerken doğrulanır, ilk açışta vazgeçilir, sonra hep doğrulanır.
         let app = launch("--ornek-kayitlar", "--kimlik=101")
@@ -34,7 +38,12 @@ final class LockUITests: AppTestCase {
         chooseFromMenu("Klasöre Taşı", of: "İkinci bölüm", in: app)
         XCTAssertTrue(app.navigationBars["Klasöre taşı"].waitForExistence(timeout: 5))
         app.buttons["Dersler"].tap()
-        XCTAssertTrue(row("Dersler, Klasör, 1 dosya", in: app).waitForExistence(timeout: 5))
+        let folder = row("Dersler, Klasör, 1 dosya", in: app)
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        folder.tap()
+        XCTAssertTrue(app.navigationBars["Dersler"].waitForExistence(timeout: 5))
+        goBack(in: app)
+        XCTAssertTrue(folder.waitForExistence(timeout: 5), "Tek Geri ile ana listeye dönülmeli")
 
         chooseFromMenu("Kilitle", of: "Dersler", in: app)
         let alert = app.alerts["Klasör kilitlensin mi?"]
@@ -62,7 +71,7 @@ final class LockUITests: AppTestCase {
         XCTAssertFalse(row("İkinci bölüm", in: app).exists)
         unlock.tap()
         XCTAssertTrue(row("İkinci bölüm", in: app).waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack(in: app)
         XCTAssertTrue(row("Dersler, Klasör, 1 dosya, kilidi açık", in: app).waitForExistence(timeout: 5))
 
         leaveAndReturn(app)
@@ -91,6 +100,10 @@ final class LockUITests: AppTestCase {
         app.alerts["Liste kilitlensin mi?"].buttons["Kilitle"].tap()
         XCTAssertTrue(row("Yolculuk, Kilitli liste", in: app).waitForExistence(timeout: 5))
         capture("kilitli-liste")
+        row("Yolculuk, Kilitli liste", in: app).tap()
+        XCTAssertTrue(row("Birinci bölüm", in: app).waitForExistence(timeout: 5))
+        goBack(in: app)
+        XCTAssertTrue(row("Yolculuk, 1 dosya, 1 dakika, kilidi açık", in: app).waitForExistence(timeout: 5))
 
         chooseFromMenu("Oynat", of: "Yolculuk", in: app)
         XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 15))

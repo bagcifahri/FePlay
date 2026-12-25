@@ -33,8 +33,7 @@ final class ContentLock {
         return true
     }
 
-    /// Kilitli ekran açılınca kendiliğinden sorar. iOS yeni ekranı iki kez hazırlayabildiği için,
-    /// az önce vazgeçildiyse yeniden sormaz.
+    /// Kilitli ekran açılınca kendiliğinden sorar; az önce vazgeçildiyse üstelemez.
     func openAutomatically() async {
         if let refusedAt, refusedAt.duration(to: .now) < .seconds(1) { return }
         await open()
