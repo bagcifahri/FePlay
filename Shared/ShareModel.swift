@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import UniformTypeIdentifiers
 
-/// Paylaşılan dosyaları Gelenler'e ekler. Ekranı `ShareView` çizer.
+/// Paylaşılan dosyaları ortak alana kopyalar; uygulama oradan Kaydedilenler'e taşır. Ekranı `ShareView` çizer.
 @MainActor
 @Observable
 final class ShareModel {
@@ -14,7 +14,7 @@ final class ShareModel {
 
     struct Summary: Equatable {
         var added = 0
-        /// Gelenler'de zaten bulunan, bu yüzden yeniden eklenmeyen dosyaların sayısı.
+        /// Uygulamanın henüz almadığı, bu yüzden yeniden eklenmeyen dosyaların sayısı.
         var existing = 0
         var failures: [Failure] = []
     }
@@ -37,7 +37,7 @@ final class ShareModel {
     /// O an kopyalanan dosyanın ilerlemesi.
     private(set) var progress: Progress?
 
-    /// Paylaşılan dosyaların Gelenler'deki adları, paylaşıldıkları sırayla.
+    /// Paylaşılan dosyaların ortak alandaki adları, paylaşıldıkları sırayla.
     private(set) var fileNames: [String] = []
 
     /// Uygulamadaki klasör ve listeler. Uygulama hiç açılmadıysa boştur.

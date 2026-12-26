@@ -16,7 +16,7 @@ struct ShareTargets: Codable, Equatable, Sendable {
 
 /// Bir paylaşımdaki dosyaların konacağı yer.
 struct ShareDestination: Codable, Equatable, Sendable {
-    /// Gelenler'deki adları.
+    /// Ortak alandaki adları.
     var fileNames: [String] = []
     var folderID: UUID?
     var playlistIDs: [UUID] = []

@@ -45,7 +45,10 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            StatusRow(title: "Paylaşım alanı", value: model.inbox.inbox == nil ? "Ulaşılamıyor" : "Çalışıyor")
+            StatusRow(
+                title: "Paylaşım alanı",
+                value: model.inbox.inbox == nil ? "Ulaşılamıyor. FePlay'i AltStore ile yeniden kur ve eklentileri koru." : "Çalışıyor"
+            )
             StatusRow(title: "Sürüm", value: Self.version)
             Link("VLCKit'in kaynak kodu", destination: URL(string: "https://code.videolan.org/videolan/VLCKit")!)
         } header: { header("Hakkında") } footer: {
@@ -84,7 +87,6 @@ private struct StorageSection: View {
             // Bölümün kendisine eklenen iş ve uyarılar her satır için ayrı ayrı çalışırdı.
             StatusRow(title: "Kaydedilenler", value: text(usage?.saved))
                 .task { usage = await model.storageUsage() }
-            StatusRow(title: "Gelenler", value: text(usage?.inbox))
             StatusRow(title: "Geçici dosyalar", value: text(usage?.temporary))
             ChoiceRow(title: "Geçici dosyaları sil", selection: $settings.values.temporaryDays, options: [1, 7, 30]) {
                 "\($0) gün sonra"
@@ -101,7 +103,7 @@ private struct StorageSection: View {
                     }
                     Button("Vazgeç", role: .cancel) {}
                 } message: {
-                    Text("Bunlar Son Açılanlar'dan bir daha açılamaz. Gelenler ve Kaydedilenler etkilenmez. O an çalınan sıra silinmez.")
+                    Text("Bunlar Son Açılanlar'dan bir daha açılamaz. Kaydedilenler etkilenmez. O an çalınan sıra silinmez.")
                 }
         } header: {
             Text("Depolama").foregroundStyle(Color.primary)

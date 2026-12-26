@@ -22,7 +22,7 @@ struct MediaItem: Identifiable, Equatable, Sendable {
     var title: String
     let kind: Kind
     let size: Int64
-    /// Gelenler'deki ve Kaydedilenler'deki dosyalar zaten listede durduğu için Son Açılanlar'a eklenmez.
+    /// Kaydedilenler'deki ve paylaşılan dosyalar Son Açılanlar'a eklenmez.
     let isListed: Bool
 
     var id: URL { url }

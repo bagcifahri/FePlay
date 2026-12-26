@@ -250,7 +250,7 @@ struct SavedList: View {
         }
         if folderID != nil { return "Bu klasör boş. Bir dosyayı buraya koymak için dosyanın Klasöre Taşı eylemini kullan." }
         if !library.folders.isEmpty { return "Ana listede dosya yok." }
-        return "Henüz kaydedilen dosya yok. Bir dosyayı açıp oynatıcıdaki Kaydedilenlere ekle düğmesine bas; kopyası burada kalır."
+        return "Henüz kaydedilen dosya yok. Başka bir uygulamadan FePlay ile dosya paylaş ya da bir dosyayı açıp oynatıcıdaki Kaydedilenlere ekle düğmesine bas; kopyası burada kalır."
     }
 
     @ViewBuilder

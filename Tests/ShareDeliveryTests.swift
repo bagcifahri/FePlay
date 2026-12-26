@@ -1,7 +1,7 @@
 import XCTest
 @testable import FePlay
 
-/// Paylaşırken seçilen yere taşıma.
+/// Paylaşılanları Kaydedilenler'e ve seçilen yere taşıma.
 @MainActor
 final class ShareDeliveryTests: XCTestCase {
     private let suite = "teslim-testleri"
@@ -34,6 +34,8 @@ final class ShareDeliveryTests: XCTestCase {
     private func receive(_ name: String) throws -> URL {
         let file = root.appending(path: name)
         try Data(name.utf8).write(to: file)
+        // Eklenme sıraları belli olsun.
+        Thread.sleep(forTimeInterval: 0.02)
         return try XCTUnwrap(inbox.inbox).add(copying: file)
     }
 
@@ -54,11 +56,13 @@ final class ShareDeliveryTests: XCTestCase {
         async let second: Void = delivery.deliver()
         _ = await (first, second)
 
-        XCTAssertEqual(inbox.items.map(\.name), ["c"])
-        XCTAssertEqual(library.items.map(\.title), ["b", "a"])
-        XCTAssertEqual(library.count(in: folder.id), 2)
-        XCTAssertEqual(playlists.playlist(list.id)?.itemIDs, library.items.map(\.id))
-        XCTAssertEqual(delivery.delivered["a.mp3"], library.items.last?.id)
+        XCTAssertTrue(inbox.items.isEmpty)
+        XCTAssertEqual(library.items.map(\.title), ["a", "b", "c"])
+        XCTAssertEqual(library.visible(in: folder.id).map(\.title), ["a", "b"])
+        XCTAssertEqual(library.visible(in: nil).map(\.title), ["c"], "yer seçilmeyen dosya ana listeye girer")
+        // Listede paylaşıldıkları sıra korunur.
+        XCTAssertEqual(playlists.playlist(list.id)?.itemIDs, [library.items[1].id, library.items[0].id])
+        XCTAssertEqual(delivery.delivered["a.mp3"], library.items.first?.id)
         XCTAssertTrue(desk.requests().isEmpty)
     }
 
@@ -83,17 +87,72 @@ final class ShareDeliveryTests: XCTestCase {
         await delivery().deliver()
         XCTAssertEqual(library.items.map(\.id), [try XCTUnwrap(id)])
         XCTAssertEqual(library.items.first?.folderID, folder.id)
+        XCTAssertTrue(inbox.items.isEmpty)
     }
 
-    func testDeletedPlacesAndMissingFilesLeaveTheInboxAlone() async throws {
+    func testFileGoesToTheMainListWhenItsPlaceWasDeleted() async throws {
         try receive("a.mp3")
         let folder = try XCTUnwrap(library.addFolder("Dersler"))
         try request(["a.mp3"], folder: UUID(), lists: [UUID()])
         try request(["yok.mp3"], folder: folder.id)
         await delivery().deliver()
-        XCTAssertEqual(inbox.items.map(\.name), ["a"])
-        XCTAssertTrue(library.items.isEmpty)
+        XCTAssertTrue(inbox.items.isEmpty)
+        XCTAssertEqual(library.visible(in: nil).map(\.title), ["a"])
         XCTAssertTrue(desk.requests().isEmpty)
+    }
+
+    /// Dosya alındıktan sonra paylaşım penceresine dönülüp yer seçilebilir.
+    func testPlaceChosenAfterTheFileWasTaken() async throws {
+        try receive("a.mp3")
+        let folder = try XCTUnwrap(library.addFolder("Dersler"))
+        let delivery = delivery()
+        await delivery.deliver()
+        XCTAssertEqual(library.visible(in: nil).count, 1)
+        try request(["a.mp3"], folder: folder.id)
+        await delivery.deliver()
+        XCTAssertEqual(library.visible(in: folder.id).map(\.title), ["a"])
+        XCTAssertTrue(desk.requests().isEmpty)
+    }
+
+    /// Aynı adda ama farklı içerikte bir dosya sonradan paylaşılırsa ikisi de durur.
+    func testDifferentFileWithTheSameNameIsKept() async throws {
+        let delivery = delivery()
+        try receive("a.mp3")
+        await delivery.deliver()
+        let first = delivery.delivered["a.mp3"]
+        let other = root.appending(path: "a.mp3")
+        try Data("b.mp3".utf8).write(to: other)
+        try XCTUnwrap(inbox.inbox).add(copying: other)
+        await delivery.deliver()
+        XCTAssertEqual(library.items.count, 2)
+        XCTAssertNotEqual(delivery.delivered["a.mp3"], first)
+        XCTAssertTrue(inbox.items.isEmpty)
+    }
+
+    /// Kaydedilemeyen dosya ve seçilen yeri kaybolmaz; sonraki açılışta yeniden denenir.
+    func testFailedFileWaitsWithItsPlace() async throws {
+        try receive("a.mp3")
+        let folder = try XCTUnwrap(library.addFolder("Dersler"))
+        try request(["a.mp3"], folder: folder.id)
+        let directory = library.files.directory.path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory)
+        await delivery().deliver()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory)
+        XCTAssertTrue(library.items.isEmpty)
+        XCTAssertEqual(inbox.items.map(\.name), ["a"])
+        XCTAssertEqual(desk.requests().count, 1)
+        XCTAssertTrue(try XCTUnwrap(library.errorMessage).hasSuffix("bir daha denenecek."))
+
+        await delivery().deliver()
+        XCTAssertEqual(library.visible(in: folder.id).map(\.title), ["a"])
+        XCTAssertTrue(inbox.items.isEmpty)
+        XCTAssertTrue(desk.requests().isEmpty)
+    }
+
+    func testMessages() {
+        XCTAssertEqual(ShareDelivery.message(count: 1, isPlaced: false, isNew: true), "Paylaştığın dosya Kaydedilenler'e eklendi")
+        XCTAssertEqual(ShareDelivery.message(count: 3, isPlaced: true, isNew: true), "Paylaştığın 3 dosya seçtiğin yerlere eklendi")
+        XCTAssertEqual(ShareDelivery.message(count: 1, isPlaced: false, isNew: false), "Paylaştığın dosya zaten Kaydedilenler'de")
     }
 
     func testPlayingFileIsNotRemovedFromTheInbox() async throws {

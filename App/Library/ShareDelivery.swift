@@ -1,15 +1,15 @@
 import Foundation
 
-/// Paylaşırken yeri seçilmiş dosyaları Gelenler'den o klasöre ve listelere taşır.
+/// Paylaşılan dosyaları ortak alandan Kaydedilenler'e, yeri seçildiyse o klasöre ve listelere de taşır.
 @MainActor
 final class ShareDelivery {
     private let desk: ShareDesk?
     private let inbox: InboxStore
     private let library: LibraryStore
     private let playlists: PlaylistStore
-    /// Çalma sırasındaki dosya Gelenler'den silinmez; yoksa oynatma kesilir.
+    /// Çalma sırasındaki dosya ortak alandan silinmez; yoksa oynatma kesilir.
     private let isInUse: (URL) -> Bool
-    /// Taşınan dosyaların Gelenler'deki adları ve Kaydedilenler'deki kimlikleri.
+    /// Taşınan dosyaların ortak alandaki adları ve Kaydedilenler'deki kimlikleri.
     private(set) var delivered: [String: UUID] = [:]
     private var last: Task<Void, Never>?
 
@@ -52,35 +52,59 @@ final class ShareDelivery {
     }
 
     private func process() async {
-        guard let desk else { return }
-        let requests = desk.requests()
-        guard !requests.isEmpty else { return }
+        // İstekler dosyalardan sonra yazıldığı için önce onlar okunur.
+        let requests = desk?.requests() ?? []
         inbox.refresh()
-        // Aynı dosya art arda iki kez paylaşılmış olabilir; Gelenler'den bu yüzden en son silinir.
+        // En eski paylaşılan önce eklenir.
+        let arrivals = Array(inbox.items.reversed())
+        guard !requests.isEmpty || !arrivals.isEmpty else { return }
+        let known = Set(library.items.map(\.id))
+
         var saved: [String: UUID] = [:]
         var failed: Set<String> = []
+        for item in arrivals {
+            let name = item.url.lastPathComponent
+            if let id = await library.save(MediaItem(url: item.url, size: item.size, isListed: true), quietly: true) {
+                saved[name] = id
+            } else {
+                failed.insert(name)
+                // Bu ad, daha önce eklenen başka bir dosyayı gösteriyor olabilir.
+                delivered[name] = nil
+            }
+        }
+        if !failed.isEmpty, let message = library.errorMessage {
+            library.errorMessage = "\(message) Paylaştığın dosya silinmedi; FePlay'i yeniden açınca bir daha denenecek."
+        }
+        let isFresh = saved.contains { delivered[$0.key] != $0.value }
+        delivered.merge(saved) { $1 }
+
+        var placed: Set<UUID> = []
         for request in requests {
             let destination = request.destination
-            // Seçilen yerler bu arada silindiyse dosya Gelenler'de kalır.
-            if library.folder(destination.folderID) != nil || destination.playlistIDs.contains(where: { playlists.playlist($0) != nil }) {
-                for name in destination.fileNames where saved[name] == nil && !failed.contains(name) {
-                    guard let item = inbox.items.first(where: { $0.url.lastPathComponent == name }) else { continue }
-                    let media = MediaItem(url: item.url, size: item.size, isListed: true)
-                    if let id = await library.save(media, quietly: true) { saved[name] = id } else { failed.insert(name) }
-                }
-                let ids = destination.fileNames.compactMap { saved[$0] }
-                if let folder = library.folder(destination.folderID) { library.put(Set(ids), in: folder.id) }
-                for list in destination.playlistIDs { playlists.add(ids, to: list) }
+            // Yer, dosya eklendikten sonra seçilmiş olabilir; o yüzden önceki aktarmalara da bakılır.
+            let ids = destination.fileNames.compactMap { delivered[$0] }.filter { id in library.items.contains { $0.id == id } }
+            if !ids.isEmpty, let folder = library.folder(destination.folderID) {
+                library.put(Set(ids), in: folder.id)
+                placed.formUnion(ids)
             }
-            desk.remove(request)
+            for list in destination.playlistIDs where playlists.playlist(list) != nil {
+                playlists.add(ids, to: list)
+                placed.formUnion(ids)
+            }
+            // Eklenemeyen dosyanın yeri de unutulmaz.
+            if failed.isDisjoint(with: destination.fileNames) { desk?.remove(request) }
         }
-        guard !saved.isEmpty else { return }
-        delivered.merge(saved) { $1 }
-        for item in inbox.items where saved[item.url.lastPathComponent] != nil && !isInUse(item.url) { inbox.delete(item) }
-        Announcer.say(
-            saved.count == 1 ? "Paylaştığın dosya seçtiğin yere eklendi" : "Paylaştığın \(saved.count) dosya seçtiğin yerlere eklendi",
-            isDetail: true
-        )
+        for item in arrivals where saved[item.url.lastPathComponent] != nil && !isInUse(item.url) { inbox.delete(item) }
+
+        let ids = Set(saved.values).union(placed)
+        guard !ids.isEmpty, isFresh || !placed.isEmpty else { return }
+        Announcer.say(Self.message(count: ids.count, isPlaced: placed == ids, isNew: !ids.isSubset(of: known)), isDetail: true)
         Task { await library.loadMissingDurations() }
+    }
+
+    static func message(count: Int, isPlaced: Bool, isNew: Bool) -> String {
+        let subject = count == 1 ? "Paylaştığın dosya" : "Paylaştığın \(count) dosya"
+        if isPlaced { return "\(subject) seçtiğin \(count == 1 ? "yere" : "yerlere") eklendi" }
+        return isNew ? "\(subject) Kaydedilenler'e eklendi" : "\(subject) zaten Kaydedilenler'de"
     }
 }

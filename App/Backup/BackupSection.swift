@@ -54,7 +54,7 @@ struct BackupSection: View {
         } header: {
             Text("Yedekleme").foregroundStyle(Color.primary)
         } footer: {
-            Text("Kaydedilenler, klasörler, çalma listeleri, yer işaretleri, kaldığın yerler, ayarlar ve dosyalara özel ayarlar yedeklenir. Gelenler ve Son Açılanlar yedeğe girmez. Kayıtların yedeği küçüktür, ama içinde ses ve video dosyaları yoktur. Yedeğin kendisi kilitli değildir; kilitli klasörlerindeki dosyalar da ona açık olarak girer.")
+            Text("Kaydedilenler, klasörler, çalma listeleri, yer işaretleri, kaldığın yerler, ayarlar ve dosyalara özel ayarlar yedeklenir. Son Açılanlar yedeğe girmez. Kayıtların yedeği küçüktür, ama içinde ses ve video dosyaları yoktur. Yedeğin kendisi kilitli değildir; kilitli klasörlerindeki dosyalar da ona açık olarak girer.")
                 .foregroundStyle(Color.primary)
         }
     }

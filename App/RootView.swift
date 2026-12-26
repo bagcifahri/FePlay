@@ -4,17 +4,17 @@ import SwiftUI
 struct RootView: View {
     nonisolated static let screenKey = "sekme"
 
-    enum Screen: String { case inbox, saved, playlists, settings }
+    enum Screen: String { case saved, recents, playlists, settings }
 
     @Bindable var model: AppModel
 
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(RootView.screenKey) private var screen = Screen.inbox
+    @AppStorage(RootView.screenKey) private var screen = Screen.saved
 
     var body: some View {
         TabView(selection: $screen) {
-            Tab("Gelenler", systemImage: "tray.and.arrow.down", value: Screen.inbox) { InboxView(model: model) }
             Tab("Kaydedilenler", systemImage: "books.vertical", value: Screen.saved) { SavedView(model: model) }
+            Tab("Son Açılanlar", systemImage: "clock", value: Screen.recents) { RecentsView(model: model) }
             Tab("Listeler", systemImage: "music.note.list", value: Screen.playlists) { PlaylistsView(model: model) }
             Tab("Ayarlar", systemImage: "gearshape", value: Screen.settings) { SettingsView(model: model) }
         }

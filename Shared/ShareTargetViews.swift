@@ -63,7 +63,7 @@ private struct FolderChoice: View {
                     }
                 }
             } footer: {
-                Text("Klasöre konan dosya Kaydedilenler'e taşınır, Gelenler'de kalmaz.").foregroundStyle(Color.primary)
+                Text("Klasör seçmezsen dosya Kaydedilenler'in ana listesine eklenir.").foregroundStyle(Color.primary)
             }
         }
         .navigationTitle("Klasör seç")
@@ -90,7 +90,7 @@ private struct PlaylistChoice: View {
                     }
                 }
             } footer: {
-                Text("Birden çok liste seçebilirsin. Listeye eklenen dosya Kaydedilenler'e taşınır, Gelenler'de kalmaz.")
+                Text("Birden çok liste seçebilirsin. Dosya, Kaydedilenler'e de eklenir.")
                     .foregroundStyle(Color.primary)
             }
         }

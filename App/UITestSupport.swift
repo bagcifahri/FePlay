@@ -3,7 +3,8 @@ import AVFoundation
 import LocalAuthentication
 import SwiftUI
 
-/// Arayüz testleri için Gelenler klasörünü bilinen bir duruma getirir.
+/// Arayüz testleri için uygulamayı bilinen bir duruma getirir. Örnek dosyalar paylaşılmış gibi ortak alana konur;
+/// uygulama onları açılınca Kaydedilenler'e taşır.
 enum UITestSupport {
     static var colorScheme: ColorScheme? {
         ProcessInfo.processInfo.arguments.contains("--koyu") ? .dark : nil
@@ -56,7 +57,7 @@ enum UITestSupport {
         let wantsSaved = arguments.contains("--ornek-kayitlar")
         // Testin kendi paketindeki dosyalar; test telefonu Mac'in diskini okuyabilir.
         let extra = ProcessInfo.processInfo.environment["ORNEK_DOSYALAR"]?.components(separatedBy: "\n") ?? []
-        guard let inbox, wantsSamples || wantsVideo || wantsSaved || !extra.isEmpty || arguments.contains("--bos-gelenler") else { return }
+        guard let inbox, wantsSamples || wantsVideo || wantsSaved || !extra.isEmpty || arguments.contains("--bos") else { return }
 
         resetLibrary(addingSamples: wantsSaved)
         if let desk = SharedStorage.desk() {
@@ -76,8 +77,8 @@ enum UITestSupport {
 
         let source = FileManager.default.temporaryDirectory.appending(path: "ornek.wav")
         try? silentWAV(seconds: 72).write(to: source)
-        _ = try? inbox.add(copying: source, suggestedName: "Sabah kaydı")
         _ = try? inbox.add(copying: source, suggestedName: "Uzun adıyla satıra sığmayan bir röportajın ikinci bölümü")
+        _ = try? inbox.add(copying: source, suggestedName: "Sabah kaydı")
     }
 
     private static let sampleTargets = ShareTargets(

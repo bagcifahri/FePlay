@@ -1,6 +1,6 @@
 import Foundation
 
-/// Paylaşım eklentisinin uygulamaya "Gelenler'deki şu dosyaları çal" deme yolu.
+/// Paylaşım eklentisinin uygulamaya "paylaşılan şu dosyaları çal" deme yolu.
 enum PlayLink {
     static let scheme = "feplay"
     private static let host = "oynat"

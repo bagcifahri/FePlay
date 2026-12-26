@@ -87,7 +87,7 @@ extension FileSettings: Codable {
     }
 }
 
-/// Dosyalara özel ayarlar. Yer işaretleri gibi dosya adı ve boyutuyla tutulur; aynı dosya Gelenler'den de
+/// Dosyalara özel ayarlar. Yer işaretleri gibi dosya adı ve boyutuyla tutulur; aynı dosya Son Açılanlar'dan da
 /// Kaydedilenler'den de açılsa ayarları yerindedir.
 @MainActor
 @Observable

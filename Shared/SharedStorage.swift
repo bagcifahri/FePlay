@@ -26,6 +26,7 @@ enum SharedStorage {
     /// Ortak alana ulaşılamıyorsa `nil` döner; çağıran taraf bunu kullanıcıya söylemelidir.
     static func inbox() -> Inbox? {
         guard let container = containerURL() else { return nil }
+        // Klasörün adı değişmemeli: 0.9.1 ve öncesinde "Gelenler"de kalan dosyalar da buradan taşınır.
         return try? Inbox(directory: container.appending(path: "Gelenler", directoryHint: .isDirectory))
     }
 }

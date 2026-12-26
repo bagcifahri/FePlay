@@ -9,7 +9,7 @@ struct InboxItem: Identifiable, Equatable, Sendable {
     var name: String { url.deletingPathExtension().lastPathComponent }
 }
 
-/// Paylaşım menüsünden gelen dosyaların tutulduğu klasör.
+/// Paylaşım menüsünden gelen dosyaların, uygulama açılıp onları alana kadar durduğu klasör.
 struct Inbox: Sendable {
     let directory: URL
 

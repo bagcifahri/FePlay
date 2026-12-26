@@ -1,12 +1,10 @@
 import Foundation
-import Observation
 
+/// Paylaşım eklentisinin bıraktığı dosyalar. Burada kalmazlar; `ShareDelivery` onları Kaydedilenler'e taşır.
 @MainActor
-@Observable
 final class InboxStore {
     let inbox: Inbox?
     private(set) var items: [InboxItem] = []
-    var errorMessage: String?
 
     init(inbox: Inbox?) {
         self.inbox = inbox
@@ -18,7 +16,7 @@ final class InboxStore {
         do {
             items = try inbox.items()
         } catch {
-            errorMessage = "Gelenler okunamadı. \(error.localizedDescription)"
+            NSLog("FePlay: paylaşılan dosyalar okunamadı: %@", String(describing: error))
         }
     }
 
@@ -26,7 +24,7 @@ final class InboxStore {
         do {
             try inbox?.remove(item)
         } catch {
-            errorMessage = "\(item.name) silinemedi. \(error.localizedDescription)"
+            NSLog("FePlay: taşınan dosya paylaşım alanından silinemedi: %@", String(describing: error))
         }
         refresh()
     }

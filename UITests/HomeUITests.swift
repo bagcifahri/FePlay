@@ -1,16 +1,18 @@
 import XCTest
 
-/// Gelenler ekranı ve oynatıcı.
+/// Açılış ekranı, Son Açılanlar ve oynatıcı.
 @MainActor
 final class HomeUITests: AppTestCase {
-    func testEmptyInbox() throws {
-        let app = launch("--bos-gelenler")
-        XCTAssertTrue(row("Henüz dosya yok", in: app).waitForExistence(timeout: 10))
-        capture("bos-gelenler")
+    func testNoRecents() throws {
+        let app = launch("--bos")
+        app.tabBars.buttons["Son Açılanlar"].tap()
+        XCTAssertTrue(row("Henüz açılan dosya yok", in: app).waitForExistence(timeout: 10))
+        capture("son-acilanlar-bos")
         try audit(app)
     }
 
-    func testRowReadsNameKindAndDuration() throws {
+    /// Paylaşılan dosyalar açılışta Kaydedilenler'e taşınır, Son Açılanlar'da görünmez.
+    func testSharedFilesGoToSaved() throws {
         let app = launch("--ornek-dosyalar")
         let sample = row("Sabah kaydı", in: app)
         XCTAssertTrue(sample.waitForExistence(timeout: 10))
@@ -18,8 +20,12 @@ final class HomeUITests: AppTestCase {
         let complete = NSPredicate(format: "label CONTAINS 'Ses' AND label CONTAINS '1 dakika 12 saniye'")
         expectation(for: complete, evaluatedWith: sample)
         waitForExpectations(timeout: 10)
-        capture("gelenler")
+        XCTAssertTrue(app.navigationBars["Kaydedilenler"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Gelenler"].exists)
+        capture("paylasilanlar-kaydedildi")
         try audit(app)
+        app.tabBars.buttons["Son Açılanlar"].tap()
+        XCTAssertTrue(row("Henüz açılan dosya yok", in: app).waitForExistence(timeout: 5))
     }
 
     func testDeleteAsksFirst() {
@@ -138,7 +144,8 @@ final class HomeUITests: AppTestCase {
     }
 
     func testOpenMenu() {
-        let app = launch("--bos-gelenler")
+        let app = launch("--bos")
+        app.tabBars.buttons["Son Açılanlar"].tap()
         app.buttons["Dosya aç"].tap()
         XCTAssertTrue(app.buttons["Dosyalar'dan Aç"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Fotoğraflar'dan Aç"].exists)

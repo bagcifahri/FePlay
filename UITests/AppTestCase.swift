@@ -7,7 +7,7 @@ class AppTestCase: XCTestCase {
         launch(arguments)
     }
 
-    /// `files`: `Tests/Ornekler` içindeki dosyalar; Gelenler'e konur.
+    /// `files`: `Tests/Ornekler` içindeki dosyalar; paylaşılmış gibi eklenir.
     func launch(_ arguments: [String], files: [String] = []) -> XCUIApplication {
         continueAfterFailure = true
         let app = XCUIApplication()
@@ -31,6 +31,14 @@ class AppTestCase: XCTestCase {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", text))
             .firstMatch
+    }
+
+    /// Başka bir uygulama "Birlikte Aç" ile iki dosya yollamış gibi davranır; `--disaridan-ac` ister.
+    func sendFiles() {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName("app.feplay.test.disaridan-ac" as CFString), nil, nil, true
+        )
     }
 
     static let largeText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]

@@ -35,32 +35,34 @@ final class SavedUITests: AppTestCase {
     }
 
     func testSaveFromPlayerSurvivesRestart() throws {
-        var app = launch("--ornek-dosyalar")
+        var app = launch("--bos", "--disaridan-ac")
         openSaved(in: app)
         XCTAssertTrue(row("Henüz kaydedilen dosya yok", in: app).waitForExistence(timeout: 5))
         capture("kaydedilenler-bos")
         try audit(app)
 
-        app.tabBars.buttons["Gelenler"].tap()
-        openPlayer("Sabah kaydı", in: app)
+        app.tabBars.buttons["Son Açılanlar"].tap()
+        sendFiles()
+        XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 15), "Oynatıcı açılmadı")
         app.buttons["Duraklat"].tap()
         app.buttons["Kaydedilenlere ekle"].tap()
         XCTAssertTrue(app.buttons["Kaydedildi"].waitForExistence(timeout: 10))
         capture("oynatici-kaydedildi")
         app.buttons["Oynatıcıyı küçült"].tap()
-        XCTAssertTrue(row("Sabah kaydı, Ses, 1 dakika 12 saniye, 1,2 MB, kaydedildi", in: app).waitForExistence(timeout: 10))
+        let recent = NSPredicate(format: "label BEGINSWITH 'Gelen kayıt, Ses' AND label CONTAINS 'kaydedildi'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(recent).firstMatch.waitForExistence(timeout: 10))
 
         openSaved(in: app)
-        XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Gelen kayıt, Ses", in: app).waitForExistence(timeout: 5))
         app.terminate()
 
-        // Son sekme ve dosya hatırlanır.
+        // Dosya ve süresi hatırlanır.
         app = launch()
-        let saved = row("Sabah kaydı", in: app)
+        let saved = row("Gelen kayıt, Ses", in: app)
         XCTAssertTrue(app.navigationBars["Kaydedilenler"].waitForExistence(timeout: 10))
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
-        XCTAssertTrue(saved.label.contains("1 dakika 12 saniye"), saved.label)
-        openPlayer("Sabah kaydı", in: app)
+        XCTAssertTrue(saved.label.contains("1 dakika 5 saniye"), saved.label)
+        openPlayer("Gelen kayıt, Ses", in: app)
         XCTAssertTrue(app.buttons["Kaydedildi"].exists)
     }
 

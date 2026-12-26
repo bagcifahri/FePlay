@@ -15,7 +15,7 @@ struct Bookmark: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-/// Dosyaların yer işaretleri. Dosya adı ve boyutuyla tutulur; aynı dosya Gelenler'den de
+/// Dosyaların yer işaretleri. Dosya adı ve boyutuyla tutulur; aynı dosya Son Açılanlar'dan da
 /// Kaydedilenler'den de açılsa işaretleri yerindedir.
 @MainActor
 @Observable

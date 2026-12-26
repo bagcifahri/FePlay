@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class IncomingUITests: AppTestCase {
     func testShareScreen() throws {
-        let app = launch("--bos-gelenler", "--paylasim-ekrani")
+        let app = launch("--bos", "--paylasim-ekrani")
         XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(row("Notlar.txt, Ses ya da video dosyası değil", in: app).exists)
         XCTAssertTrue(app.buttons["Bitti"].exists)
@@ -36,7 +36,7 @@ final class IncomingUITests: AppTestCase {
     }
 
     func testShareScreenWithLargeText() throws {
-        let app = launch(["--koyu", "--bos-gelenler", "--paylasim-ekrani"] + Self.largeText)
+        let app = launch(["--koyu", "--bos", "--paylasim-ekrani"] + Self.largeText)
         XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
         capture("paylasim-sonucu-buyuk")
         // Diğer denetimler yazı boyutunu değiştirip ekranı kaydırıyor; karşıtlık o zaman yanlış ölçülüyor.
@@ -72,7 +72,7 @@ final class IncomingUITests: AppTestCase {
         XCTAssertFalse(app.buttons["Şimdi Oynat"].exists)
     }
 
-    /// Paylaşırken seçilen klasör: dosya oraya gider, Gelenler'de kalmaz ve "Şimdi Oynat" yine çalar.
+    /// Paylaşırken seçilen klasör: dosya oraya gider, Son Açılanlar'da görünmez ve "Şimdi Oynat" yine çalar.
     func testChooseAFolderInTheShareSheet() throws {
         let app = launch("--ornek-kayitlar")
         app.tabBars.buttons["Kaydedilenler"].tap()
@@ -104,8 +104,8 @@ final class IncomingUITests: AppTestCase {
         XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 20), "Oynatıcı açılmadı")
         app.buttons["Oynatıcıyı küçült"].tap()
         XCTAssertTrue(row("Dersler, Klasör, 1 dosya", in: app).waitForExistence(timeout: 10))
-        app.tabBars.buttons["Gelenler"].tap()
-        XCTAssertTrue(row("Henüz dosya yok", in: app).waitForExistence(timeout: 10))
+        app.tabBars.buttons["Son Açılanlar"].tap()
+        XCTAssertTrue(row("Henüz açılan dosya yok", in: app).waitForExistence(timeout: 10))
     }
 
     /// Ekranda açık bir pencere varken bile dosya oynatıcıda açılmalı.
@@ -129,8 +129,10 @@ final class IncomingUITests: AppTestCase {
         let miniPlayer = app.buttons["Oynatıcı, Gelen kayıt"].firstMatch
         XCTAssertTrue(miniPlayer.waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Klasöre taşı"].exists)
-        app.tabBars.buttons["Gelenler"].tap()
+        XCTAssertFalse(row("Gelen kayıt, Ses", in: app).exists, "Paylaşılmadan açılan dosya Kaydedilenler'e girmemeli")
+        app.tabBars.buttons["Son Açılanlar"].tap()
         XCTAssertTrue(row("Gelen kayıt, Ses", in: app).waitForExistence(timeout: 5))
+        capture("son-acilanlar")
         miniPlayer.tap()
         XCTAssertTrue(app.buttons["Oynatıcıyı küçült"].waitForExistence(timeout: 5))
     }
@@ -156,12 +158,5 @@ final class IncomingUITests: AppTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "Silme onayı yeniden açılmadı")
         alert.buttons["Sil"].tap()
         XCTAssertTrue(sample.waitForNonExistence(timeout: 5))
-    }
-
-    private func sendFiles() {
-        CFNotificationCenterPostNotification(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            CFNotificationName("app.feplay.test.disaridan-ac" as CFString), nil, nil, true
-        )
     }
 }

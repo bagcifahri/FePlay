@@ -21,11 +21,10 @@ final class AppModel {
     /// Kullanıcıya gösterilecek hata.
     private var ownErrorMessage: String?
     var errorMessage: String? {
-        get { ownErrorMessage ?? inbox.errorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage ?? fileSettings.errorMessage ?? lock.errorMessage }
+        get { ownErrorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage ?? fileSettings.errorMessage ?? lock.errorMessage }
         set {
             ownErrorMessage = newValue
             guard newValue == nil else { return }
-            inbox.errorMessage = nil
             library.errorMessage = nil
             playlists.errorMessage = nil
             bookmarks.errorMessage = nil
@@ -81,11 +80,9 @@ final class AppModel {
     // MARK: Depolama
 
     func storageUsage() async -> StorageUsage {
-        let inbox = inbox.inbox?.directory
-        return await Task.detached {
+        await Task.detached {
             StorageUsage(
                 saved: StorageUsage.size(of: LibraryStore.defaultDirectory),
-                inbox: StorageUsage.size(of: inbox),
                 temporary: StorageUsage.size(of: TemporaryCopies.directory)
             )
         }.value
@@ -102,15 +99,10 @@ final class AppModel {
 
     /// Dosyalar uygulama arka plandayken eklentiden gelir.
     func receiveShared() {
-        inbox.refresh()
         Task { await delivery.deliver() }
     }
 
     // MARK: Açma
-
-    func openInbox(at index: Int) {
-        player.open(inbox.items.map { MediaItem(url: $0.url, isListed: true) }, at: index)
-    }
 
     func openFiles(_ result: Result<[URL], Error>) async {
         switch result {
@@ -142,17 +134,16 @@ final class AppModel {
     }
 
     private func playShared(_ names: [String]) async {
-        inbox.refresh()
         await delivery.deliver()
         let items = names.compactMap { name -> MediaItem? in
-            if let item = inbox.items.first(where: { $0.url.lastPathComponent == name }) {
-                return MediaItem(url: item.url, isListed: true)
+            if let id = delivery.delivered[name], let item = library.items.first(where: { $0.id == id }) {
+                return library.mediaItem(for: item)
             }
-            // Paylaşırken yeri seçilen dosya artık Kaydedilenler'dedir.
-            return library.items.first { $0.id == delivery.delivered[name] }.map(library.mediaItem)
+            // Kaydedilemeyen dosya (örneğin yer kalmadıysa) durduğu yerden çalar.
+            return inbox.items.first { $0.url.lastPathComponent == name }.map { MediaItem(url: $0.url, isListed: true) }
         }
         await present(items)
-        if items.isEmpty { fail("Paylaşılan dosya Gelenler'de bulunamadı.") }
+        if items.isEmpty { fail("Paylaşılan dosya bulunamadı.") }
     }
 
     private func playIncoming(_ urls: [URL]) async {
@@ -205,16 +196,7 @@ final class AppModel {
         return nil
     }
 
-    func delete(_ item: InboxItem) {
-        player.remove([item.url])
-        inbox.delete(item)
-    }
-
     // MARK: Kaydedilenler
-
-    func save(_ item: InboxItem) {
-        Task { await library.save(MediaItem(url: item.url, isListed: true)) }
-    }
 
     func save(_ entry: RecentEntry) {
         guard let item = resolve(entry) else { return }

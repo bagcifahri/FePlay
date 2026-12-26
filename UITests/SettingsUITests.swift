@@ -86,7 +86,7 @@ final class SettingsUITests: AppTestCase {
         XCTAssertTrue(row("Geri sarma süresi, 7 saniye", in: app).waitForExistence(timeout: 5))
         choose("Yer işaretine git", for: "Önceki ve Sonraki ne yapsın?", in: app)
 
-        app.tabBars.buttons["Gelenler"].tap()
+        app.tabBars.buttons["Kaydedilenler"].tap()
         openPlayer("Sabah kaydı", in: app)
         app.buttons["Duraklat"].tap()
         XCTAssertTrue(app.buttons["30 saniye ileri"].exists)
@@ -162,7 +162,7 @@ final class SettingsUITests: AppTestCase {
         openSettings(in: app)
         choose("Turuncu", for: "Vurgu rengi", in: app)
         XCTAssertTrue(row("Vurgu rengi, Turuncu", in: app).waitForExistence(timeout: 5))
-        app.tabBars.buttons["Gelenler"].tap()
+        app.tabBars.buttons["Kaydedilenler"].tap()
         XCTAssertTrue(row("Sabah kaydı", in: app).waitForExistence(timeout: 5))
         capture("vurgu-rengi")
         try audit(app)

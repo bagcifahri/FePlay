@@ -48,7 +48,7 @@ final class ShareTests: XCTestCase {
         _ = await share([try provider("Bir.mp3", contents: "aaa")])
         let again = await share([try provider("Bir.mp3", contents: "aaa")])
         XCTAssertEqual(again, ShareModel.Summary(added: 0, existing: 1))
-        XCTAssertEqual(ShareText.title(try XCTUnwrap(again)), "Bu dosya zaten Gelenler'de")
+        XCTAssertEqual(ShareText.title(try XCTUnwrap(again)), "Bu dosya zaten eklenmiş")
 
         let other = await share([try provider("Bir.mp3", contents: "bbb")])
         XCTAssertEqual(other?.added, 1)
@@ -106,7 +106,7 @@ final class ShareTests: XCTestCase {
 
     func testPlaceText() {
         let summary = ShareModel.Summary(added: 1)
-        XCTAssertEqual(ShareText.detail(summary), "FePlay'i açtığında Gelenler bölümünde bulabilirsin.")
+        XCTAssertEqual(ShareText.detail(summary), "FePlay'i açtığında Kaydedilenler'de bulabilirsin.")
         XCTAssertEqual(ShareText.detail(summary, folder: "Dersler"), "FePlay'i açtığında Dersler klasörüne eklenecek.")
         XCTAssertEqual(
             ShareText.detail(summary, playlists: ["Akşam", "Spor", "Yolculuk"]),

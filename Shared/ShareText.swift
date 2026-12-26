@@ -5,8 +5,8 @@ enum ShareText {
     static func title(_ summary: ShareModel.Summary) -> String {
         switch (summary.added, summary.existing) {
         case (0, 0): summary.failures.count > 1 ? "Dosyalar eklenemedi" : "Dosya eklenemedi"
-        case (0, 1): "Bu dosya zaten Gelenler'de"
-        case (0, _): "Bu dosyalar zaten Gelenler'de"
+        case (0, 1): "Bu dosya zaten eklenmiş"
+        case (0, _): "Bu dosyalar zaten eklenmiş"
         case (1, _): "Dosya eklendi"
         default: "\(summary.added) dosya eklendi"
         }
@@ -24,7 +24,7 @@ enum ShareText {
             playlists.isEmpty ? nil : "\(list(playlists)) \(playlists.count == 1 ? "listesine" : "listelerine")",
         ].compactMap { $0 }
         parts.append(places.isEmpty
-            ? "FePlay'i açtığında Gelenler bölümünde bulabilirsin."
+            ? "FePlay'i açtığında Kaydedilenler'de bulabilirsin."
             : "FePlay'i açtığında \(places.joined(separator: ", ayrıca ")) eklenecek.")
         return parts.joined(separator: " ")
     }

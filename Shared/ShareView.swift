@@ -32,7 +32,7 @@ struct ShareView: View {
             Button("Tamam") {}
         } message: {
             Text(model.destination.isEmpty
-                ? "FePlay'i kendin aç. Dosya Gelenler bölümünde."
+                ? "FePlay'i kendin aç. Dosya Kaydedilenler'e eklenecek."
                 : "FePlay'i kendin aç. Dosya seçtiğin yere eklenecek.")
         }
         .alert("Seçim kaydedilemedi", isPresented: Bindable(model).couldNotSaveChoice) {

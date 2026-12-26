@@ -67,9 +67,9 @@ Yedek yollar, sırasıyla:
 
 ## 5. Dosyalar nasıl davranacak?
 
-- Dosyalar uygulamasından açılan: Kopyalanmadan, bulunduğu yerden oynatılır. Son Açılanlar'da görünür.
+- Dosya aç düğmesiyle veya "Birlikte Aç" ile açılan: Kopyalanmadan, bulunduğu yerden oynatılır. Son Açılanlar'da yalnızca bunlar görünür.
 - Fotoğraflar'dan seçilen: iOS geçici bir kopya verir. Büyük videolarda hazırlık sürebilir; ilerleme gösterilir ve VoiceOver ile duyurulur.
-- Paylaşım menüsünden gelen: Uygulamanın Gelenler bölümüne düşer.
+- Paylaşım menüsünden gelen: FePlay açılınca Kaydedilenler'e eklenir; paylaşırken klasör veya liste seçildiyse oraya konur. 0.10.0'a kadar ayrı bir Gelenler bölümü vardı.
 - Kaydedilenlere Ekle: Oynatıcı ekranındaki düğme. Dosya ancak buna basınca uygulamanın içinde kalıcı olarak saklanır. Zaten kayıtlıysa düğme "Kaydedildi" der.
 - Kaydedilmeyen geçici kopyalar, yer kaplamasın diye bir süre sonra temizlenir. Süre ayarlardan değiştirilebilir.
 
@@ -78,13 +78,13 @@ Yedek yollar, sırasıyla:
 Apple, paylaşım eklentilerinin ana uygulamayı kendiliğinden açmasına resmi olarak izin vermiyor. İki yolu birlikte kullanacağız:
 
 - "Birlikte Aç": Dosyalar'da dosyayı doğrudan oynatıcıda açar. iOS, eklentisi olan uygulamaların "Aç" eylemini paylaşım menüsünde göstermiyor; bu yüzden yalnızca buradadır.
-- Paylaşım eklentisi: Fotoğraflar dahil her yerde görünür. Dosyayı Gelenler'e ekler. "Şimdi Oynat" düğmesi FePlay'i açıp dosyayı çalar; Apple bunu resmi olarak desteklemediği için ileride bozulursa uygulama elle açılır.
+- Paylaşım eklentisi: Fotoğraflar dahil her yerde görünür. Dosyayı Kaydedilenler'e ekler. "Şimdi Oynat" düğmesi FePlay'i açıp dosyayı çalar; Apple bunu resmi olarak desteklemediği için ileride bozulursa uygulama elle açılır.
 
-Eklenti, uygulamanın kitaplığına ulaşamaz. Paylaşırken seçilen klasör ve listeler ortak alana not edilir; dosyayı oraya FePlay açılınca taşır (`ShareDesk`, `ShareDelivery`).
+Eklenti, uygulamanın kitaplığına ulaşamaz. Dosyayı ve paylaşırken seçilen klasör ve listeleri ortak alana bırakır; Kaydedilenler'e FePlay açılınca taşır (`ShareDesk`, `ShareDelivery`).
 
 ## 6. Ekranlar
 
-1. **Kitaplık:** Kaydedilenler, Son Açılanlar, Gelenler. Arama, sıralama, klasörler, dosya ekleme düğmesi.
+1. **Kitaplık:** Kaydedilenler, Son Açılanlar. Arama, sıralama, klasörler, dosya ekleme düğmesi.
 2. **Oynatıcı:** Kapak veya video, başlık, zaman çubuğu, önceki, geri sar, oynat/duraklat, ileri sar, sonraki, hız, yer işareti, uyku zamanlayıcısı, Kaydedilenlere Ekle.
 3. **Mini oynatıcı:** Diğer ekranlardayken altta duran küçük kontrol.
 4. **Yer işaretleri:** Dosyanın işaretleri; adlandırma, not, silme.
@@ -143,7 +143,7 @@ En riskli kısım bu olduğu için en başta. Uygulama neredeyse boş olacak, am
 
 - Eklentinin tam hali: tek veya birden çok dosya, ilerleme, hata mesajları
 - "Uygulamada aç" desteği
-- Gelenler bölümü
+- Gelenler bölümü (0.10.0'da kaldırıldı)
 
 **Biter, eğer:** Dosyalar, Fotoğraflar ve bir mesajlaşma uygulamasından dosya eklenebiliyor.
 
@@ -176,6 +176,7 @@ Sırası isteğine göre belirlenir:
 - 0.9.0'da: Klasör ve çalma listelerini Face ID ile kilitleme
 - 0.9.0'da: Paylaşma ekranında klasör ve çalma listesi seçme
 - 0.9.1'de: Uygulamadan çıkmadan "Şimdi Kilitle"
+- 0.10.0'da: Gelenler kaldırıldı, paylaşılan dosyalar doğrudan Kaydedilenler'e eklenir
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 

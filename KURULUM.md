@@ -43,14 +43,14 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 
 1. FePlay'i aç. Ayarlar sekmesinin en altında, "Hakkında" bölümünde "Paylaşım alanı, Çalışıyor" yazmalı.
 2. Dosyalar uygulamasında bir ses dosyasını paylaş ve FePlay'i seç. Listede yoksa "Daha Fazla" düğmesine bak.
-3. "Dosya eklendi" mesajından sonra Bitti'ye bas, FePlay'i aç. Dosya Gelenler'de adı ve süresiyle görünmeli.
+3. "Dosya eklendi" mesajından sonra Bitti'ye bas, FePlay'i aç. Dosya Kaydedilenler'de adı ve süresiyle görünmeli.
 4. Aynısını Fotoğraflar'dan bir videoyla dene.
 5. VoiceOver ile bir dosyanın üzerindeyken yukarı veya aşağı kaydırarak "Sil" eylemini bul.
 6. Dosyaya çift dokunarak oynatıcıyı aç. İki parmakla çift dokunmak çalar veya duraklatır, iki parmakla Z çizmek oynatıcıyı küçültür.
-7. Oynatıcıda "Kaydedilenlere ekle" düğmesine bas. Dosya Kaydedilenler sekmesinde görünmeli.
+7. Son Açılanlar sekmesinde "Dosya aç" ile bir dosya aç ve oynatıcıda "Kaydedilenlere ekle" düğmesine bas. Dosya Kaydedilenler sekmesinde görünmeli.
 8. Dosyalar'da birkaç dosyayı birlikte seçip FePlay ile paylaş. Kaç dosyanın eklendiği söylenmeli.
 9. Dosyalar'da bir ses dosyasını FePlay ile paylaş ve çıkan pencerede "Şimdi Oynat"a bas. Dosya oynatıcıda başlamalı.
-10. Dosyalar'da bir ses dosyasına çift dokunup basılı tut, "Birlikte Aç"tan FePlay'i seç. Dosya Gelenler'e eklenmeden açılmalı.
+10. Dosyalar'da bir ses dosyasına çift dokunup basılı tut, "Birlikte Aç"tan FePlay'i seç. Dosya Kaydedilenler'e eklenmeden açılmalı ve Son Açılanlar'da görünmeli.
 11. Bir videoda "Küçük pencerede izle"ye bas ve ana ekrana dön. Video küçük pencerede sürmeli.
 12. Ayarlar'da "Dosyalarla Birlikte Yedekle"ye bas ve yer olarak iCloud Drive'ı ya da iPhone'umda bölümünü seç. FePlay'i telefondan silmek bu yedeği silmez.
 13. Varsa bir MKV, AVI, WebM, OGG veya WMA dosyası aç. Ekranı kilitle, kilit ekranından duraklatıp sürdür. VoiceOver kesilmemeli.
@@ -61,7 +61,7 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 18. Oynatıcıda ekolayzeri aç, "Yalnızca bu dosyada"yı açıp hazır bir ayar seç. Sonraki dosyaya geçince ses genel ayara dönmeli.
 19. Kaydedilenler'de bir klasörün Eylemler listesinden "Kilitle"yi seç. İlk seferde iOS, FePlay'in Face ID kullanmasına izin isteyebilir. Klasör "Kilitli klasör" diye okunmalı ve açılırken Face ID istemeli. FePlay'den çıkıp dönünce yeniden kilitlenmeli. Kilidi açıkken Eylemler listesindeki "Şimdi Kilitle" de, FePlay'den çıkmadan kilitlemeli.
 20. Aynısını Listeler sekmesinde bir çalma listesiyle dene. "Kilidi Kaldır" kilidi tamamen kaldırır.
-21. Başka bir uygulamadan FePlay ile dosya paylaş. "Dosya eklendi"den sonra "Nereye eklensin?" bölümünden klasör veya çalma listesi seç, Bitti'ye bas ve FePlay'i aç. Dosya seçtiğin yerde olmalı, Gelenler'de kalmamalı.
+21. Başka bir uygulamadan FePlay ile dosya paylaş. "Dosya eklendi"den sonra "Nereye eklensin?" bölümünden klasör veya çalma listesi seç, Bitti'ye bas ve FePlay'i aç. Dosya seçtiğin yerde olmalı. Yer seçmezsen Kaydedilenler'in ana listesinde olmalı.
 
 ## Bölüm 6: 7 günlük izni yenileme
 
