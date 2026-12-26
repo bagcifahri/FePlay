@@ -25,8 +25,8 @@ final class MediaEngineTests: XCTestCase {
         try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: nil), name)
     }
 
-    /// Koşul sağlanana dek bekler.
-    private func wait(_ what: String, seconds: Double = 20, until isDone: () -> Bool) async throws {
+    /// Koşul sağlanana dek bekler. GitHub'ın makinesi bazen öyle yavaşlıyor ki VLC'nin açılışı yarım dakikayı buluyor.
+    private func wait(_ what: String, seconds: Double = 60, until isDone: () -> Bool) async throws {
         let end = Date.now.addingTimeInterval(seconds)
         while !isDone() {
             guard Date.now < end else { return XCTFail("\(what) beklenirken süre doldu; olaylar: \(events.suffix(5))") }
@@ -161,6 +161,26 @@ final class MediaEngineTests: XCTestCase {
             engine.onEvent = { [weak self] in self?.events.append($0) }
         }
     }
+
+    /// Ana iş parçacığı o sırada uzun süre meşgulse VLCKit'in bekleyen bildirimleri oynatıcıya en son tutunan
+    /// olur. Oynatıcı onlarla birlikte ana iş parçacığında silinirse uygulama bir daha açılmamak üzere donar.
+    func testRemovingTheEngineWhileBusyDoesNotBlock() async throws {
+        for round in 0..<10 {
+            events = []
+            _ = try await open("ornek.mkv")
+            engine.play()
+            try await Task.sleep(for: .milliseconds(round * 30))
+            engine = nil
+            Self.blockMainThread(seconds: 1.5)
+            let start = ContinuousClock.now
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertLessThan(ContinuousClock.now - start, .seconds(3), "\(round)")
+            engine = MediaEngine()
+            engine.onEvent = { [weak self] in self?.events.append($0) }
+        }
+    }
+
+    private static func blockMainThread(seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
 
     func testBoundaryAndRate() async throws {
         _ = try await open("ornek.mkv", at: 2)
