@@ -264,6 +264,13 @@ final class AppModel {
         }
     }
 
+    /// Uygulamadan çıkmadan kilitler. Kilit ortak olduğu için hepsi birden kapanır.
+    func lockNow(_ target: LockTarget) {
+        lock.close()
+        let count = library.lockedFolders.count + playlists.playlists.count(where: \.isLocked)
+        Announcer.say(count > 1 ? "Kilitli klasör ve listelerin hepsi kilitlendi" : "\(target.name) kilitlendi")
+    }
+
     /// Yedek, kilitli klasörlerdeki dosyaları da açık olarak içerir.
     func authorizeBackup() async -> Bool {
         guard !library.lockedFolders.isEmpty || playlists.playlists.contains(where: \.isLocked) else { return true }

@@ -2,7 +2,8 @@ import Foundation
 import LocalAuthentication
 import Observation
 
-/// Kilitli klasör ve listelerin kilidi. Bir kez açılınca hepsi açılır; uygulamadan çıkılınca yeniden kapanır.
+/// Kilitli klasör ve listelerin kilidi. Bir kez açılınca hepsi açılır; uygulamadan çıkılınca
+/// ya da "Şimdi Kilitle" seçilince yeniden kapanır.
 /// Dosyaları şifrelemez: açık telefonu eline alan birinden gizler.
 @MainActor
 @Observable

@@ -175,6 +175,7 @@ Sırası isteğine göre belirlenir:
 - 0.8.0'da: Dosyaya özel ayarlar
 - 0.9.0'da: Klasör ve çalma listelerini Face ID ile kilitleme
 - 0.9.0'da: Paylaşma ekranında klasör ve çalma listesi seçme
+- 0.9.1'de: Uygulamadan çıkmadan "Şimdi Kilitle"
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 
@@ -197,7 +198,7 @@ Sırası isteğine göre belirlenir:
 - Yeni eklenen her oynatma ayarı dosyaya özel de yapılabilmeli (`PlaybackSettings`, `FileSettings`). Biri unutulursa testler uyarır.
 
 **Kilit**
-- Klasörler ve çalma listeleri tek tek kilitlenir; Face ID, Touch ID ya da iPhone parolasıyla açılır. Bir kez açınca hepsi açılır, FePlay arka plana geçince yeniden kilitlenir.
+- Klasörler ve çalma listeleri tek tek kilitlenir; Face ID, Touch ID ya da iPhone parolasıyla açılır. Bir kez açınca hepsi açılır, FePlay arka plana geçince ya da bir klasörün veya listenin "Şimdi Kilitle" eylemi seçilince hepsi yeniden kilitlenir.
 - Kilitli klasörün dosyaları aramada ve çalma listelerinde de gizlenir. Kilitli listenin dosyaları Kaydedilenler'de görünmeye devam eder.
 - Kilit, telefonu eline alan birinden gizler; dosyaları şifrelemez. Yedek alırken kimlik sorulur, ama yedeğin kendisi kilitli değildir. Çalan dosyanın adı oynatıcıda ve kilit ekranında görünür.
 

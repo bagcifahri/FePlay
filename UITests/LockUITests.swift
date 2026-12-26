@@ -10,10 +10,11 @@ final class LockUITests: AppTestCase {
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
     }
 
-    private func chooseFromMenu(_ action: String, of title: String, in app: XCUIApplication) {
+    private func chooseFromMenu(_ action: String, of title: String, in app: XCUIApplication, capturing name: String? = nil) {
         row(title, in: app).press(forDuration: 1.2)
         let button = app.buttons[action]
         XCTAssertTrue(button.waitForExistence(timeout: 5), action)
+        if let name { capture(name) }
         button.tap()
     }
 
@@ -74,6 +75,14 @@ final class LockUITests: AppTestCase {
         goBack(in: app)
         XCTAssertTrue(row("Dersler, Klasör, 1 dosya, kilidi açık", in: app).waitForExistence(timeout: 5))
 
+        // Uygulamadan çıkmadan da kilitlenir; açılırken yine kimlik sorulur.
+        chooseFromMenu("Şimdi Kilitle", of: "Dersler", in: app, capturing: "simdi-kilitle")
+        XCTAssertTrue(locked.waitForExistence(timeout: 5))
+        locked.tap()
+        XCTAssertTrue(row("İkinci bölüm", in: app).waitForExistence(timeout: 5))
+        goBack(in: app)
+        XCTAssertTrue(row("Dersler, Klasör, 1 dosya, kilidi açık", in: app).waitForExistence(timeout: 5))
+
         leaveAndReturn(app)
         XCTAssertTrue(locked.waitForExistence(timeout: 5))
         let field = app.searchFields.firstMatch
@@ -104,6 +113,9 @@ final class LockUITests: AppTestCase {
         XCTAssertTrue(row("Birinci bölüm", in: app).waitForExistence(timeout: 5))
         goBack(in: app)
         XCTAssertTrue(row("Yolculuk, 1 dosya, 1 dakika, kilidi açık", in: app).waitForExistence(timeout: 5))
+
+        chooseFromMenu("Şimdi Kilitle", of: "Yolculuk", in: app)
+        XCTAssertTrue(row("Yolculuk, Kilitli liste", in: app).waitForExistence(timeout: 5))
 
         chooseFromMenu("Oynat", of: "Yolculuk", in: app)
         XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 15))

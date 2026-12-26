@@ -104,7 +104,7 @@ enum LockTarget {
     }
 
     @MainActor var explanation: String {
-        let start = "\(name) açılırken \(ContentLock.method) istenecek. FePlay'den çıkınca yeniden kilitlenir."
+        let start = "\(name) açılırken \(ContentLock.method) istenecek. FePlay'den çıkınca ya da Şimdi Kilitle eylemini seçince yeniden kilitlenir."
         return switch self {
         case .folder: "\(start) İçindeki dosyalar aramada ve çalma listelerinde de gizlenir."
         case .playlist: "\(start) Listedeki dosyalar Kaydedilenler'de görünmeye devam eder; onları da gizlemek için kilitli bir klasöre taşı."
@@ -112,7 +112,8 @@ enum LockTarget {
     }
 }
 
-/// Klasör ve liste satırlarının "Kilitle" / "Kilidi Kaldır" eylemi. Kilitlemeden önce `onLock` ile sorulur.
+/// Klasör ve liste satırlarının kilit eylemleri: "Kilitle" ya da "Şimdi Kilitle" (kilit açıkken) ve "Kilidi Kaldır".
+/// İlk kez kilitlemeden önce `onLock` ile sorulur.
 struct LockButton: View {
     let model: AppModel
     let target: LockTarget
@@ -120,6 +121,9 @@ struct LockButton: View {
 
     var body: some View {
         if target.isLocked {
+            if model.lock.isOpen {
+                Button("Şimdi Kilitle", systemImage: "lock") { model.lockNow(target) }
+            }
             Button("Kilidi Kaldır", systemImage: "lock.open") { model.setLocked(false, target) }
         } else {
             Button("Kilitle", systemImage: "lock", action: onLock)

@@ -59,7 +59,7 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 16. VoiceOver açıkken zaman çubuğuna çift dokunup basılı tut, parmağını kaydır ve bırak. Oynatma bıraktığın yere gitmeli ve yeni konum söylenmeli.
 17. Bir dosyanın Eylemler listesinden "Dosyaya Özel Ayarlar"ı seç ve ileri sarma süresini değiştir. O dosyada yeni süre, diğerlerinde eskisi geçerli olmalı. Aynı ekran oynatıcıda "Bu dosyanın ayarları" düğmesiyle açılır.
 18. Oynatıcıda ekolayzeri aç, "Yalnızca bu dosyada"yı açıp hazır bir ayar seç. Sonraki dosyaya geçince ses genel ayara dönmeli.
-19. Kaydedilenler'de bir klasörün Eylemler listesinden "Kilitle"yi seç. İlk seferde iOS, FePlay'in Face ID kullanmasına izin isteyebilir. Klasör "Kilitli klasör" diye okunmalı ve açılırken Face ID istemeli. FePlay'den çıkıp dönünce yeniden kilitlenmeli.
+19. Kaydedilenler'de bir klasörün Eylemler listesinden "Kilitle"yi seç. İlk seferde iOS, FePlay'in Face ID kullanmasına izin isteyebilir. Klasör "Kilitli klasör" diye okunmalı ve açılırken Face ID istemeli. FePlay'den çıkıp dönünce yeniden kilitlenmeli. Kilidi açıkken Eylemler listesindeki "Şimdi Kilitle" de, FePlay'den çıkmadan kilitlemeli.
 20. Aynısını Listeler sekmesinde bir çalma listesiyle dene. "Kilidi Kaldır" kilidi tamamen kaldırır.
 21. Başka bir uygulamadan FePlay ile dosya paylaş. "Dosya eklendi"den sonra "Nereye eklensin?" bölümünden klasör veya çalma listesi seç, Bitti'ye bas ve FePlay'i aç. Dosya seçtiğin yerde olmalı, Gelenler'de kalmamalı.
 
