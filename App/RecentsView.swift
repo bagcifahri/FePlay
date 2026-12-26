@@ -105,7 +105,8 @@ private struct RecentRow: View {
 
     var body: some View {
         let notes: [String?] = [
-            entry.openedAt.formatted(date: .long, time: .shortened),
+            // Yüzdenin hemen ardından gelen tarih, sayıyı karıştırmasın.
+            "son açılış \(entry.openedAt.formatted(date: .long, time: .shortened))",
             isSaved ? "kaydedildi" : nil,
             hasOwnSettings ? MediaRow.ownSettingsNote : nil,
         ]

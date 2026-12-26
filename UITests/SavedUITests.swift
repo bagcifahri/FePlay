@@ -105,6 +105,10 @@ final class SavedUITests: AppTestCase {
         app.buttons["Duraklat"].tap()
         app.buttons["15 saniye ileri"].tap()
         app.buttons["Oynatıcıyı küçült"].tap()
+        capture("satirda-kalinan-yer-calarken")
+        // Küçük oynatıcıda da aynı ad yazar; kapanınca konum satırda kalmalı.
+        app.buttons["Oynatmayı bitir"].tap()
+        XCTAssertTrue(app.buttons["Oynatmayı bitir"].waitForNonExistence(timeout: 5))
         let item = row("İkinci bölüm, ", in: app)
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         let progress = NSPredicate(format: "label CONTAINS 'saniye, toplam 1 dakika 1 saniye, yüzde '")
