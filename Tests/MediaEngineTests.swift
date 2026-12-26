@@ -25,8 +25,8 @@ final class MediaEngineTests: XCTestCase {
         try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: nil), name)
     }
 
-    /// Koşul sağlanana dek bekler.
-    private func wait(_ what: String, seconds: Double = 20, until isDone: () -> Bool) async throws {
+    /// Koşul sağlanana dek bekler. GitHub'ın makinesi bazen öyle yavaşlıyor ki VLC'nin açılışı yarım dakikayı buluyor.
+    private func wait(_ what: String, seconds: Double = 60, until isDone: () -> Bool) async throws {
         let end = Date.now.addingTimeInterval(seconds)
         while !isDone() {
             guard Date.now < end else { return XCTFail("\(what) beklenirken süre doldu; olaylar: \(events.suffix(5))") }
