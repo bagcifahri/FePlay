@@ -52,6 +52,7 @@ struct SavedList: View {
     @State private var sharing: ShareRequest?
     @State private var addingToPlaylist: AddToPlaylistRequest?
     @State private var settingsTarget: FileSettingsTarget?
+    @State private var infoTarget: FileInfoTarget?
     @State private var locking: LockTarget?
 
     private var library: LibraryStore { model.library }
@@ -112,6 +113,7 @@ struct SavedList: View {
     private func withSheets(_ content: some View) -> some View {
         content
             .fileSettingsSheet($settingsTarget, player: model.player)
+            .fileInfoSheet($infoTarget, model: model)
             .sheet(item: $moving) { request in
                 MoveSheet(library: library, request: request) { endEditing() }
             }
@@ -226,7 +228,10 @@ struct SavedList: View {
 
     @ViewBuilder
     private func row(_ item: SavedItem, in files: [SavedItem]) -> some View {
-        let label = SavedRow(item: item, note: folderNote(item), hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint))
+        let label = SavedRow(
+            item: item, positions: model.positions, note: folderNote(item),
+            hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint)
+        )
         if isEditing {
             // Dokunmayı liste yönetir; VoiceOver'ın çift dokunuşu burada açıkça karşılanır.
             label
@@ -262,6 +267,7 @@ struct SavedList: View {
             addingToPlaylist = AddToPlaylistRequest(itemIDs: [item.id])
         }
         FileSettingsButton { settingsTarget = FileSettingsTarget(item) }
+        FileInfoButton { infoTarget = model.fileInfo(for: item) }
     }
 
     @ViewBuilder

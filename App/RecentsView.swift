@@ -10,6 +10,7 @@ struct RecentsView: View {
     @State private var isPickingPhotos = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var settingsTarget: FileSettingsTarget?
+    @State private var infoTarget: FileInfoTarget?
 
     var body: some View {
         NavigationStack {
@@ -51,6 +52,7 @@ struct RecentsView: View {
             Task { await model.openPhotos(selection) }
         }
         .fileSettingsSheet($settingsTarget, player: model.player)
+        .fileInfoSheet($infoTarget, model: model)
     }
 
     private var openMenu: some View {
@@ -65,12 +67,15 @@ struct RecentsView: View {
     private func row(_ entry: RecentEntry) -> some View {
         let isSaved = model.library.isSaved(entry.id)
         return Button { model.openRecent(entry) } label: {
-            MediaRow(title: entry.title, kind: entry.kind, detail: detail(entry, isSaved: isSaved))
+            RecentRow(
+                entry: entry, positions: model.positions, isSaved: isSaved, hasOwnSettings: model.fileSettings.hasOwn(entry.id)
+            )
         }
         .buttonStyle(.plain)
         .contextMenu {
             if !isSaved { saveButton { model.save(entry) } }
             FileSettingsButton { settingsTarget = FileSettingsTarget(entry) }
+            infoButton(entry)
             Button("Listeden Çıkar", systemImage: "minus.circle") { model.recents.remove(entry) }
         }
         .rowActions {
@@ -79,18 +84,36 @@ struct RecentsView: View {
             Button("Listeden Çıkar", systemImage: "minus.circle") { model.recents.remove(entry) }
         } others: {
             FileSettingsButton { settingsTarget = FileSettingsTarget(entry) }
+            infoButton(entry)
         }
     }
 
-    private func detail(_ entry: RecentEntry, isSaved: Bool) -> String {
-        var parts = [entry.kind.name, entry.openedAt.formatted(date: .long, time: .shortened)]
-        if isSaved { parts.append("kaydedildi") }
-        if model.fileSettings.hasOwn(entry.id) { parts.append(MediaRow.ownSettingsNote) }
-        return parts.joined(separator: ", ")
+    private func infoButton(_ entry: RecentEntry) -> some View {
+        FileInfoButton { infoTarget = model.fileInfo(for: entry) }
     }
 
     private func saveButton(_ action: @escaping () -> Void) -> some View {
         Button("Kaydedilenlere Ekle", systemImage: "square.and.arrow.down", action: action)
+    }
+}
+
+private struct RecentRow: View {
+    let entry: RecentEntry
+    let positions: PositionStore
+    let isSaved: Bool
+    let hasOwnSettings: Bool
+
+    var body: some View {
+        let notes: [String?] = [
+            entry.openedAt.formatted(date: .long, time: .shortened),
+            isSaved ? "kaydedildi" : nil,
+            hasOwnSettings ? MediaRow.ownSettingsNote : nil,
+        ]
+        MediaRow(
+            title: entry.title, kind: entry.kind,
+            progress: FileProgress(positions.entries[entry.id], duration: entry.duration),
+            notes: notes.compactMap { $0 }
+        )
     }
 }
 

@@ -129,9 +129,9 @@ final class IncomingUITests: AppTestCase {
         let miniPlayer = app.buttons["Oynatıcı, Gelen kayıt"].firstMatch
         XCTAssertTrue(miniPlayer.waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Klasöre taşı"].exists)
-        XCTAssertFalse(row("Gelen kayıt, Ses", in: app).exists, "Paylaşılmadan açılan dosya Kaydedilenler'e girmemeli")
+        XCTAssertFalse(row("Gelen kayıt, 1 dakika 5 saniye", in: app).exists, "Paylaşılmadan açılan dosya Kaydedilenler'e girmemeli")
         app.tabBars.buttons["Son Açılanlar"].tap()
-        XCTAssertTrue(row("Gelen kayıt, Ses", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Gelen kayıt, 1 dakika 5 saniye", in: app).waitForExistence(timeout: 5))
         capture("son-acilanlar")
         miniPlayer.tap()
         XCTAssertTrue(app.buttons["Oynatıcıyı küçült"].waitForExistence(timeout: 5))

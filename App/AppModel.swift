@@ -10,6 +10,7 @@ final class AppModel {
     let settings: AppSettings
     let fileSettings: FileSettingsStore
     let bookmarks: BookmarkStore
+    let positions: PositionStore
     let inbox: InboxStore
     let recents: RecentStore
     let library: LibraryStore
@@ -45,6 +46,8 @@ final class AppModel {
         self.fileSettings = fileSettings
         let bookmarks = BookmarkStore()
         self.bookmarks = bookmarks
+        let positions = PositionStore()
+        self.positions = positions
         let inbox = InboxStore(inbox: SharedStorage.inbox())
         self.inbox = inbox
         recents = RecentStore()
@@ -53,13 +56,14 @@ final class AppModel {
         let playlists = PlaylistStore()
         self.playlists = playlists
         backup = BackupManager(
-            settings: settings, fileSettings: fileSettings, library: library, playlists: playlists, bookmarks: bookmarks
+            settings: settings, fileSettings: fileSettings, library: library, playlists: playlists, bookmarks: bookmarks,
+            positions: positions
         )
         Backup.removeLeftovers()
         photos = PhotoImporter()
         let player = PlayerController(
             engine: MediaEngine(), session: AudioSessionCoordinator(), settings: settings,
-            fileSettings: fileSettings, bookmarks: bookmarks
+            fileSettings: fileSettings, bookmarks: bookmarks, positions: positions
         )
         self.player = player
         delivery = ShareDelivery(desk: SharedStorage.desk(), inbox: inbox, library: library, playlists: playlists) { [player] url in
@@ -67,6 +71,7 @@ final class AppModel {
         }
         systemControls = SystemControls(player: player)
         player.onOpen = { [recents] in recents.record($0) }
+        player.onDuration = { [recents] in recents.setDuration($1, for: $0) }
         settings.onChange = { [weak self] in self?.applySettings() }
         applySettings()
         TemporaryCopies.removeOld(olderThan: Double(settings.temporaryDays) * 24 * 3600)
@@ -220,6 +225,35 @@ final class AppModel {
         library.delete(ids)
         // Silinemeyen dosya listelerde de kalır.
         playlists.removeEverywhere(ids.subtracting(library.items.map(\.id)))
+    }
+
+    /// Oynatıcıdan silme. Çalan dosya siliniyorsa oynatıcı kapanmaz, sıradaki dosyaya geçer.
+    /// Başka yerden açılmış bir dosyanın Kaydedilenler'deki kopyası siliniyorsa çalma sürer.
+    func deleteFromPlayer(_ item: SavedItem) {
+        let isCurrent = player.current?.url == library.url(for: item)
+        if isCurrent { player.removeCurrent() }
+        deleteSaved([item.id])
+        guard !library.items.contains(where: { $0.id == item.id }) else { return }
+        let next = isCurrent ? player.current.map { " Şimdiki dosya: \($0.title)" } : nil
+        Announcer.say("\(item.title) silindi.\(next ?? "")")
+    }
+
+    // MARK: Dosya bilgisi
+
+    func fileInfo(for item: SavedItem) -> FileInfoTarget {
+        FileInfoTarget(item: library.mediaItem(for: item), duration: item.duration, lines: [
+            InfoLine(title: "Klasör", value: library.folder(item.folderID)?.name ?? "Yok, ana listede"),
+            InfoLine(title: "Eklenme tarihi", value: item.addedAt.formatted(date: .long, time: .shortened)),
+        ])
+    }
+
+    /// Dosya artık bulunamıyorsa `nil`; nedeni hata olarak gösterilir.
+    func fileInfo(for entry: RecentEntry) -> FileInfoTarget? {
+        guard let item = resolve(entry) else { return nil }
+        return FileInfoTarget(item: item, duration: entry.duration, lines: [
+            InfoLine(title: "Son açılma tarihi", value: entry.openedAt.formatted(date: .long, time: .shortened)),
+            InfoLine(title: "Kaydedilenler'de", value: library.isSaved(entry.id) ? "Var" : "Yok"),
+        ])
     }
 
     // MARK: Kilit

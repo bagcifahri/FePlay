@@ -20,7 +20,7 @@ struct RootView: View {
         }
         .accessibilityAction(.magicTap) { model.player.toggle() }
         .fullScreenCover(isPresented: Bindable(model.player).isPresented) {
-            PlayerView(player: model.player, library: model.library)
+            PlayerView(player: model.player, library: model.library, onDelete: { model.deleteFromPlayer($0) })
         }
         // Oynatıcı açıkken hatayı oynatıcının kendisi gösterir.
         .errorAlert($model.errorMessage, isEnabled: !model.player.isPresented)

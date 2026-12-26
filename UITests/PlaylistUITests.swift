@@ -91,10 +91,10 @@ final class PlaylistUITests: AppTestCase {
     /// iOS'un tanımadığı türler listede süresiyle görünür ve oynatıcıda açılır.
     func testPlaysMatroskaVideo() throws {
         let app = launch(["--bos"], files: ["ornek.mkv", "ornek.wma"])
-        XCTAssertTrue(row("ornek, Ses, 30 saniye", in: app).waitForExistence(timeout: 20))
-        XCTAssertTrue(row("ornek, Video, 20 saniye", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(row("ornek, 30 saniye", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(row("ornek, 20 saniye", in: app).waitForExistence(timeout: 20))
         capture("yeni-turler")
-        openPlayer("ornek, Video", in: app)
+        openPlayer("ornek, 20 saniye", in: app)
         sleep(2)
         capture("mkv")
         XCTAssertFalse(app.buttons["Küçük pencerede izle"].exists)

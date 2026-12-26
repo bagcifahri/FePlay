@@ -230,6 +230,61 @@ final class PlayerControllerTests: XCTestCase {
         XCTAssertFalse(player.isPresented)
     }
 
+    /// Oynatıcıdan silince ekran kapanmaz, sonraki dosyaya geçilir.
+    func testRemovingTheCurrentFileMovesOn() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3", "c.mp3"), at: 1)
+        player.removeCurrent()
+        engine.becomeReady()
+        XCTAssertEqual(player.queue.map(\.title), ["a", "c"])
+        XCTAssertEqual(player.current?.title, "c")
+        XCTAssertTrue(player.isPlaying)
+        XCTAssertTrue(player.isPresented)
+
+        // Sonrası yok: kalan dosya açılır ama kendiliğinden çalmaz.
+        player.removeCurrent()
+        engine.becomeReady()
+        XCTAssertEqual(player.current?.title, "a")
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertTrue(player.isPresented)
+
+        player.removeCurrent()
+        XCTAssertNil(player.current)
+        XCTAssertFalse(player.isPresented)
+    }
+
+    func testRemovingTheCurrentFileKeepsPauseAndRepeat() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3", "b.mp3", "c.mp3"))
+        player.pause()
+        player.removeCurrent()
+        engine.becomeReady()
+        XCTAssertEqual(player.current?.title, "b")
+        XCTAssertFalse(player.isPlaying)
+
+        settings.values.endAction = .repeatAll
+        player.next()
+        player.play()
+        engine.becomeReady()
+        XCTAssertEqual(player.current?.title, "c")
+        player.removeCurrent()
+        engine.becomeReady()
+        XCTAssertEqual(player.current?.title, "b")
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    /// Oynatıcı küçülünce listedeki satır güncel konumu bilir.
+    func testMinimizingSavesThePosition() {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        player.pause()
+        player.seek(to: 250)
+        player.isPresented = false
+        let entry = player.positions.entries.values.first
+        XCTAssertEqual(entry?.position, 250)
+        XCTAssertEqual(FileProgress(entry, duration: nil)?.percent, 25)
+    }
+
     func testRenamingDoesNotRestartPlayback() {
         let player = makePlayer()
         let all = items("a.mp3")

@@ -6,7 +6,9 @@ struct MediaRow: View {
 
     let title: String
     let kind: MediaItem.Kind
-    let detail: String
+    /// Uzunluğu bilinmeyen dosyada `nil`.
+    let progress: FileProgress?
+    let notes: [String]
 
     var body: some View {
         HStack(spacing: 14) {
@@ -17,7 +19,11 @@ struct MediaRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                Text(detail).font(.subheadline)
+                if progress != nil || !notes.isEmpty {
+                    Text(detail(progress?.text))
+                        .font(.subheadline)
+                        .accessibilityLabel(detail(progress?.spoken))
+                }
             }
             .foregroundStyle(Color.primary)
         }
@@ -25,5 +31,9 @@ struct MediaRow: View {
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func detail(_ progress: String?) -> String {
+        ([progress].compactMap { $0 } + notes).joined(separator: ", ")
     }
 }

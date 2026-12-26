@@ -62,6 +62,9 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 19. Kaydedilenler'de bir klasörün Eylemler listesinden "Kilitle"yi seç. İlk seferde iOS, FePlay'in Face ID kullanmasına izin isteyebilir. Klasör "Kilitli klasör" diye okunmalı ve açılırken Face ID istemeli. FePlay'den çıkıp dönünce yeniden kilitlenmeli. Kilidi açıkken Eylemler listesindeki "Şimdi Kilitle" de, FePlay'den çıkmadan kilitlemeli.
 20. Aynısını Listeler sekmesinde bir çalma listesiyle dene. "Kilidi Kaldır" kilidi tamamen kaldırır.
 21. Başka bir uygulamadan FePlay ile dosya paylaş. "Dosya eklendi"den sonra "Nereye eklensin?" bölümünden klasör veya çalma listesi seç, Bitti'ye bas ve FePlay'i aç. Dosya seçtiğin yerde olmalı. Yer seçmezsen Kaydedilenler'in ana listesinde olmalı.
+22. Bir dosyayı biraz dinleyip oynatıcıyı küçült. Listede dosyanın adından sonra kaldığın yer, toplam süre ve yüzde okunmalı.
+23. Bir dosyanın Eylemler listesinden "Dosya Bilgisi"ni seç. Tür, format, büyüklük ve diğer bilgiler orada olmalı.
+24. Kaydedilenler'den bir dosya çalarken oynatıcıda "Sil"e bas ve onayla. Oynatıcı kapanmadan sıradaki dosyaya geçmeli.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

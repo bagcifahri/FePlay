@@ -51,7 +51,7 @@ struct AddFilesSheet: View {
             if isSelected { selection.removeAll { $0 == item.id } } else { selection.append(item.id) }
         } label: {
             HStack {
-                SavedRow(item: item, note: model.library.folder(item.folderID).map { "\($0.name) klasöründe" })
+                SavedRow(item: item, positions: model.positions, note: model.library.folder(item.folderID).map { "\($0.name) klasöründe" })
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(.tint)

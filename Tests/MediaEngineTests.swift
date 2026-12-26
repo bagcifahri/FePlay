@@ -64,6 +64,26 @@ final class MediaEngineTests: XCTestCase {
         }
     }
 
+    /// iOS'un açamadığı dosyaların bilgisini VLC okur.
+    func testReadsContentOfOtherFormats() async throws {
+        for (name, hasVideo) in [("ornek.mkv", true), ("ornek.wma", false), ("ornek.opus", false)] {
+            let read = await MediaContent.read(try sample(name))
+            let content = try XCTUnwrap(read, name)
+            print("FePlay: \(name): \((content.videoLines + content.audioLines).map(\.value))")
+            XCTAssertGreaterThan(content.duration, 5, name)
+            XCTAssertEqual(content.video != nil, hasVideo, name)
+            if let video = content.video {
+                XCTAssertGreaterThan(video.width, 0, name)
+                XCTAssertGreaterThan(video.height, 0, name)
+                XCTAssertNotNil(video.codec, name)
+            }
+            let audio = try XCTUnwrap(content.audio, name)
+            XCTAssertGreaterThan(audio.sampleRate, 7000, name)
+            XCTAssertGreaterThan(audio.channels, 0, name)
+            XCTAssertNotNil(audio.codec, name)
+        }
+    }
+
     func testAppleFilesDoNotUseVLC() async throws {
         let video = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
         try UITestSupport.writeVideo(to: video, seconds: 2)

@@ -97,7 +97,7 @@ enum UITestSupport {
         for name in ["son-acilanlar.json", "yer-isaretleri.json", "calma-listeleri.json", "dosya-ayarlari.json"] {
             try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: name))
         }
-        for key in [RootView.screenKey, LibraryStore.sortKey, AppSettings.key] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in [RootView.screenKey, LibraryStore.sortKey, AppSettings.key, PositionStore.key] { UserDefaults.standard.removeObject(forKey: key) }
         guard addingSamples else { return }
         for (index, name) in ["Birinci bölüm", "İkinci bölüm", "Üçüncü bölüm"].enumerated() {
             let source = FileManager.default.temporaryDirectory.appending(path: "\(name).wav")

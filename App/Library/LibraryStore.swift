@@ -121,6 +121,8 @@ final class LibraryStore {
 
     func url(for item: SavedItem) -> URL { files.url(item.id, item.fileName) }
     func mediaItem(for item: SavedItem) -> MediaItem { MediaItem(url: url(for: item), title: item.title, size: item.size, isListed: true) }
+    /// Adres, Kaydedilenler'deki bir kopyayı mı gösteriyor?
+    func contains(_ url: URL) -> Bool { items.contains { self.url(for: $0) == url } }
     func folder(_ id: UUID?) -> SavedFolder? { folders.first { $0.id == id } }
     func isSaved(_ item: MediaItem) -> Bool { isSaved(item.fingerprint, at: item.url) }
     func isSaved(_ fingerprint: String, at url: URL? = nil) -> Bool {

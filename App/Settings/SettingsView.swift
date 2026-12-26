@@ -119,7 +119,7 @@ private struct StorageSection: View {
 }
 
 /// Ad ve değeri her yazı boyutunda alt alta gösterir; VoiceOver tek öğe olarak okur.
-private struct StatusRow: View {
+struct StatusRow: View {
     let title: String
     let value: String
 

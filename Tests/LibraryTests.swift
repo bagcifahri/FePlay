@@ -56,6 +56,8 @@ final class LibraryTests: XCTestCase {
         // Kalınan konum özgün dosyadan kopyaya geçer.
         XCTAssertEqual(store.mediaItem(for: saved).fingerprint, item.fingerprint)
         XCTAssertTrue(store.mediaItem(for: saved).isListed)
+        XCTAssertTrue(store.contains(store.url(for: saved)))
+        XCTAssertFalse(store.contains(item.url))
     }
 
     func testSameNameAndSizeWithOtherContentsIsNotSaved() async throws {

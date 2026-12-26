@@ -34,7 +34,10 @@ final class PlayerController {
         didSet { if case let .on(range) = loop { engine.boundary = range.upperBound } else { engine.boundary = nil } }
     }
     /// Tam ekran oynatıcı açık mı?
-    var isPresented = false
+    var isPresented = false {
+        // Dönülen listedeki satır güncel konumu göstersin.
+        didSet { if oldValue, !isPresented { savePosition() } }
+    }
 
     /// Kullanıcının seçtiği hız. Kendi hızı olan dosyada yalnızca o dosyanınki değişir.
     var rate: Float {
@@ -65,9 +68,11 @@ final class PlayerController {
     /// Kilit ekranını güncellemek için; saniye başı değil, yalnızca durum değişince çağrılır.
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var onOpen: ((MediaItem) -> Void)?
+    /// Açılan dosyanın uzunluğu öğrenildi.
+    @ObservationIgnored var onDuration: ((MediaItem, Double) -> Void)?
 
     @ObservationIgnored private let session: AudioSessionControlling
-    @ObservationIgnored private let positions: PositionStore
+    let positions: PositionStore
     @ObservationIgnored private let defaults: UserDefaults
     /// Kullanıcının isteği. Telefon araması araya girince değişmez; böylece sonra devam edilebilir.
     @ObservationIgnored private var wantsPlayback = false
@@ -82,6 +87,7 @@ final class PlayerController {
         settings: AppSettings,
         fileSettings: FileSettingsStore,
         bookmarks: BookmarkStore,
+        positions: PositionStore? = nil,
         defaults: UserDefaults = .standard
     ) {
         self.engine = engine
@@ -91,7 +97,7 @@ final class PlayerController {
         self.bookmarks = bookmarks
         self.session = session
         self.defaults = defaults
-        positions = PositionStore(defaults: defaults)
+        self.positions = positions ?? PositionStore(defaults: defaults)
         let savedRate = defaults.float(forKey: Self.rateKey)
         let rate = Self.rateLimits.contains(savedRate) ? savedRate : 1
         generalRate = rate
@@ -267,6 +273,27 @@ final class PlayerController {
         onChange?()
     }
 
+    /// Çalan dosyayı sıradan çıkarıp sonrakine geçer. Sonrası yoksa kalan son dosya açılır ama çalmaz;
+    /// sırada başka dosya kalmadıysa oynatma biter.
+    func removeCurrent() {
+        guard let url = current?.url else { return }
+        let removedBefore = queue[..<index].count(where: { $0.url == url })
+        let rest = queue.filter { $0.url != url }
+        guard !rest.isEmpty else {
+            close()
+            return
+        }
+        savePosition()
+        let next = index - removedBefore
+        let hasFollowing = next < rest.count
+        let startsOver = !hasFollowing && settings.endAction == .repeatAll
+        queue = rest
+        begin(
+            at: hasFollowing ? next : startsOver ? 0 : rest.count - 1,
+            playing: (hasFollowing || startsOver) && (wantsPlayback || status == .failed)
+        )
+    }
+
     /// Oynatmayı bitirir ve sırayı boşaltır.
     func close() {
         savePosition()
@@ -384,6 +411,7 @@ final class PlayerController {
             video.show(engine.videoView)
             if !details.hasVideo || video.isExternal { video.stop() }
             if wantsPlayback { play() }
+            reportDuration()
             onChange?()
         case let .time(newTime):
             guard status == .ready else { return }
@@ -393,6 +421,7 @@ final class PlayerController {
         case let .duration(duration):
             guard status == .ready else { return }
             details.duration = duration
+            reportDuration()
             onChange?()
         case let .playing(isPlaying):
             guard status == .ready, self.isPlaying != isPlaying else { return }
@@ -410,6 +439,10 @@ final class PlayerController {
             isPlaying = false
             onChange?()
         }
+    }
+
+    private func reportDuration() {
+        if let current, duration > 0 { onDuration?(current, duration) }
     }
 
     private func finish() {

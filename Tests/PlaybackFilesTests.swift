@@ -71,6 +71,68 @@ final class PlaybackFilesTests: XCTestCase {
         XCTAssertNil(reopened.resolve(entry))
     }
 
+    func testRecentsRememberTheDuration() throws {
+        let file = root.appending(path: "Ders 1.m4a")
+        try Data("ses".utf8).write(to: file)
+        let store = RecentStore(directory: root)
+        store.record(MediaItem(url: file))
+        XCTAssertNil(store.entries.first?.duration)
+        store.setDuration(90, for: MediaItem(url: file))
+        // Yeniden açılınca da kaybolmaz.
+        store.record(MediaItem(url: file))
+        XCTAssertEqual(RecentStore(directory: root).entries.map(\.duration), [90])
+    }
+
+    func testProgressText() throws {
+        func entry(_ position: Double, _ duration: Double?) -> PositionStore.Entry {
+            PositionStore.Entry(position: position, savedAt: .now, duration: duration)
+        }
+        let started = try XCTUnwrap(FileProgress(entry(1823, nil), duration: 2410))
+        XCTAssertEqual(started.text, "30 dakika 23 saniye / 40 dakika 10 saniye, %75")
+        XCTAssertEqual(started.spoken, "30 dakika 23 saniye, toplam 40 dakika 10 saniye, yüzde 75")
+
+        let new = try XCTUnwrap(FileProgress(nil, duration: 72.4))
+        XCTAssertEqual(new.text, "1 dakika 12 saniye")
+        XCTAssertEqual(new.spoken, new.text)
+        // Süre dosyanın kendisinden bilinmiyorsa kalınan yerin kaydından alınır.
+        XCTAssertEqual(FileProgress(entry(50, 100), duration: nil)?.percent, 50)
+        XCTAssertEqual(FileProgress(entry(500, 100), duration: 100)?.percent, 100)
+        XCTAssertNil(FileProgress(nil, duration: nil))
+        XCTAssertNil(FileProgress(entry(50, nil), duration: 0))
+        XCTAssertNotNil(FileProgress(nil, duration: 0.2))
+    }
+
+    func testReadsContent() async throws {
+        let audio = root.appending(path: "ses.wav")
+        try UITestSupport.silentWAV(seconds: 10).write(to: audio)
+        let soundRead = await MediaContent.read(audio)
+        let sound = try XCTUnwrap(soundRead)
+        XCTAssertEqual(sound.duration, 10, accuracy: 0.1)
+        XCTAssertNil(sound.video)
+        XCTAssertEqual(sound.audioLines.map(\.value), ["PCM (sıkıştırılmamış)", "8 kilohertz", "Mono"])
+
+        let video = root.appending(path: "video.mp4")
+        try UITestSupport.writeVideo(to: video, seconds: 2)
+        let movieRead = await MediaContent.read(video)
+        let movie = try XCTUnwrap(movieRead)
+        XCTAssertEqual(movie.videoLines.map(\.title), ["Görüntü kodlaması", "Çözünürlük", "Kare hızı"])
+        XCTAssertEqual(movie.videoLines.prefix(2).map(\.value), ["H.264", "640 × 360"])
+        XCTAssertNil(movie.audio)
+
+        let broken = root.appending(path: "bozuk.mkv")
+        try Data("video değil".utf8).write(to: broken)
+        let nothing = await MediaContent.read(broken)
+        XCTAssertNil(nothing)
+    }
+
+    func testCodecNames() {
+        XCTAssertEqual(MediaContent.codecName(0x6176_6331), "H.264")
+        XCTAssertEqual(MediaContent.codecName(0x6161_6320), "AAC")
+        XCTAssertEqual(MediaContent.codecName(0x5859_5A31), "XYZ1")
+        XCTAssertNil(MediaContent.codecName(0x6D73_0002))
+        XCTAssertEqual([1, 2, 6].map(MediaContent.channelText), ["Mono", "Stereo", "6 kanal"])
+    }
+
     func testTimeText() {
         XCTAssertEqual(TimeText.clock(0), "0:00")
         XCTAssertEqual(TimeText.clock(192.9), "3:12")

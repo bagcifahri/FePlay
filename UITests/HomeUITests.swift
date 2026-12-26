@@ -17,7 +17,7 @@ final class HomeUITests: AppTestCase {
         let sample = row("Sabah kaydı", in: app)
         XCTAssertTrue(sample.waitForExistence(timeout: 10))
 
-        let complete = NSPredicate(format: "label CONTAINS 'Ses' AND label CONTAINS '1 dakika 12 saniye'")
+        let complete = NSPredicate(format: "label == 'Sabah kaydı, 1 dakika 12 saniye'")
         expectation(for: complete, evaluatedWith: sample)
         waitForExpectations(timeout: 10)
         XCTAssertTrue(app.navigationBars["Kaydedilenler"].exists)

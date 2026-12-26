@@ -23,7 +23,7 @@ final class BackupManager {
 
     init(
         settings: AppSettings, fileSettings: FileSettingsStore, library: LibraryStore, playlists: PlaylistStore,
-        bookmarks: BookmarkStore, positions: PositionStore = PositionStore()
+        bookmarks: BookmarkStore, positions: PositionStore
     ) {
         self.settings = settings
         self.fileSettings = fileSettings
@@ -36,7 +36,7 @@ final class BackupManager {
     func create(includingFiles: Bool) async throws -> URL {
         let backup = Backup(
             settings: settings.data, fileSettings: fileSettings.all, sort: library.sort, items: library.items,
-            folders: library.folders, playlists: playlists.playlists, bookmarks: bookmarks.all, positions: positions.entries()
+            folders: library.folders, playlists: playlists.playlists, bookmarks: bookmarks.all, positions: positions.entries
         )
         let files = includingFiles ? library.files : nil
         return try await working("Yedek hazırlanıyor") {

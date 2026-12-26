@@ -1,20 +1,21 @@
 import SwiftUI
 
-/// Oynatıcıdaki "Kaydedilenlere ekle" düğmesi.
+/// Oynatıcıda, kayıtlı olmayan dosyayı "Kaydedilenlere ekle", kayıtlı olanı "Sil" düğmesi.
 struct SaveButton: View {
     let player: PlayerController
     let library: LibraryStore
     var isCompact = false
+    /// Silmeden önce sorulması için kaydı bildirir.
+    let onDelete: (SavedItem) -> Void
 
     var body: some View {
         if let item = player.current {
             let isSaved = library.isSaved(item)
             let isSaving = library.isSaving(item.fingerprint)
-            let title = isSaved ? "Kaydedildi" : isSaving ? "Kaydediliyor" : "Kaydedilenlere ekle"
-            let symbol = isSaved ? "checkmark" : "square.and.arrow.down"
+            let title = isSaved ? "Sil" : isSaving ? "Kaydediliyor" : "Kaydedilenlere ekle"
+            let symbol = isSaved ? "trash" : "square.and.arrow.down"
             Button {
-                let duration = player.status == .ready && player.duration > 0 ? player.duration : nil
-                Task { await library.save(item, duration: duration) }
+                if isSaved { findAndDelete(item) } else { save(item) }
             } label: {
                 Group {
                     if isCompact {
@@ -33,9 +34,23 @@ struct SaveButton: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .disabled(isSaved || isSaving)
-            .accessibilityLabel(title)
+            .disabled(isSaving)
+            // Başka yerden açılmış dosyanın kendisi değil, yalnızca kopyası silinir.
+            .accessibilityLabel(isSaved && !library.contains(item.url) ? "Kaydedilenlerden sil" : title)
             .task(id: item.url) { await library.verify(item.fingerprint, at: item.url) }
+        }
+    }
+
+    private func save(_ item: MediaItem) {
+        let duration = player.status == .ready && player.duration > 0 ? player.duration : nil
+        Task { await library.save(item, duration: duration) }
+    }
+
+    /// Aynı ad ve boyutta başka bir kayıt da olabilir; içeriğe bakılıp doğru olan bulunur.
+    private func findAndDelete(_ item: MediaItem) {
+        Task {
+            guard let id = await library.verify(item.fingerprint, at: item.url) else { return }
+            if let saved = library.items.first(where: { $0.id == id }) { onDelete(saved) }
         }
     }
 }

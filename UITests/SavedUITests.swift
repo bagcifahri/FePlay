@@ -46,24 +46,95 @@ final class SavedUITests: AppTestCase {
         XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 15), "Oynatıcı açılmadı")
         app.buttons["Duraklat"].tap()
         app.buttons["Kaydedilenlere ekle"].tap()
-        XCTAssertTrue(app.buttons["Kaydedildi"].waitForExistence(timeout: 10))
+        // Dışarıdan açılan dosyanın kendisi değil, kopyası silinir.
+        XCTAssertTrue(app.buttons["Kaydedilenlerden sil"].waitForExistence(timeout: 10))
         capture("oynatici-kaydedildi")
         app.buttons["Oynatıcıyı küçült"].tap()
-        let recent = NSPredicate(format: "label BEGINSWITH 'Gelen kayıt, Ses' AND label CONTAINS 'kaydedildi'")
+        let recent = NSPredicate(format: "label BEGINSWITH 'Gelen kayıt, ' AND label CONTAINS 'kaydedildi'")
         XCTAssertTrue(app.descendants(matching: .any).matching(recent).firstMatch.waitForExistence(timeout: 10))
 
         openSaved(in: app)
-        XCTAssertTrue(row("Gelen kayıt, Ses", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Gelen kayıt, ", in: app).waitForExistence(timeout: 5))
         app.terminate()
 
         // Dosya ve süresi hatırlanır.
         app = launch()
-        let saved = row("Gelen kayıt, Ses", in: app)
+        let saved = row("Gelen kayıt, ", in: app)
         XCTAssertTrue(app.navigationBars["Kaydedilenler"].waitForExistence(timeout: 10))
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         XCTAssertTrue(saved.label.contains("1 dakika 5 saniye"), saved.label)
-        openPlayer("Gelen kayıt, Ses", in: app)
-        XCTAssertTrue(app.buttons["Kaydedildi"].exists)
+        openPlayer("Gelen kayıt, ", in: app)
+        XCTAssertTrue(app.buttons["Sil"].exists)
+        XCTAssertFalse(app.buttons["Kaydedilenlere ekle"].exists)
+    }
+
+    /// Oynatıcı kapanmadan silinir; sıradaki dosyaya geçilir, dosya kalmayınca listeye dönülür.
+    func testDeleteFromPlayer() throws {
+        let app = launchWithSavedFiles()
+        openPlayer("Birinci bölüm", in: app)
+        app.buttons["Duraklat"].tap()
+        capture("oynatici-sil")
+        let alert = app.alerts["Dosya silinsin mi?"]
+        app.buttons["Sil"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        capture("oynatici-silme-onayi")
+        alert.buttons["Vazgeç"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Birinci bölüm"].exists)
+
+        for next in ["İkinci bölüm", "Üçüncü bölüm"] {
+            app.buttons["Sil"].tap()
+            XCTAssertTrue(alert.waitForExistence(timeout: 5))
+            alert.buttons["Sil"].tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts[next].waitForExistence(timeout: 10), next)
+            XCTAssertTrue(app.buttons["Oynatıcıyı küçült"].exists)
+        }
+        capture("oynatici-sildikten-sonra")
+        app.buttons["Sil"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Sil"].tap()
+        XCTAssertTrue(app.buttons["Oynatıcıyı küçült"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(row("Henüz kaydedilen dosya yok", in: app).waitForExistence(timeout: 5))
+        capture("oynaticidan-hepsi-silindi")
+    }
+
+    func testProgressAndFileInfo() throws {
+        let app = launchWithSavedFiles()
+        openPlayer("İkinci bölüm", in: app)
+        app.buttons["Duraklat"].tap()
+        app.buttons["15 saniye ileri"].tap()
+        app.buttons["Oynatıcıyı küçült"].tap()
+        let item = row("İkinci bölüm, ", in: app)
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        let progress = NSPredicate(format: "label CONTAINS 'saniye, toplam 1 dakika 1 saniye, yüzde '")
+        expectation(for: progress, evaluatedWith: item)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(item.label.contains("kB") || item.label.contains("MB"), item.label)
+        capture("satirda-kalinan-yer")
+        try audit(app)
+
+        chooseFromMenu("Dosya Bilgisi", of: "İkinci bölüm", in: app)
+        XCTAssertTrue(app.navigationBars["Dosya bilgisi"].waitForExistence(timeout: 5))
+        for line in ["Tür, Ses", "Format, WAV", "Büyüklük, ", "Süre, 1 dakika 1 saniye", "Kalınan yer, "] {
+            XCTAssertTrue(row(line, in: app).waitForExistence(timeout: 5), line)
+        }
+        capture("dosya-bilgisi")
+        try audit(app, excluding: .contrast)
+        let codec = row("Ses kodlaması, PCM", in: app)
+        for _ in 0..<6 where !codec.exists { app.swipeUp() }
+        XCTAssertTrue(codec.waitForExistence(timeout: 10))
+        capture("dosya-bilgisi-alt")
+        app.buttons["Bitti"].tap()
+        XCTAssertTrue(app.navigationBars["Dosya bilgisi"].waitForNonExistence(timeout: 5))
+    }
+
+    func testFileInfoWithLargeText() throws {
+        let app = launchWithSavedFiles(Self.largeText)
+        chooseFromMenu("Dosya Bilgisi", of: "Birinci bölüm", in: app)
+        XCTAssertTrue(app.navigationBars["Dosya bilgisi"].waitForExistence(timeout: 5))
+        capture("dosya-bilgisi-buyuk")
+        try audit(app, excluding: .contrast)
     }
 
     func testRenameAndMoveToFolder() throws {

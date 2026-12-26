@@ -3,6 +3,7 @@ import SwiftUI
 struct PlayerView: View {
     let player: PlayerController
     let library: LibraryStore
+    var onDelete: (SavedItem) -> Void = { _ in }
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
@@ -10,8 +11,27 @@ struct PlayerView: View {
     @State private var showsBookmarks = false
     @State private var showsEqualizer = false
     @State private var settingsTarget: FileSettingsTarget?
+    /// Silinmesi onay bekleyen kayıt. Soru açıkken sıradaki dosyaya geçilse de sorulan dosya silinir.
+    @State private var deleting: SavedItem?
 
-    var body: some View {
+    var body: some View { withAlerts(screen) }
+
+    private func withAlerts(_ content: some View) -> some View {
+        content
+            .errorAlert(errorMessage)
+            .alert(
+                "Dosya silinsin mi?",
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                presenting: deleting
+            ) { item in
+                Button("Sil", role: .destructive) { onDelete(item) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: { item in
+                Text(deletionMessage(item))
+            }
+    }
+
+    private var screen: some View {
         EscapeHost(onEscape: { player.isPresented = false }) {
             ZStack {
                 if isVideoFullScreen {
@@ -27,7 +47,6 @@ struct PlayerView: View {
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
-        .errorAlert(errorMessage)
         .sheet(isPresented: $showsBookmarks) { BookmarksView(player: player) }
         .sheet(isPresented: $showsEqualizer) {
             EqualizerSheet(player: player)
@@ -48,6 +67,14 @@ struct PlayerView: View {
                 player.fileSettings.errorMessage = nil
             }
         )
+    }
+
+    private func deletionMessage(_ item: SavedItem) -> String {
+        // Başka yerden açılmış dosya çalıyorsa yalnızca Kaydedilenler'deki kopyası silinir.
+        let isCopy = player.current.map { $0.url != library.url(for: item) && $0.fingerprint == item.fingerprint } ?? false
+        return isCopy
+            ? "\(item.title) Kaydedilenler'den silinecek. Şu an çalan özgün dosya silinmez."
+            : "\(item.title) FePlay'den silinecek. Başka yerde kopyası yoksa geri getirilemez."
     }
 
     private var showsPictureInPicture: Bool { player.details.hasVideo && VideoScreen.isSupported && !player.video.isExternal }
@@ -134,7 +161,7 @@ struct PlayerView: View {
         HStack {
             SpeedMenu(player: player)
             Spacer()
-            SaveButton(player: player, library: library)
+            SaveButton(player: player, library: library) { deleting = $0 }
             Spacer()
             if showsPictureInPicture {
                 PictureInPictureButton(screen: player.video)
@@ -181,7 +208,7 @@ struct PlayerView: View {
                     HStack(alignment: .top) {
                         closeButton
                         titles
-                        SaveButton(player: player, library: library, isCompact: true)
+                        SaveButton(player: player, library: library, isCompact: true) { deleting = $0 }
                         SpeedMenu(player: player)
                         if showsPictureInPicture { PictureInPictureButton(screen: player.video) }
                         RoutePicker().frame(width: 48, height: 48)

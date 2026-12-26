@@ -70,7 +70,7 @@ Yedek yollar, sırasıyla:
 - Dosya aç düğmesiyle veya "Birlikte Aç" ile açılan: Kopyalanmadan, bulunduğu yerden oynatılır. Son Açılanlar'da yalnızca bunlar görünür.
 - Fotoğraflar'dan seçilen: iOS geçici bir kopya verir. Büyük videolarda hazırlık sürebilir; ilerleme gösterilir ve VoiceOver ile duyurulur.
 - Paylaşım menüsünden gelen: FePlay açılınca Kaydedilenler'e eklenir; paylaşırken klasör veya liste seçildiyse oraya konur. 0.10.0'a kadar ayrı bir Gelenler bölümü vardı.
-- Kaydedilenlere Ekle: Oynatıcı ekranındaki düğme. Dosya ancak buna basınca uygulamanın içinde kalıcı olarak saklanır. Zaten kayıtlıysa düğme "Kaydedildi" der.
+- Kaydedilenlere Ekle: Oynatıcı ekranındaki düğme. Dosya ancak buna basınca uygulamanın içinde kalıcı olarak saklanır. Dosya zaten kayıtlıysa düğmenin yerinde "Sil" vardır; onay sorar, silince oynatıcı kapanmadan sıradaki dosyaya geçer.
 - Kaydedilmeyen geçici kopyalar, yer kaplamasın diye bir süre sonra temizlenir. Süre ayarlardan değiştirilebilir.
 
 ### Paylaşım menüsünde bilmen gereken kısıt
@@ -177,6 +177,7 @@ Sırası isteğine göre belirlenir:
 - 0.9.0'da: Paylaşma ekranında klasör ve çalma listesi seçme
 - 0.9.1'de: Uygulamadan çıkmadan "Şimdi Kilitle"
 - 0.10.0'da: Gelenler kaldırıldı, paylaşılan dosyalar doğrudan Kaydedilenler'e eklenir
+- 0.11.0'da: Dosya satırlarında boyut yerine kalınan yer, toplam süre ve yüzde; eylemlerde "Dosya Bilgisi"; oynatıcıda "Sil"
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 

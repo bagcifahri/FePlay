@@ -8,6 +8,7 @@ struct PlaylistView: View {
     @State private var editMode = EditMode.inactive
     @State private var isAdding = false
     @State private var settingsTarget: FileSettingsTarget?
+    @State private var infoTarget: FileInfoTarget?
 
     private var store: PlaylistStore { model.playlists }
     private var isEditing: Bool { editMode.isEditing }
@@ -57,6 +58,7 @@ struct PlaylistView: View {
                 .accessibilityAction(.magicTap) { model.player.toggle() }
         }
         .fileSettingsSheet($settingsTarget, player: model.player)
+        .fileInfoSheet($infoTarget, model: model)
     }
 
     private var emptyText: String {
@@ -70,6 +72,7 @@ struct PlaylistView: View {
             .contextMenu {
                 if !isEditing {
                     settingsButton(item)
+                    infoButton(item)
                     moveActions(item, in: items)
                     removeButton(item)
                 }
@@ -78,18 +81,23 @@ struct PlaylistView: View {
                 if !isEditing { removeButton(item) }
             } others: {
                 settingsButton(item)
+                infoButton(item)
                 moveActions(item, in: items)
             }
     }
 
     @ViewBuilder
     private func content(of item: SavedItem) -> some View {
-        let label = SavedRow(item: item, hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint))
+        let label = SavedRow(item: item, positions: model.positions, hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint))
         if isEditing {
             label
         } else {
             Button { model.openPlaylist(id, at: item.id) } label: { label }.buttonStyle(.plain)
         }
+    }
+
+    private func infoButton(_ item: SavedItem) -> some View {
+        FileInfoButton { infoTarget = model.fileInfo(for: item) }
     }
 
     private func settingsButton(_ item: SavedItem) -> some View {
@@ -125,22 +133,21 @@ struct PlaylistView: View {
     }
 }
 
-/// Kaydedilenler'deki bir dosyanın türü, süresi ve boyutuyla satırı.
+/// Kaydedilenler'deki bir dosyanın, kalınan yeri ve süresiyle satırı.
 struct SavedRow: View {
     let item: SavedItem
+    let positions: PositionStore
     /// Satırın sonuna eklenen bilgi.
     var note: String?
     var hasOwnSettings = false
 
-    var body: some View { MediaRow(title: item.title, kind: item.kind, detail: detail) }
-
-    private var detail: String {
-        var parts = [item.kind.name]
-        if let duration = item.duration { parts.append(TimeText.spoken(duration.rounded())) }
-        parts.append(item.size.formatted(.byteCount(style: .file)))
-        if let note { parts.append(note) }
-        if hasOwnSettings { parts.append(MediaRow.ownSettingsNote) }
-        return parts.joined(separator: ", ")
+    var body: some View {
+        let notes: [String?] = [note, hasOwnSettings ? MediaRow.ownSettingsNote : nil]
+        MediaRow(
+            title: item.title, kind: item.kind,
+            progress: FileProgress(positions.entries[item.fingerprint], duration: item.duration),
+            notes: notes.compactMap { $0 }
+        )
     }
 }
 

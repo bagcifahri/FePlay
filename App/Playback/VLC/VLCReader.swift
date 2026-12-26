@@ -10,6 +10,14 @@ final class VLCReader: NSObject {
         return await VLCReader(url).read()
     }
 
+    /// Dosyanın ses ve görüntüsünün özellikleri; VLC'nin de tanımadığı dosyada `nil`.
+    static func content(of url: URL) async -> MediaContent? {
+        await VLCRuntime.prepare()
+        let reader = VLCReader(url)
+        await reader.parse()
+        return reader.content
+    }
+
     private static let timeout = 15.0
     private let url: URL
     private let media: VLCMedia
@@ -22,9 +30,8 @@ final class VLCReader: NSObject {
 
     private func read() async -> MediaDetails? {
         await parse()
-        let types = (media.tracksInformation as? [[String: Any]] ?? []).compactMap { $0[VLCMediaTracksInformationType] as? String }
-        let hasVideo = types.contains(VLCMediaTracksInformationTypeVideo)
-        guard hasVideo || types.contains(VLCMediaTracksInformationTypeAudio) else { return nil }
+        let hasVideo = track(VLCMediaTracksInformationTypeVideo) != nil
+        guard hasVideo || track(VLCMediaTracksInformationTypeAudio) != nil else { return nil }
 
         let exact = OggLength.seconds(of: url)
         var details = MediaDetails(duration: exact ?? media.seconds)
@@ -35,6 +42,47 @@ final class VLCReader: NSObject {
             details.artwork = await Self.image(at: cover)
         }
         return details
+    }
+
+    private var content: MediaContent? {
+        let video = track(VLCMediaTracksInformationTypeVideo)
+        let audio = track(VLCMediaTracksInformationTypeAudio)
+        guard video != nil || audio != nil else { return nil }
+
+        var content = MediaContent(duration: OggLength.seconds(of: url) ?? media.seconds)
+        content.artist = media.metaData.artist
+        content.album = media.metaData.album
+        content.video = video.map { track in
+            let divisor = Self.number(track, VLCMediaTracksInformationFrameRateDenominator)
+            return MediaContent.Video(
+                codec: Self.codec(track, VLCMediaTracksInformationTypeVideo),
+                width: Int(Self.number(track, VLCMediaTracksInformationVideoWidth)),
+                height: Int(Self.number(track, VLCMediaTracksInformationVideoHeight)),
+                frameRate: divisor > 0 ? Self.number(track, VLCMediaTracksInformationFrameRate) / divisor : 0
+            )
+        }
+        content.audio = audio.map { track in
+            MediaContent.Audio(
+                codec: Self.codec(track, VLCMediaTracksInformationTypeAudio),
+                sampleRate: Self.number(track, VLCMediaTracksInformationAudioRate),
+                channels: Int(Self.number(track, VLCMediaTracksInformationAudioChannelsNumber))
+            )
+        }
+        return content
+    }
+
+    private func track(_ type: String) -> [String: Any]? {
+        (media.tracksInformation as? [[String: Any]])?.first { $0[VLCMediaTracksInformationType] as? String == type }
+    }
+
+    private static func number(_ track: [String: Any], _ key: String) -> Double {
+        (track[key] as? NSNumber)?.doubleValue ?? 0
+    }
+
+    private static func codec(_ track: [String: Any], _ type: String) -> String? {
+        guard let code = (track[VLCMediaTracksInformationCodec] as? NSNumber)?.uint32Value else { return nil }
+        let name = VLCMedia.codecName(forFourCC: code, trackType: type)
+        return name.isEmpty ? nil : name
     }
 
     private func parse() async {
