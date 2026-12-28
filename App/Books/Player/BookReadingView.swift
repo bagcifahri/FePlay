@@ -69,6 +69,7 @@ struct BookPosition: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Geçen süre \(TimeText.spoken(player.time)), kalan süre \(TimeText.spoken(left))")
+            .accessibilityAddTraits(.isStaticText)
 
             if let book = player.book { place(in: book, at: offset, percent: dragged ?? percent) }
         }
@@ -87,6 +88,7 @@ struct BookPosition: View {
         .multilineTextAlignment(.center)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Sayfa \(page), toplam \(count) sayfa" + (chapter.map { ". Bölüm: \($0)" } ?? ""))
+        .accessibilityAddTraits(.isStaticText)
     }
 
     private static func rounded(_ percent: Double) -> Int { Int((percent / Double(step)).rounded()) * step }

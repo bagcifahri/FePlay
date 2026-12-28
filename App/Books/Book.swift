@@ -189,7 +189,8 @@ final class Book: Sendable {
 
     /// Sona gitmek kitabı bitirip sıradaki dosyaya geçirirdi; son cümlede durulur.
     func offset(atPercent percent: Double) -> Int {
-        min(snapped(Int((Double(length) * percent / 100).rounded())), sentences[sentences.count - 1].start)
+        let last = sentences[sentences.count - 1].start
+        return percent >= 100 ? last : snapped(Int((Double(length) * percent / 100).rounded()))
     }
 
     private func snapped(_ offset: Int) -> Int {

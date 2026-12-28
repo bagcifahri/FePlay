@@ -103,17 +103,20 @@ extension SystemSpeaker: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(
         _ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance
     ) {
+        nonisolated(unsafe) let utterance = utterance
         DispatchQueue.main.async {
             if let id = self.id(of: utterance) { self.onEvent?(.word(id: id, location: range.location)) }
         }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        nonisolated(unsafe) let utterance = utterance
         DispatchQueue.main.async { self.finished(utterance) }
     }
 
     /// Kendi durdurduklarımız sırada kalmaz; buraya yalnızca sistemin iptal ettiği düşer.
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        nonisolated(unsafe) let utterance = utterance
         DispatchQueue.main.async { if self.id(of: utterance) != nil { self.onEvent?(.interrupted) } }
     }
 }
