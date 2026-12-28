@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Yer işareti, tekrar, ekolayzer, dosyaya özel ayarlar ve uyku zamanlayıcısı düğmeleri.
+/// Yer işareti, tekrar, ekolayzer (kitapta belgede arama), dosyaya özel ayarlar ve uyku zamanlayıcısı düğmeleri.
 struct PlayerTools: View {
     let player: PlayerController
     let onShowBookmarks: () -> Void
     let onShowEqualizer: () -> Void
+    let onShowSearch: () -> Void
     let onShowFileSettings: () -> Void
 
     var body: some View {
@@ -20,8 +21,12 @@ struct PlayerTools: View {
                 button(loopLabel, loopSymbol) { player.advanceLoop() }
                     .accessibilityValue(loopValue)
                 Spacer()
-                button("Ekolayzer", "slider.vertical.3", action: onShowEqualizer)
-                    .accessibilityValue(player.settings.equalizer.summary + (own.contains(\.equalizer) ? ", bu dosyaya özel" : ""))
+                if player.isBook {
+                    button("Belgede ara", "magnifyingglass", action: onShowSearch)
+                } else {
+                    button("Ekolayzer", "slider.vertical.3", action: onShowEqualizer)
+                        .accessibilityValue(player.settings.equalizer.summary + (own.contains(\.equalizer) ? ", bu dosyaya özel" : ""))
+                }
                 Spacer()
                 button("Bu dosyanın ayarları", own.isEmpty ? "gearshape" : "gearshape.fill", action: onShowFileSettings)
                     .accessibilityValue(own.isEmpty ? "Genel ayarlar" : "Özel ayar var")

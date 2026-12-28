@@ -33,6 +33,10 @@ struct FileSettings: Equatable, Sendable {
         "scrubberStep": Setting(\.scrubberStep),
         "hasHaptics": Setting(\.hasHaptics),
         "equalizer": Setting(\.equalizer),
+        "bookVoice": Setting(\.bookVoice),
+        "sentencePause": Setting(\.sentencePause),
+        "resumesAtSentenceStart": Setting(\.resumesAtSentenceStart),
+        "bookStep": Setting(\.bookStep),
     ]
     private static let names = Dictionary(uniqueKeysWithValues: settings.map { ($0.value.path, $0.key) })
     static var allNames: Set<String> { Set(settings.keys) }

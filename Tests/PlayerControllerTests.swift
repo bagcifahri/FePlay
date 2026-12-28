@@ -21,7 +21,12 @@ final class FakeEngine: PlaybackEngine {
     func pause() { onEvent?(.playing(false)) }
     func seek(to position: Double) { seeks.append(position) }
     func unload() {}
-    func becomeReady() { onEvent?(.ready(MediaDetails(duration: duration))) }
+    var speech = SpeechSettings()
+    func becomeReady(_ book: Book? = nil) {
+        var details = MediaDetails(duration: book?.duration ?? duration)
+        details.book = book
+        onEvent?(.ready(details))
+    }
 }
 
 @MainActor
@@ -639,5 +644,133 @@ final class PlayerControllerTests: XCTestCase {
             XCTAssertEqual(engine.loaded.last?.position, index == 0 ? 0 : 400)
             player.close()
         }
+    }
+
+    // MARK: Kitaplar
+
+    private func openBook(_ player: PlayerController, _ text: String = Book.example) throws -> Book {
+        let book = try Book.make(text)
+        player.open(items("kitap.epub"))
+        engine.becomeReady(book)
+        return book
+    }
+
+    private func sentence(_ player: PlayerController) -> String? { player.book.map { $0.sentence(at: $0.offset(at: player.time)).text } }
+
+    func testBookSteps() throws {
+        let player = makePlayer()
+        _ = try openBook(player)
+        player.pause()
+        XCTAssertEqual(player.bookStep, .sentence)
+        player.step(.forward)
+        player.step(.forward)
+        XCTAssertEqual(sentence(player), "İkinci cümle burada.")
+        player.changeBookStep(.back)
+        XCTAssertEqual(player.bookStep, .sentence, "başta durmalı")
+        player.changeBookStep(.forward)
+        XCTAssertEqual(player.bookStep, .paragraph)
+        player.step(.forward)
+        XCTAssertEqual(sentence(player), "Dördüncü cümle burada.")
+        player.bookStep = .page
+        player.step(.forward)
+        XCTAssertEqual(sentence(player), "İki")
+        player.step(.forward)
+        XCTAssertEqual(sentence(player), "İki", "son sayfada kalmalı")
+        player.step(.back)
+        XCTAssertEqual(player.time, 0)
+        player.bookStep = .seconds60
+        player.step(.forward)
+        XCTAssertEqual(sentence(player), "Altıncı cümle burada.", "kitabı bitirmemeli")
+        player.changeBookStep(.forward)
+        XCTAssertEqual(player.bookStep, .seconds60)
+        XCTAssertEqual(settings.bookStep, .seconds60)
+
+        player.bookStep = .bookmark
+        player.step(.back)
+        XCTAssertEqual(sentence(player), "Altıncı cümle burada.", "işaret yokken yer kaybolmamalı")
+        XCTAssertNotNil(player.addBookmark())
+        player.seek(to: 0)
+        player.step(.forward)
+        XCTAssertEqual(sentence(player), "Altıncı cümle burada.")
+    }
+
+    func testChapterStepNeedsChapters() throws {
+        let player = makePlayer()
+        settings.values.bookStep = .chapter
+        _ = try openBook(player, "Bir cümle. İki cümle.")
+        XCTAssertEqual(player.bookStep, .sentence)
+        XCTAssertFalse(player.bookSteps.contains(.chapter))
+    }
+
+    func testBookStepOfOneFile() throws {
+        let player = makePlayer()
+        _ = try openBook(player)
+        fileSettings.update(try XCTUnwrap(player.current).fingerprint) { $0.set(\.bookStep, to: .page) }
+        player.changeBookStep(.forward)
+        XCTAssertEqual(player.bookStep, .chapter)
+        XCTAssertEqual(settings.bookStep, .sentence)
+    }
+
+    func testBookContinuesFromTheSentenceStart() throws {
+        let player = makePlayer()
+        let book = try openBook(player)
+        let start = book.sentences[1].start
+        engine.onEvent?(.time(book.time(at: start + 9)))
+        player.pause()
+        player.play()
+        XCTAssertEqual(player.time, book.time(at: start))
+
+        settings.values.resumesAtSentenceStart = false
+        engine.onEvent?(.time(book.time(at: start + 9)))
+        player.pause()
+        player.play()
+        XCTAssertEqual(player.time, book.time(at: start + 9))
+    }
+
+    func testBookSlider() throws {
+        let player = makePlayer()
+        let book = try openBook(player, (1...400).map { "Bu, belgenin \($0) numaralı cümlesidir." }.joined(separator: "\n"))
+        player.slide(.forward)
+        player.slide(.forward)
+        XCTAssertEqual(book.percent(at: book.offset(at: player.time)), 10)
+        player.slide(.back)
+        XCTAssertEqual(book.percent(at: book.offset(at: player.time)), 5)
+        player.seek(toPercent: 100)
+        XCTAssertEqual(sentence(player), book.sentences.last?.text)
+        XCTAssertEqual(player.status, .ready)
+    }
+
+    func testBooksRememberTheirOwnSpeedAndVoice() throws {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        player.rate = 1.5
+        _ = try openBook(player)
+        XCTAssertEqual(player.rate, 1)
+        player.rate = 2
+        openReady(player, items("b.mp3"))
+        XCTAssertEqual(player.rate, 1.5)
+        settings.values.sentencePause = 750
+        settings.values.bookVoice = "ses"
+        player.settingsChanged()
+        XCTAssertEqual(engine.speech, SpeechSettings(voice: "ses", pause: 0.75))
+
+        let reopened = makePlayer(keepingData: true)
+        _ = try openBook(reopened)
+        XCTAssertEqual(reopened.rate, 2)
+    }
+
+    func testBookProblems() throws {
+        let player = makePlayer()
+        player.open(items("kitap.pdf"))
+        engine.onEvent?(.rejected("Neden"))
+        XCTAssertEqual(player.status, .failed)
+        XCTAssertEqual(player.failure, "Neden")
+        _ = try openBook(player)
+        XCTAssertNil(player.failure)
+        engine.onEvent?(.playing(false))
+        engine.onEvent?(.problem("Sorun"))
+        XCTAssertEqual(player.problem, "Sorun")
+        session.onInterruptionEnded?(true)
+        XCTAssertFalse(player.isPlaying)
     }
 }

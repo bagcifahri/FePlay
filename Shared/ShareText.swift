@@ -37,7 +37,7 @@ enum ShareText {
 
     static func reason(_ reason: ShareModel.Failure.Reason) -> String {
         switch reason {
-        case .notMedia: "Ses ya da video dosyası değil."
+        case .notSupported: "Bu dosya türü desteklenmiyor. Ses, video, PDF, EPUB, Word ve metin dosyaları eklenebilir."
         case .noSpace: "iPhone'da yeterli boş yer yok."
         case .notDownloaded: "Dosya indirilemedi. İnternet bağlantını denetle."
         case .unreadable: "Dosya okunamadı."

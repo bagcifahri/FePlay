@@ -28,7 +28,7 @@ struct BookmarksView: View {
                             player.seek(to: bookmark.time)
                             dismiss()
                         } label: {
-                            BookmarkRow(bookmark: bookmark)
+                            BookmarkRow(bookmark: bookmark, text: player.book.map { $0.sentence(at: $0.offset(at: bookmark.time)).text })
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Bu yere gider.")
@@ -74,6 +74,8 @@ struct BookmarksView: View {
 
 private struct BookmarkRow: View {
     let bookmark: Bookmark
+    /// Kitapta işaretin olduğu cümle.
+    let text: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -82,6 +84,7 @@ private struct BookmarkRow: View {
                 .font(.subheadline.monospacedDigit())
                 .accessibilityLabel(TimeText.spoken(bookmark.time))
             if !bookmark.note.isEmpty { Text(bookmark.note).font(.subheadline) }
+            if let text { Text(text).font(.subheadline).lineLimit(3) }
         }
         .foregroundStyle(Color.primary)
         .frame(maxWidth: .infinity, alignment: .leading)

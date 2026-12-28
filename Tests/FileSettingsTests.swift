@@ -21,6 +21,7 @@ final class FileSettingsTests: XCTestCase {
     func testEverySettingIsEitherPerFileOrAppWide() throws {
         var values = SettingsValues()
         values.fixedRate = 1
+        values.bookVoice = "ses"
         let all = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(values)) as? [String: Any])
         XCTAssertEqual(FileSettings.allNames.union(Self.appWide), Set(all.keys))
         XCTAssertTrue(FileSettings.allNames.isDisjoint(with: Self.appWide))

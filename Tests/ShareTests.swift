@@ -34,14 +34,22 @@ final class ShareTests: XCTestCase {
 
     func testMixedFilesAreReportedSeparately() async throws {
         let result = await share([
-            try provider("Bir.mp3"), try provider("Notlar.txt"), try provider("İki.mp4"), NSItemProvider(object: "yazı" as NSString),
+            try provider("Bir.mp3"), try provider("Arşiv.zip"), try provider("İki.mp4"), NSItemProvider(object: "yazı" as NSString),
         ])
         let summary = try XCTUnwrap(result)
         XCTAssertEqual(summary.added, 2)
-        XCTAssertEqual(summary.failures, [ShareModel.Failure(name: "Notlar.txt", reason: .notMedia)])
+        XCTAssertEqual(summary.failures, [ShareModel.Failure(name: "Arşiv.zip", reason: .notSupported)])
         XCTAssertEqual(Set(try inbox.items().map(\.name)), ["Bir", "İki"])
         XCTAssertEqual(ShareText.title(summary), "2 dosya eklendi")
         XCTAssertTrue(ShareText.detail(summary).hasPrefix("1 dosya eklenemedi."))
+    }
+
+    func testDocumentsAndPlainText() async throws {
+        let files = await share([try provider("Kitap.pdf"), try provider("Not.txt"), NSItemProvider(object: "yazı" as NSString)])
+        XCTAssertEqual(files?.added, 2)
+        let text = await share([NSItemProvider(object: "Seçilen yazı." as NSString)])
+        XCTAssertEqual(text?.added, 1, "\(String(describing: text))")
+        XCTAssertEqual(Set(try inbox.items().map(\.url.lastPathComponent)), ["Kitap.pdf", "Not.txt", "Paylaşılan metin.txt"])
     }
 
     func testSameFileIsNotAddedTwiceButDifferentContentsAre() async throws {

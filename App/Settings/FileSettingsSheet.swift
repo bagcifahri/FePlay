@@ -51,7 +51,7 @@ private struct FileSettingsSheet: View {
                     .accessibilityElement(children: .combine)
                 }
                 PlaybackSettings(
-                    editor: SettingsEditor(general: general, file: (store, target.id)), showsVideo: target.kind == .video
+                    editor: SettingsEditor(general: general, file: (store, target.id)), kind: target.kind
                 )
                 Section {
                     Button("Bu Dosyada Genel Ayarlara Dön") { isConfirmingReset = true }

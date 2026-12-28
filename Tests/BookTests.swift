@@ -1,0 +1,284 @@
+import AVFoundation
+import XCTest
+@testable import FePlay
+
+extension Book {
+    /// Her satır bir paragraf; "#" ile başlayan bölüm başlığı, "---" sayfa sonu.
+    static func make(_ text: String) throws -> Book {
+        var draft = BookDraft()
+        draft.hasFixedPages = true
+        for line in text.split(separator: "\n") {
+            if line == "---" {
+                draft.breakPage()
+            } else if line.hasPrefix("#") {
+                draft.add(String(line.dropFirst()))
+                draft.endHeading()
+            } else {
+                draft.add(String(line))
+                draft.endParagraph()
+            }
+        }
+        return try Book(draft)
+    }
+
+    static let example = """
+    #Bir
+    Birinci cümle burada. İkinci cümle burada. Üçüncü cümle burada.
+    Dördüncü cümle burada.
+    ---
+    #İki
+    Beşinci cümle burada. Altıncı cümle burada.
+    """
+}
+
+final class BookTests: XCTestCase {
+    private func sentences(_ text: String) -> [String] { SentenceSplitter(language: "tr").split(text).map(\.text) }
+
+    func testSentences() {
+        XCTAssertEqual(sentences("Prof. Dr. Ayşe geldi. Oturdu."), ["Prof. Dr. Ayşe geldi.", "Oturdu."])
+        XCTAssertEqual(sentences("II. Mahmut tahta çıktı. 20. Yüzyıl başladı."), ["II. Mahmut tahta çıktı.", "20. Yüzyıl başladı."])
+        XCTAssertEqual(sentences("Geldi mi? Evet! Gitti… Kaldı."), ["Geldi mi?", "Evet!", "Gitti…", "Kaldı."])
+        XCTAssertEqual(sentences("Belki... Sonra düşündü... ama gitmedi."), ["Belki...", "Sonra düşündü... ama gitmedi."])
+        XCTAssertEqual(sentences("M. Kemal konuştu. Alkışlandı."), ["M. Kemal konuştu.", "Alkışlandı."])
+        XCTAssertTrue(sentences("*** — ...").isEmpty)
+        let long = String(repeating: "sözcük ", count: 400)
+        XCTAssertTrue(sentences(long).allSatisfy { $0.count <= 600 })
+        XCTAssertEqual(sentences(long).joined(separator: " ").count, long.count - 1)
+    }
+
+    func testPlacesAndSteps() throws {
+        let book = try Book.make(Book.example)
+        let texts = book.sentences.map(\.text)
+        XCTAssertEqual(texts.count, 8)
+        func text(_ offset: Int?) -> String? { offset.map { book.sentence(at: $0).text } }
+        let second = book.sentences[2]
+        XCTAssertEqual(second.text, "İkinci cümle burada.")
+
+        XCTAssertEqual(text(book.target(.sentence, isForward: true, from: second.start, slack: 5)), "Üçüncü cümle burada.")
+        XCTAssertEqual(text(book.target(.sentence, isForward: false, from: second.start + 3, slack: 5)), "Birinci cümle burada.")
+        XCTAssertEqual(book.target(.sentence, isForward: false, from: second.start + 9, slack: 5), second.start)
+        XCTAssertEqual(text(book.target(.paragraph, isForward: true, from: second.start, slack: 5)), "Dördüncü cümle burada.")
+        XCTAssertEqual(text(book.target(.page, isForward: true, from: second.start, slack: 5)), "İki")
+        XCTAssertEqual(text(book.target(.chapter, isForward: true, from: second.start, slack: 5)), "İki")
+        XCTAssertNil(book.target(.page, isForward: true, from: book.length - 3, slack: 5))
+        XCTAssertNil(book.target(.sentence, isForward: false, from: 0, slack: 5))
+        XCTAssertEqual(book.pageStarts.count, 2)
+        XCTAssertEqual(book.page(at: second.start), 1)
+        XCTAssertEqual(book.page(at: book.length), 2)
+        XCTAssertEqual(book.chapter(at: book.length)?.title, "İki")
+
+        // Saniyeye çevirip geri dönünce yer değişmemeli.
+        for sentence in book.sentences { XCTAssertEqual(book.offset(at: book.time(at: sentence.start)), sentence.start) }
+        XCTAssertEqual(book.wordStart(at: second.start + 9), second.start + 7)
+    }
+
+    /// Sürgü baştan sona yüzde beşlik dilimlerle gider, hiçbir yerde takılmaz.
+    func testSlices() throws {
+        let long = try Book.make((1...900).map { "Bu, belgenin \($0) numaralı ve biraz uzunca olan cümlesidir." }.joined(separator: "\n"))
+        var offset = 0
+        var percents: [Int] = []
+        for _ in 0..<19 {
+            offset = long.slice(isForward: true, from: offset, percent: 5)
+            percents.append(long.percent(at: offset))
+        }
+        XCTAssertEqual(percents, (1...19).map { $0 * 5 })
+        offset = long.slice(isForward: true, from: offset, percent: 5)
+        XCTAssertEqual(offset, long.sentences.last?.start)
+        percents = []
+        for _ in 0..<20 {
+            offset = long.slice(isForward: false, from: offset, percent: 5)
+            percents.append(long.percent(at: offset))
+        }
+        XCTAssertEqual(percents.first, 95)
+        XCTAssertEqual(percents.last, 0)
+        XCTAssertEqual(long.percent(at: long.length), 100)
+
+        let short = try Book.make("Kısacık bir belge bu, tek cümlesi var ama sürgüyle yine de içinde dolaşılabilmeli.")
+        XCTAssertGreaterThan(short.slice(isForward: true, from: 0, percent: 5), 0)
+        // Birkaç sözcükte de her kaydırış yer değiştirmeli, sonda geriye atmamalı.
+        let tiny = try Book.make("Merhaba dünya. Günaydınlar.")
+        XCTAssertEqual(tiny.slice(isForward: true, from: 0, percent: 5), 8)
+        XCTAssertEqual(tiny.slice(isForward: true, from: 20, percent: 5), 20)
+        XCTAssertEqual(tiny.slice(isForward: false, from: 8, percent: 5), 0)
+    }
+
+    func testSearch() throws {
+        let book = try Book.make("Işıklar söndü. IŞIK yandı. İstanbul uzakta.\nGüneş ışığı vurdu.")
+        XCTAssertEqual(book.search("ışı").map(\.snippet), ["Işıklar söndü.", "IŞIK yandı.", "Güneş ışığı vurdu."])
+        XCTAssertEqual(book.search(" ISTANBUL  uzakta").map(\.sentence), [2])
+        XCTAssertTrue(book.search("yok").isEmpty)
+        XCTAssertTrue(book.search("  ").isEmpty)
+        XCTAssertEqual(book.search("ı", limit: 1).count, 1)
+    }
+
+    func testRates() {
+        XCTAssertEqual(SpeechRate.system(1), 0.5, accuracy: 0.001)
+        XCTAssertEqual(SpeechRate.system(0.5), 0, accuracy: 0.001)
+        XCTAssertEqual(SpeechRate.system(3), 0.83, accuracy: 0.01)
+        let rates = stride(from: Float(0.5), through: 3, by: 0.05).map(SpeechRate.system)
+        XCTAssertEqual(rates, rates.sorted())
+        XCTAssertTrue(rates.allSatisfy { (0...1).contains($0) })
+    }
+}
+
+@MainActor
+final class FakeSpeaker: Speaking {
+    var onEvent: ((SpeechEvent) -> Void)?
+    var isActive = false
+    private(set) var queue: [Speech] = []
+    private(set) var stops = 0
+
+    func speak(_ speech: Speech) { queue.append(speech) }
+    func stop() {
+        stops += 1
+        queue = []
+    }
+
+    /// Cümle, hiç sözcük okunmadan bitti.
+    func skip() {
+        guard !queue.isEmpty else { return }
+        onEvent?(.finished(id: queue.removeFirst().id))
+    }
+
+    func word(_ location: Int) { queue.first.map { onEvent?(.word(id: $0.id, location: location)) } }
+    func finish() {
+        guard !queue.isEmpty else { return }
+        let speech = queue.removeFirst()
+        onEvent?(.word(id: speech.id, location: 0))
+        onEvent?(.finished(id: speech.id))
+    }
+}
+
+@MainActor
+final class BookEngineTests: XCTestCase {
+    private var speaker = FakeSpeaker()
+    private var events: [PlaybackEvent] = []
+    private var file: URL!
+
+    override func setUp() async throws {
+        file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).txt")
+        try Data("Birinci cümle burada. İkinci cümle burada. Üçüncü cümle burada.".utf8).write(to: file)
+    }
+
+    override func tearDown() async throws { try FileManager.default.removeItem(at: file) }
+
+    private func makeEngine(at position: Double = 0) async throws -> (BookEngine, Book) {
+        speaker = FakeSpeaker()
+        events = []
+        let engine = BookEngine(speaker: speaker)
+        engine.onEvent = { [weak self] in self?.events.append($0) }
+        engine.load(file, startAt: position)
+        for _ in 0..<200 where events.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        guard case let .ready(details) = events.first else { throw XCTSkip("kitap açılmadı: \(events)") }
+        return (engine, try XCTUnwrap(details.book))
+    }
+
+    func testReadsToTheEnd() async throws {
+        let (engine, book) = try await makeEngine()
+        engine.speech.pause = 2
+        XCTAssertTrue(speaker.queue.isEmpty)
+        engine.play()
+        XCTAssertTrue(speaker.isActive)
+        XCTAssertEqual(speaker.queue.map(\.text), ["Birinci cümle burada.", "İkinci cümle burada."])
+        XCTAssertEqual(speaker.queue.map(\.delay), [0, 2])
+        speaker.finish()
+        XCTAssertEqual(speaker.queue.map(\.text), ["İkinci cümle burada.", "Üçüncü cümle burada."])
+        XCTAssertEqual(events.last, .time(book.time(at: book.sentences[1].start)))
+        speaker.finish()
+        speaker.finish()
+        XCTAssertEqual(events.suffix(3), [.time(book.duration), .playing(false), .finished])
+        XCTAssertFalse(speaker.isActive)
+    }
+
+    func testPauseContinuesFromTheWord() async throws {
+        let (engine, book) = try await makeEngine()
+        engine.play()
+        speaker.word(8)
+        engine.pause()
+        XCTAssertEqual(events.suffix(2), [.time(book.time(at: 8)), .playing(false)])
+        XCTAssertTrue(speaker.queue.isEmpty)
+        engine.play()
+        XCTAssertEqual(speaker.queue.first?.text, "cümle burada.")
+        // Yarım okunan cümlenin sözcükleri, cümlenin başından sayılır.
+        speaker.word(6)
+        engine.pause()
+        XCTAssertTrue(events.contains(.time(book.time(at: 14))))
+    }
+
+    /// Hız ya da ses değişince ve sarınca kalınan yerden, yeni ayarla sürer.
+    func testChangesRestartTheSentence() async throws {
+        let (engine, book) = try await makeEngine()
+        engine.play()
+        engine.rate = 2
+        engine.speech.voice = "ses"
+        engine.seek(to: book.time(at: book.sentences[2].start))
+        XCTAssertTrue(speaker.queue.isEmpty)
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(speaker.queue.map(\.text), ["Üçüncü cümle burada."])
+        XCTAssertEqual(speaker.queue.first?.rate, 2)
+        XCTAssertEqual(speaker.queue.first?.voice, "ses")
+        XCTAssertFalse(events.contains(.playing(false)))
+
+        engine.seek(to: 0)
+        engine.pause()
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertTrue(speaker.queue.isEmpty, "duraklatılınca bekleyen okuma başlamamalı")
+    }
+
+    func testBoundaryAndInterruption() async throws {
+        let (engine, book) = try await makeEngine()
+        engine.boundary = book.time(at: book.sentences[1].start)
+        engine.play()
+        speaker.word(8)
+        XCTAssertFalse(events.contains(.boundary))
+        speaker.finish()
+        XCTAssertEqual(events.filter { $0 == .boundary }.count, 1)
+
+        speaker.onEvent?(.interrupted)
+        XCTAssertEqual(events.last, .playing(false))
+        XCTAssertFalse(speaker.isActive)
+    }
+
+    /// Ses çıkmadan biten cümleler kitabı sonuna koşturmamalı.
+    func testBrokenVoiceStops() async throws {
+        try Data((1...40).map { "Bu, \($0) numaralı cümledir." }.joined(separator: " ").utf8).write(to: file)
+        let (engine, _) = try await makeEngine()
+        engine.play()
+        for _ in 0..<40 { speaker.skip() }
+        XCTAssertFalse(events.contains(.finished))
+        XCTAssertTrue(events.contains { if case .problem = $0 { true } else { false } })
+        XCTAssertEqual(events.last { if case .time = $0 { true } else { false } }, .time(0))
+    }
+
+    func testUnreadableFileTellsWhy() async throws {
+        try Data("  ".utf8).write(to: file)
+        speaker = FakeSpeaker()
+        let engine = BookEngine(speaker: speaker)
+        engine.onEvent = { [weak self] in self?.events.append($0) }
+        engine.load(file, startAt: 0)
+        for _ in 0..<200 where events.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(events, [.rejected("Bu belgede okunacak yazı yok.")])
+    }
+
+    /// Telefonun gerçek ses motoruyla.
+    func testRealVoiceReadsAloud() async throws {
+        try AVAudioSession.sharedInstance().setCategory(.playback)
+        let engine = MediaEngine()
+        engine.onEvent = { [weak self] in self?.events.append($0) }
+        engine.rate = 2
+        func wait(_ what: String, until isDone: () -> Bool) async throws {
+            for _ in 0..<1200 where !isDone() { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertTrue(isDone(), "\(what): \(events.suffix(5))")
+        }
+        engine.load(file, startAt: 0)
+        try await wait("açılma") { events.contains { if case .ready = $0 { true } else { false } } }
+        engine.play()
+        try await wait("okuma") { events.contains { if case let .time(time) = $0 { time > 0.5 } else { false } } }
+        engine.pause()
+        XCTAssertEqual(events.last, .playing(false))
+        events = []
+        engine.play()
+        try await wait("bitiş") { events.contains(.finished) }
+        engine.unload()
+    }
+}

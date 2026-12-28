@@ -21,7 +21,7 @@ final class ShareModel {
 
     struct Failure: Equatable {
         enum Reason: Equatable {
-            case notMedia, noSpace, notDownloaded, unreadable
+            case notSupported, noSpace, notDownloaded, unreadable
         }
 
         let name: String
@@ -101,12 +101,14 @@ final class ShareModel {
         defer { isRunning = false }
 
         // Mesajlaşma uygulamaları dosyanın yanına yazı da koyabiliyor. Adı olmayan bu ekler dosya sayılmaz.
-        let providers = providers.filter { Self.mediaType(of: $0) != nil || $0.suggestedName != nil }
+        // Yalnızca yazı paylaşıldıysa (seçilmiş metin gibi) o, okunacak bir belgedir.
+        let files = providers.filter { !Self.isLooseText($0) && (Self.fileType(of: $0) != nil || $0.suggestedName != nil) }
+        let providers = files.isEmpty ? providers.filter(Self.isLooseText) : files
         var summary = Summary()
         for (index, provider) in providers.enumerated() {
             phase = .working(current: index + 1, total: providers.count)
             do {
-                guard let type = Self.mediaType(of: provider) else { throw CocoaError(.fileReadUnsupportedScheme) }
+                guard let type = Self.fileType(of: provider) else { throw CocoaError(.fileReadUnsupportedScheme) }
                 switch try await copy(provider, type: type, to: inbox) {
                 case let .added(url):
                     addedFiles.append(url)
@@ -119,7 +121,7 @@ final class ShareModel {
             } catch {
                 NSLog("FePlay: dosya eklenemedi: %@", String(describing: error))
                 let name = provider.suggestedName ?? "\(index + 1). dosya"
-                let reason = Self.mediaType(of: provider) == nil ? .notMedia : Self.reason(for: error)
+                let reason = Self.fileType(of: provider) == nil ? .notSupported : Self.reason(for: error)
                 summary.failures.append(Failure(name: name, reason: reason))
             }
             if isCancelled { return }
@@ -138,14 +140,20 @@ final class ShareModel {
         addedFiles = []
     }
 
-    private static func mediaType(of provider: NSItemProvider) -> String? {
-        provider.registeredTypeIdentifiers.first {
-            UTType($0)?.conforms(to: .audiovisualContent) == true
-        }
+    /// Eklentinin alabildiği tür: önce ses ve video, sonra belgeler.
+    private static func fileType(of provider: NSItemProvider) -> String? {
+        let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+        return (types.first { $0.conforms(to: .audiovisualContent) } ?? types.first(where: BookTypes.contains))?.identifier
+    }
+
+    /// Dosya değil, adı olmayan düz yazı.
+    private static func isLooseText(_ provider: NSItemProvider) -> Bool {
+        guard provider.suggestedName == nil, let type = fileType(of: provider) else { return false }
+        return UTType(type)?.conforms(to: .plainText) == true
     }
 
     private func copy(_ provider: NSItemProvider, type: String, to inbox: Inbox) async throws -> Outcome {
-        let suggestedName = provider.suggestedName
+        let suggestedName = Self.isLooseText(provider) ? "Paylaşılan metin" : provider.suggestedName
         return try await withCheckedThrowingContinuation { continuation in
             progress = provider.loadFileRepresentation(forTypeIdentifier: type) { @Sendable url, error in
                 // Geçici dosya bu blok bitince silinir; kopya burada alınmalı.

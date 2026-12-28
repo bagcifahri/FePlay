@@ -68,6 +68,11 @@ enum UITestSupport {
         for path in extra {
             do { try inbox.add(copying: URL(filePath: path)) } catch { NSLog("FePlay: örnek dosya eklenemedi: %@", String(describing: error)) }
         }
+        if arguments.contains("--bos-kitap") {
+            let book = FileManager.default.temporaryDirectory.appending(path: "Boş belge.txt")
+            try? Data("...".utf8).write(to: book)
+            _ = try? inbox.add(copying: book)
+        }
         if wantsVideo {
             let video = FileManager.default.temporaryDirectory.appending(path: "Deniz kıyısı.mp4")
             try? FileManager.default.removeItem(at: video)
@@ -166,7 +171,7 @@ enum UITestSupport {
     }
 }
 
-/// Paylaşım eklentisinin ekranı, biri ses diğeri metin olan iki dosyayla.
+/// Paylaşım eklentisinin ekranı, biri ses, diğeri desteklenmeyen türde olan iki dosyayla.
 struct ShareScreenSample: View {
     @State private var model = ShareModel(desk: SharedStorage.desk())
 
@@ -175,7 +180,7 @@ struct ShareScreenSample: View {
             .task {
                 let folder = FileManager.default.temporaryDirectory
                 let audio = folder.appending(path: "Ders kaydı.wav")
-                let text = folder.appending(path: "Notlar.txt")
+                let text = folder.appending(path: "Arşiv.zip")
                 try? UITestSupport.silentWAV(seconds: 5).write(to: audio)
                 try? Data("not".utf8).write(to: text)
                 let providers = [audio, text].compactMap { url in

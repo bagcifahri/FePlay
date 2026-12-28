@@ -1,46 +1,30 @@
 import AVFoundation
 import UIKit
 
-/// Dosyayı önce iOS'un kendi oynatıcısıyla açar; olmuyorsa (MKV, AVI, WMA gibi) VLC'ye geçer.
+/// Kitapları okutur; diğer dosyaları önce iOS'un kendi oynatıcısıyla açar, olmuyorsa (MKV, AVI, WMA gibi) VLC'ye geçer.
 @MainActor
 final class MediaEngine: PlaybackEngine {
     var onEvent: ((PlaybackEvent) -> Void)?
 
-    var rate: Float = 1 {
-        didSet {
-            apple.rate = rate
-            vlc?.rate = rate
-        }
-    }
-    var volume: Float = 1 {
-        didSet {
-            apple.volume = volume
-            vlc?.volume = volume
-        }
-    }
+    var rate: Float = 1 { didSet { engines.forEach { $0.rate = rate } } }
+    var volume: Float = 1 { didSet { engines.forEach { $0.volume = volume } } }
     var boundary: Double? { didSet { active.boundary = boundary } }
-    var playsVideoInBackground = true {
-        didSet {
-            apple.playsVideoInBackground = playsVideoInBackground
-            vlc?.playsVideoInBackground = playsVideoInBackground
-        }
-    }
-    var equalizer = EqualizerSettings() {
-        didSet {
-            apple.equalizer = equalizer
-            vlc?.equalizer = equalizer
-        }
-    }
+    var playsVideoInBackground = true { didSet { engines.forEach { $0.playsVideoInBackground = playsVideoInBackground } } }
+    var equalizer = EqualizerSettings() { didSet { engines.forEach { $0.equalizer = equalizer } } }
+    var speech = SpeechSettings() { didSet { book?.speech = speech } }
 
     var videoPlayer: AVPlayer? { apple.videoPlayer }
     var videoView: UIView? { active.videoView }
 
     private let apple: AVPlayerEngine
-    /// Yalnızca gerekince kurulur; çoğu kullanıcının dosyaları VLC'ye hiç ihtiyaç duymaz.
+    /// VLC ve kitap okuyucu yalnızca gerekince kurulur.
     private var vlc: VLCEngine?
+    private var book: BookEngine?
     private var active: PlaybackEngine
     private var url: URL?
     private var position = 0.0
+
+    private var engines: [PlaybackEngine] { ([apple, vlc, book] as [PlaybackEngine?]).compactMap { $0 } }
 
     init() {
         let apple = AVPlayerEngine()
@@ -56,7 +40,10 @@ final class MediaEngine: PlaybackEngine {
         unload()
         self.url = url
         self.position = position
-        apple.load(url, startAt: position)
+        if MediaItem.Kind(fileExtension: url.pathExtension) == .book {
+            activate(bookEngine())
+        }
+        active.load(url, startAt: position)
     }
 
     func play() { active.play() }
@@ -70,9 +57,41 @@ final class MediaEngine: PlaybackEngine {
     func unload() {
         url = nil
         active.unload()
+        activate(apple)
+    }
+
+    private func activate(_ engine: PlaybackEngine) {
         active.boundary = nil
-        active = apple
-        apple.boundary = boundary
+        active = engine
+        engine.boundary = boundary
+    }
+
+    private func bookEngine() -> BookEngine {
+        if let book { return book }
+        let engine = BookEngine()
+        book = engine
+        engine.speech = speech
+        connect(engine)
+        return engine
+    }
+
+    private func vlcEngine() -> VLCEngine {
+        if let vlc { return vlc }
+        let engine = VLCEngine()
+        vlc = engine
+        connect(engine)
+        return engine
+    }
+
+    /// Sonradan kurulan motor da o anki ayarları alır; yalnızca çalan motorun bildirimleri iletilir.
+    private func connect(_ engine: PlaybackEngine) {
+        engine.rate = rate
+        engine.volume = volume
+        engine.playsVideoInBackground = playsVideoInBackground
+        engine.equalizer = equalizer
+        engine.onEvent = { [weak self, weak engine] event in
+            if let self, let engine, self.active === engine { self.onEvent?(event) }
+        }
     }
 
     private func handleApple(_ event: PlaybackEvent) {
@@ -89,23 +108,11 @@ final class MediaEngine: PlaybackEngine {
 
     /// Dosya açılırken de, çalarken iOS'un oynatıcısı pes edince de kullanılır.
     private func switchToVLC(_ url: URL) {
-        let engine = vlc ?? VLCEngine()
-        if vlc == nil {
-            vlc = engine
-            engine.rate = rate
-            engine.volume = volume
-            engine.playsVideoInBackground = playsVideoInBackground
-            engine.equalizer = equalizer
-            engine.onEvent = { [weak self, weak engine] event in
-                if let self, let engine, self.active === engine { self.onEvent?(event) }
-            }
-        }
+        let engine = vlcEngine()
         // Çalarken geçiliyorsa ekran, VLC başlayana dek "çalıyor" demesin.
         onEvent?(.playing(false))
-        active = engine
         apple.unload()
-        apple.boundary = nil
-        engine.boundary = boundary
+        activate(engine)
         engine.load(url, startAt: position)
     }
 }

@@ -1,6 +1,6 @@
 # FePlay
 
-iPhone için, VoiceOver ile eksiksiz kullanılabilen ses ve video oynatıcısı. Aşama 0–5 telefonda çalıştı. Şu an Aşama 6'da: yeni dosya türleri, ekolayzer, çalma listeleri, dosyaya özel ayarlar ve kilit. Altyazılar ayrıca ele alınacak.
+iPhone için, VoiceOver ile eksiksiz kullanılabilen ses ve video oynatıcısı; kitap ve belgeleri de telefonun sesleriyle okur. Aşama 0–5 telefonda çalıştı. Şu an Aşama 6'da: yeni dosya türleri, ekolayzer, çalma listeleri, dosyaya özel ayarlar, kilit ve kitap okuma. Altyazılar ayrıca ele alınacak.
 
 - [Yol haritası](YOL_HARITASI.md)
 - [Telefona kurulum rehberi](KURULUM.md)
@@ -23,6 +23,10 @@ Mac gerekmez. `main` dalına gönderilen her değişiklikte `.github/workflows/b
 - `ShareExtension`: Paylaşım menüsü eklentisi
 - `Shared`: İkisinin ortak kodu
 - `Tests` ve `UITests`: Testler
+
+## Kitap okuma
+
+PDF, EPUB, DOCX, DOC, ODT, RTF, FB2, HTML, Markdown ve düz metin okunur (`App/Books`). Belgeler ek bir kitaplık olmadan, uygulamanın kendi okuyucularıyla açılır; sesi iOS'un `AVSpeechSynthesizer`'ı verir. Parolalı, kopya korumalı (DRM) ve yalnızca resimden oluşan (taranmış) belgeler okunamaz.
 
 ## Kullanılan kitaplık
 

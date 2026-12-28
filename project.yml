@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.11.0"
+    MARKETING_VERSION: "0.12.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -87,6 +87,23 @@ targets:
               - public.mpeg-2-transport-stream
               - org.xiph.ogg-video
               - app.feplay.other-video
+          - CFBundleTypeName: Kitap
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+              - org.idpf.epub-container
+              - org.idpf.epub-folder
+              - public.plain-text
+              - public.utf8-plain-text
+              - public.text
+              - public.rtf
+              - public.html
+              - org.openxmlformats.wordprocessingml.document
+              - com.microsoft.word.doc
+              - org.oasis-open.opendocument.text
+              - net.daringfireball.markdown
+              - app.feplay.fictionbook
         # iOS'un kendiliğinden tanımadığı türler. Bildirilmezse Dosyalar'da seçilemez ve FePlay ile paylaşılamazlar.
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: org.matroska.mkv
@@ -153,6 +170,24 @@ targets:
             UTTypeConformsTo: [public.movie]
             UTTypeTagSpecification:
               public.filename-extension: [divx, rm, rmvb, vob, m2ts, mts]
+          - UTTypeIdentifier: org.oasis-open.opendocument.text
+            UTTypeDescription: OpenDocument metni
+            UTTypeConformsTo: [public.data, public.composite-content]
+            UTTypeTagSpecification:
+              public.filename-extension: [odt]
+              public.mime-type: [application/vnd.oasis.opendocument.text]
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown metni
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [md, markdown]
+              public.mime-type: [text/markdown]
+          - UTTypeIdentifier: app.feplay.fictionbook
+            UTTypeDescription: FictionBook kitabı
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [fb2]
+              public.mime-type: [application/x-fictionbook+xml]
         # Paylaşım penceresindeki "Şimdi Oynat" uygulamayı bu bağlantıyla açar.
         CFBundleURLTypes:
           - CFBundleURLName: app.feplay.player
@@ -190,11 +225,20 @@ targets:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
           NSExtensionAttributes:
-            # Paylaşılanların içinde en az bir ses veya video varsa FePlay görünür.
+            # Paylaşılanların içinde en az bir ses, video ya da belge varsa FePlay görünür.
             NSExtensionActivationRule: >-
               SUBQUERY(extensionItems, $item,
               SUBQUERY($item.attachments, $attachment,
               ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audiovisual-content"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "org.idpf.epub-container"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.rtf"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.html"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "org.openxmlformats.wordprocessingml.document"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.microsoft.word.doc"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "org.oasis-open.opendocument.text"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "app.feplay.fictionbook"
               ).@count >= 1).@count >= 1
     entitlements:
       path: Generated/FePlayShare.entitlements

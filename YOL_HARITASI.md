@@ -178,6 +178,7 @@ Sırası isteğine göre belirlenir:
 - 0.9.1'de: Uygulamadan çıkmadan "Şimdi Kilitle"
 - 0.10.0'da: Gelenler kaldırıldı, paylaşılan dosyalar doğrudan Kaydedilenler'e eklenir
 - 0.11.0'da: Dosya satırlarında boyut yerine kalınan yer, toplam süre ve yüzde; eylemlerde "Dosya Bilgisi"; oynatıcıda "Sil"
+- 0.12.0'da: Kitap okuma: PDF, EPUB, Word, metin ve benzeri belgeler telefonun sesleriyle okunur
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 
@@ -193,6 +194,12 @@ Sırası isteğine göre belirlenir:
 - Kaldığı yerden devam: her zaman, yalnızca uzun dosyalarda veya hiç
 - Duraklatmadan sonra devam ederken birkaç saniye geri sarma
 - Video arka plana geçince sesi sürdürme veya küçük pencerede oynatma
+
+**Kitap okuma**
+- Okuma sesi: otomatik (kitabın diline göre) ya da telefondaki seslerden biri
+- Cümleler arasında bekleme süresi
+- Duraklattıktan sonra cümlenin başından sürme
+- Dolaşma şekli: cümle, paragraf, sayfa, bölüm, yer işareti, 15, 30 veya 60 saniye
 
 **Dosyaya özel ayarlar**
 - Oynatmayla ilgili her ayar tek bir dosya için ayrıca seçilebilir; seçilmeyenler genel ayarı izler. Hem oynatıcıdan hem dosyanın eylemlerinden açılır.
@@ -224,6 +231,8 @@ Sırası isteğine göre belirlenir:
 
 ## 11. Teknik notlar
 
+- Kitapta süreler sabit bir okuma hızından hesaplanır (`Book.charactersPerSecond`). Yer işaretleri ve kalınan yer saniyeyle saklandığı için bu sayı değiştirilmemeli; değişirse eski işaretler kayar.
+- Kitap okunurken sessiz bir kayıt da döner (`SystemSpeaker`); yoksa iOS, cümle aralarında uygulamayı uyutabilir.
 - IPA tamamen imzasız bırakılmamalı. AltStore ve SideStore, App Groups bilgisini uygulamanın imzasındaki yetkilerden okuyor; GitHub'da geçici (ad-hoc) imza ile yetkiler hem uygulamaya hem eklentiye gömülmeli.
 - İki araç da uygulama grubunun adının sonuna ekip kimliğini ekliyor. Gerçek ad, uygulamadaki `embedded.mobileprovision` dosyasından okunuyor (`Shared/SigningProfile.swift`).
 - Kurulum aracı eklentileri tutup tutmayacağını sorarsa eklenti tutulmalı.

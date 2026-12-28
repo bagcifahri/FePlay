@@ -10,6 +10,8 @@ struct PlayerView: View {
     @State private var showsControls = true
     @State private var showsBookmarks = false
     @State private var showsEqualizer = false
+    @State private var showsSearch = false
+    @State private var search = BookSearch()
     @State private var settingsTarget: FileSettingsTarget?
     /// Silinmesi onay bekleyen kayıt. Soru açıkken sıradaki dosyaya geçilse de sorulan dosya silinir.
     @State private var deleting: SavedItem?
@@ -52,6 +54,7 @@ struct PlayerView: View {
             EqualizerSheet(player: player)
                 .accessibilityAction(.magicTap) { player.toggle() }
         }
+        .sheet(isPresented: $showsSearch) { BookSearchView(player: player, search: search) }
         .fileSettingsSheet($settingsTarget, player: player)
         .statusBarHidden(isVideoFullScreen && !areControlsVisible)
         .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
@@ -59,9 +62,10 @@ struct PlayerView: View {
 
     private var errorMessage: Binding<String?> {
         Binding(
-            get: { library.errorMessage ?? player.bookmarks.errorMessage ?? player.fileSettings.errorMessage },
+            get: { player.problem ?? library.errorMessage ?? player.bookmarks.errorMessage ?? player.fileSettings.errorMessage },
             set: {
                 guard $0 == nil else { return }
+                player.problem = nil
                 library.errorMessage = nil
                 player.bookmarks.errorMessage = nil
                 player.fileSettings.errorMessage = nil
@@ -84,6 +88,8 @@ struct PlayerView: View {
             showsBookmarks = true
         } onShowEqualizer: {
             showsEqualizer = true
+        } onShowSearch: {
+            showsSearch = true
         } onShowFileSettings: {
             settingsTarget = player.current.map(FileSettingsTarget.init)
         }
@@ -102,10 +108,13 @@ struct PlayerView: View {
                     titles
                     if player.status == .failed {
                         failureMessage
+                    } else if player.isBook {
+                        BookPosition(player: player)
                     } else {
                         Scrubber(player: player)
                     }
                     TransportControls(player: player)
+                    if player.isBook { BookStepMenu(player: player) }
                     tools
                     options
                 }
@@ -119,7 +128,10 @@ struct PlayerView: View {
 
     @ViewBuilder
     private func media(maxHeight: CGFloat) -> some View {
-        if player.details.hasVideo {
+        if player.isBook {
+            // Kitapta bir sıra düğme fazladır; ekrana sığsın diye yazı alanı daha alçaktır.
+            BookReadingView(player: player).frame(height: maxHeight * 0.7)
+        } else if player.details.hasVideo {
             VideoSurface(screen: player.video)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .frame(maxHeight: maxHeight)
@@ -151,7 +163,7 @@ struct PlayerView: View {
     }
 
     private var failureMessage: some View {
-        Label("Bu dosya oynatılamıyor. Dosya bozuk veya türü desteklenmiyor olabilir.", systemImage: "exclamationmark.triangle.fill")
+        Label(player.failure ?? "Bu dosya oynatılamıyor. Dosya bozuk veya türü desteklenmiyor olabilir.", systemImage: "exclamationmark.triangle.fill")
             .font(.headline)
             .padding()
             .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16))

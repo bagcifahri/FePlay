@@ -58,20 +58,25 @@ struct GeneralChoice<Value> {
 /// buraya eklenen yeni bir ayar ikisinde de görünür.
 struct PlaybackSettings: View {
     let editor: SettingsEditor
-    /// Ses dosyasında video ayarları gösterilmez.
-    var showsVideo = true
+    /// Dosyanın türü; yalnızca onunla ilgili ayarlar gösterilir. `nil`: hepsi.
+    var kind: MediaItem.Kind?
 
     private static let skips = [5, 10, 15, 30, 45, 60]
     private static let longSkips = [60, 120, 300, 600]
 
     private var values: SettingsValues { editor.values }
     private var isForFile: Bool { editor.file != nil }
+    private var showsVideo: Bool { kind == nil || kind == .video }
+    private var showsBook: Bool { kind == nil || kind == .book }
 
     var body: some View {
+        // Kitabın kendi ayarlarında en çok gereken, en üstte.
+        if kind == .book { bookSection }
         skipSection
         buttonSection
         remoteSection
         playbackSection
+        if kind == nil { bookSection }
         accessibilitySection
     }
 
@@ -101,7 +106,8 @@ struct PlaybackSettings: View {
             toggle("Kilit ekranında sarma düğmeleri", \.showsSkipOnLockScreen)
             choice("Kulaklıkta Önceki ve Sonraki ne yapsın?", \.remoteRole, [.file, .bookmark, .skip], label: \.title)
         } header: { header("Kilit ekranı ve kulaklık") } footer: {
-            footer("Çoğu kulaklıkta iki kez basmak Sonraki, üç kez basmak Önceki sayılır. Sarma düğmeleri kapalıyken kilit ekranında da Önceki ve Sonraki görünür.")
+            footer("Çoğu kulaklıkta iki kez basmak Sonraki, üç kez basmak Önceki sayılır. Sarma düğmeleri kapalıyken kilit ekranında da Önceki ve Sonraki görünür."
+                + (showsBook ? " Kitapta Sar seçeneği, seçili dolaşma şekli kadar gider." : ""))
         }
     }
 
@@ -116,19 +122,15 @@ struct PlaybackSettings: View {
             choice("Duraklatmadan sonra geri sar", \.resumeRewind, [0, 2, 5, 10]) {
                 $0 == 0 ? "Kapalı" : TimeText.spoken(Double($0))
             }
-            NavigationLink {
-                EqualizerView(equalizer: editor.binding(\.equalizer)) {
-                    if isForFile { OwnEqualizerToggle(editor: editor, note: "Aşağıda bir şey değiştirirsen kendiliğinden açılır.") }
+            // Kitap okuyan ses ekolayzerden geçirilemiyor.
+            if kind != .book {
+                NavigationLink {
+                    EqualizerView(equalizer: editor.binding(\.equalizer)) {
+                        if isForFile { OwnEqualizerToggle(editor: editor, note: "Aşağıda bir şey değiştirirsen kendiliğinden açılır.") }
+                    }
+                } label: {
+                    linkLabel("Ekolayzer", GeneralChoice.summary(\.summary, of: values.equalizer, general: editor.generalChoice(\.equalizer)))
                 }
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Ekolayzer").font(.headline)
-                    Text(GeneralChoice.summary(\.summary, of: values.equalizer, general: editor.generalChoice(\.equalizer)))
-                        .font(.subheadline)
-                }
-                .foregroundStyle(Color.primary)
-                .padding(.vertical, 4)
-                .accessibilityElement(children: .combine)
             }
             if showsVideo {
                 toggle("Arka planda videonun sesi sürsün", \.playsVideoInBackground)
@@ -139,14 +141,39 @@ struct PlaybackSettings: View {
         } header: { header("Oynatma") }
     }
 
+    private var bookSection: some View {
+        Section {
+            NavigationLink { VoicePicker(editor: editor) } label: {
+                linkLabel(
+                    VoicePicker.title,
+                    GeneralChoice.summary(VoicePicker.label, of: values.bookVoice, general: editor.generalChoice(\.bookVoice))
+                )
+            }
+            choice(
+                "Cümleler arasında bekle", \.sentencePause,
+                [0, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000], label: Self.pauseText
+            )
+            toggle("Duraklattıktan sonra cümlenin başından sürsün", \.resumesAtSentenceStart)
+            choice("Dolaşma şekli", \.bookStep, BookStep.allCases, label: \.title)
+        } header: { header("Kitap okuma") } footer: {
+            footer("PDF, EPUB, Word ve metin belgeleri telefondaki seslerle okunur. Süreler yaklaşıktır; seçtiğin sese ve bekleme süresine göre değişir.")
+        }
+    }
+
+    private static func pauseText(_ milliseconds: Int) -> String {
+        milliseconds == 0 ? "Kapalı" : "\((Double(milliseconds) / 1000).formatted(.number.precision(.fractionLength(0...2)))) saniye"
+    }
+
     private var accessibilitySection: some View {
         Section {
             // Duyurular bütün uygulamayla ilgilidir.
             if !isForFile {
                 choice("VoiceOver duyuruları", \.announcements, AnnouncementLevel.allCases, label: \.title)
             }
-            choice("Zaman çubuğunun adımı", \.scrubberStep, [0, 5, 10, 30, 60, 300]) {
-                $0 == 0 ? "Dosyanın uzunluğuna göre" : TimeText.spoken(Double($0))
+            if kind != .book {
+                choice("Zaman çubuğunun adımı", \.scrubberStep, [0, 5, 10, 30, 60, 300]) {
+                    $0 == 0 ? "Dosyanın uzunluğuna göre" : TimeText.spoken(Double($0))
+                }
             }
             toggle("Oynatıcı düğmelerinde titreşim", \.hasHaptics)
         } header: { header("Erişilebilirlik") }
@@ -159,6 +186,16 @@ struct PlaybackSettings: View {
     }
 
     // MARK: Satırlar
+
+    private func linkLabel(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(value).font(.subheadline)
+        }
+        .foregroundStyle(Color.primary)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
 
     private func choice<Value: Hashable>(
         _ title: String, _ path: WritableKeyPath<SettingsValues, Value>, _ options: [Value],

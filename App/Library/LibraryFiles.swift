@@ -42,6 +42,9 @@ struct LibraryFiles: Sendable {
         !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\0")
     }
 
+    /// Klasörün içinde kalan bir yol mu? Belgelerin içindeki yollara güvenilmez.
+    static func isPlainPath(_ path: String) -> Bool { path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { isPlainName(String($0)) } }
+
     func exists(_ item: SavedItem) -> Bool {
         FileManager.default.fileExists(atPath: url(item.id, item.fileName).path(percentEncoded: false))
     }

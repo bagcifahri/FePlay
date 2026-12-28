@@ -9,10 +9,13 @@ struct SeekSlider: UIViewRepresentable {
     let end: Double
     let onMove: (Double) -> Void
     let onRelease: (Double) -> Void
+    /// Çubuğun gösterdiği değerin okunuşu.
+    var spoken: (Double) -> String = TimeText.spoken
 
     func makeUIView(context: Context) -> SeekSliderControl { SeekSliderControl() }
 
     func updateUIView(_ slider: SeekSliderControl, context: Context) {
+        slider.spoken = spoken
         slider.onMove = onMove
         slider.onRelease = onRelease
         slider.isEnabled = context.environment.isEnabled
@@ -21,6 +24,7 @@ struct SeekSlider: UIViewRepresentable {
 }
 
 final class SeekSliderControl: UISlider {
+    var spoken: (Double) -> String = TimeText.spoken
     var onMove: ((Double) -> Void)?
     var onRelease: ((Double) -> Void)?
 
@@ -38,9 +42,9 @@ final class SeekSliderControl: UISlider {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// VoiceOver sürüklerken yüzde yerine zamanı okuyabilsin.
+    /// VoiceOver sürüklerken sistemin hesapladığı yüzde yerine seçilen yeri okusun.
     override var accessibilityValue: String? {
-        get { TimeText.spoken(Double(value)) }
+        get { spoken(Double(value)) }
         set {}
     }
 

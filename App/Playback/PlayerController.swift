@@ -22,6 +22,7 @@ final class PlayerController {
     /// Dosyanın bu kadarı geçildiyse Önceki düğmesi önce başa döner.
     private static let restartThreshold = 3.0
     private static let rateKey = "hiz"
+    private static let bookRateKey = "kitap-hizi"
     private static let rateLimits: ClosedRange<Float> = 0.5...3
 
     private(set) var queue: [MediaItem] = []
@@ -30,6 +31,10 @@ final class PlayerController {
     private(set) var isPlaying = false
     private(set) var time = 0.0
     private(set) var details = MediaDetails(duration: 0)
+    /// Dosya açılamadıysa ve biliniyorsa nedeni.
+    private(set) var failure: String?
+    /// Oynatmayı durduran, kullanıcının düzeltebileceği sorun.
+    var problem: String?
     private(set) var loop = Loop.off {
         didSet { if case let .on(range) = loop { engine.boundary = range.upperBound } else { engine.boundary = nil } }
     }
@@ -52,8 +57,13 @@ final class PlayerController {
         }
     }
     private var activeRate: Float
-    /// Kendi hızı olmayan dosyaların hızı.
-    @ObservationIgnored private var generalRate: Float { didSet { defaults.set(generalRate, forKey: Self.rateKey) } }
+    /// Kendi hızı olmayan dosyaların hızı. Kitapların hızı ayrı hatırlanır; konuşma için iyi olan hız müziğe uymaz.
+    @ObservationIgnored private var generalRate: Float {
+        get { isBook ? bookRate : mediaRate }
+        set { if isBook { bookRate = newValue } else { mediaRate = newValue } }
+    }
+    @ObservationIgnored private var mediaRate: Float { didSet { defaults.set(mediaRate, forKey: Self.rateKey) } }
+    @ObservationIgnored private var bookRate: Float { didSet { defaults.set(bookRate, forKey: Self.bookRateKey) } }
     var hasOwnRate: Bool { ownSettings.contains(\.fixedRate) }
 
     let generalSettings: AppSettings
@@ -98,9 +108,13 @@ final class PlayerController {
         self.session = session
         self.defaults = defaults
         self.positions = positions ?? PositionStore(defaults: defaults)
-        let savedRate = defaults.float(forKey: Self.rateKey)
-        let rate = Self.rateLimits.contains(savedRate) ? savedRate : 1
-        generalRate = rate
+        func savedRate(_ key: String) -> Float {
+            let rate = defaults.float(forKey: key)
+            return Self.rateLimits.contains(rate) ? rate : 1
+        }
+        let rate = savedRate(Self.rateKey)
+        mediaRate = rate
+        bookRate = savedRate(Self.bookRateKey)
         activeRate = rate
         engine.rate = rate
         applySettings()
@@ -131,6 +145,7 @@ final class PlayerController {
         let settings = settings
         engine.playsVideoInBackground = settings.playsVideoInBackground
         engine.equalizer = settings.equalizer
+        engine.speech = SpeechSettings(voice: settings.bookVoice, pause: Double(settings.sentencePause) / 1000)
         video.startsAutomatically = settings.startsPictureInPicture
         Haptics.isOn = settings.hasHaptics
         let rate = hasOwnRate ? settings.fixedRate ?? generalRate : generalRate
@@ -159,7 +174,7 @@ final class PlayerController {
         }
         savePosition()
         queue = items
-        if let fixedRate = generalSettings.fixedRate { generalRate = fixedRate }
+        if let fixedRate = generalSettings.fixedRate { (mediaRate, bookRate) = (fixedRate, fixedRate) }
         begin(at: start, playing: true)
     }
 
@@ -186,6 +201,7 @@ final class PlayerController {
         switch role {
         case .file: isForward ? next() : previous()
         case .bookmark: goToBookmark(direction)
+        case .skip where isBook: step(direction)
         case .skip: isForward ? skipForward() : skipBackward()
         case .longSkip: skip(Double(isForward ? settings.longSkip : -settings.longSkip))
         }
@@ -212,7 +228,7 @@ final class PlayerController {
             Announcer.say(target.name, isDetail: true)
         } else if direction == .back {
             seek(to: 0)
-            Announcer.say("Dosyanın başı", isDetail: true)
+            Announcer.say(isBook ? "Kitabın başı" : "Dosyanın başı", isDetail: true)
         } else {
             Announcer.say("Sonraki yer işareti yok")
         }
@@ -222,9 +238,95 @@ final class PlayerController {
     @discardableResult
     func addBookmark() -> Bookmark? {
         guard status == .ready, let current else { return nil }
-        let bookmark = bookmarks.add(at: time, for: current)
+        // Kitapta işaret cümlenin ortasına değil, başına konur.
+        let bookmark = bookmarks.add(at: book?.sentenceStart(atTime: time) ?? time, for: current)
         Announcer.say(bookmark.map { "\($0.name) eklendi, \(TimeText.spoken($0.time))" } ?? "Burada zaten yer işareti var")
         return bookmark
+    }
+
+    // MARK: Kitapta dolaşma
+
+    var isBook: Bool { current?.kind == .book }
+    /// Okunmaya hazır kitap.
+    var book: Book? { details.book }
+
+    /// Bölümleri olmayan kitapta bölüm seçeneği yoktur.
+    var bookSteps: [BookStep] { BookStep.allCases.filter { $0 != .chapter || book?.chapters.isEmpty == false } }
+
+    /// Kitapta ileri ve geri gidince ne kadar gidileceği.
+    var bookStep: BookStep {
+        get { bookSteps.contains(settings.bookStep) ? settings.bookStep : .sentence }
+        set {
+            if let current, ownSettings.contains(\.bookStep) {
+                fileSettings.update(current.fingerprint) { $0.set(\.bookStep, to: newValue) }
+            } else {
+                generalSettings.values.bookStep = newValue
+            }
+        }
+    }
+
+    /// Listedeki sonraki ya da önceki dolaşma şeklini seçer; uçlarda durur.
+    func changeBookStep(_ direction: Direction) {
+        let steps = bookSteps
+        guard let index = steps.firstIndex(of: bookStep) else { return }
+        let next = index + (direction == .forward ? 1 : -1)
+        if steps.indices.contains(next) { bookStep = steps[next] }
+    }
+
+    /// Seçili dolaşma şekliyle ileri ya da geri gider.
+    func step(_ direction: Direction) {
+        guard status == .ready, let book else { return }
+        let step = bookStep
+        let isForward = direction == .forward
+        if step == .bookmark {
+            // Hiç işaret yokken geri gitmek kitabın başına atıp kalınan yeri kaybettirirdi.
+            if bookmarks.bookmarks(for: current).isEmpty { Announcer.say("Yer işareti yok") } else { goToBookmark(direction) }
+            return
+        }
+        if let seconds = step.seconds {
+            // Kitabı bitirip sonraki dosyaya geçirmesin diye son cümlede durur.
+            let last = book.time(at: book.sentences[book.sentences.count - 1].start)
+            if isForward, time + seconds > last {
+                if time < last { seek(to: last) }
+                Announcer.say("Kitabın sonu")
+            } else {
+                skip(isForward ? seconds : -seconds)
+                announcePlace(TimeText.spoken(time))
+            }
+            return
+        }
+        // Okurken arka arkaya geri gidilebilsin diye başlayalı çok olmamış birim atlanır.
+        let slack = isPlaying ? Int(2 * Book.charactersPerSecond * Double(rate)) : 0
+        guard let target = book.target(step, isForward: isForward, from: book.offset(at: time), slack: slack) else {
+            if isForward {
+                Announcer.say("\(step.label(isForward: true)) yok")
+            } else {
+                seek(to: 0)
+                Announcer.say("Kitabın başı")
+            }
+            return
+        }
+        seek(to: book.time(at: target))
+        switch step {
+        case .page: announcePlace("Sayfa \(book.page(at: target)). \(book.sentence(at: target).text)")
+        default: announcePlace(book.sentence(at: target).text)
+        }
+    }
+
+    /// Konum sürgüsünün bir dilimi kadar ileri ya da geri gider.
+    func slide(_ direction: Direction, percent: Int = 5) {
+        guard status == .ready, let book else { return }
+        seek(to: book.time(at: book.slice(isForward: direction == .forward, from: book.offset(at: time), percent: percent)))
+    }
+
+    func seek(toPercent percent: Int) {
+        guard let book else { return }
+        seek(to: book.time(at: book.offset(atPercent: Double(percent))))
+    }
+
+    /// Okurken yeni yer zaten duyulur; duyuru yalnızca duraklatılmışken yapılır.
+    private func announcePlace(_ text: String) {
+        if !wantsPlayback { Announcer.say(text, isDetail: true) }
     }
 
     // MARK: İki nokta arasını tekrarlama
@@ -310,6 +412,8 @@ final class PlayerController {
         isPlaying = false
         isPresented = false
         time = 0
+        failure = nil
+        problem = nil
         details = MediaDetails(duration: 0)
         applySettings()
         session.deactivate()
@@ -326,7 +430,11 @@ final class PlayerController {
         wantsPlayback = true
         sleepTimer.discardIfExpired()
         guard status == .ready else { return }
-        if shouldRewind, settings.resumeRewind > 0 { seek(to: time - Double(settings.resumeRewind)) }
+        if shouldRewind {
+            var start = time - Double(settings.resumeRewind)
+            if let book, settings.resumesAtSentenceStart { start = book.sentenceStart(atTime: max(0, start)) }
+            if start != time { seek(to: start) }
+        }
         shouldRewind = false
         session.activate { [weak self] in
             // Oturum açılırken kullanıcı duraklatmış ya da dosya değişmiş olabilir.
@@ -389,6 +497,8 @@ final class PlayerController {
         wantsPlayback = playing
         status = .loading
         isPlaying = false
+        failure = nil
+        problem = nil
         details = MediaDetails(duration: 0)
         applySettings()
         time = positions.position(for: item, mode: settings.resume)
@@ -410,6 +520,7 @@ final class PlayerController {
             status = .ready
             video.show(engine.videoView)
             if !details.hasVideo || video.isExternal { video.stop() }
+            if let book = details.book, settings.resumesAtSentenceStart { seek(to: book.sentenceStart(atTime: time)) }
             if wantsPlayback { play() }
             reportDuration()
             onChange?()
@@ -417,7 +528,11 @@ final class PlayerController {
             guard status == .ready else { return }
             time = newTime
             if duration > 0 { sleepTimer.fileProgressed(left: (duration - newTime) / Double(rate)) }
-            if abs(newTime - lastSavedTime) >= 5 { savePosition() }
+            if abs(newTime - lastSavedTime) >= 5 {
+                savePosition()
+                // Kitabın gerçek okuma hızı hesaplanandan farklıdır; kilit ekranındaki süre arada düzeltilir.
+                if isBook { onChange?() }
+            }
         case let .duration(duration):
             guard status == .ready else { return }
             details.duration = duration
@@ -434,11 +549,19 @@ final class PlayerController {
             if case let .on(range) = loop, wantsPlayback { seek(to: range.lowerBound) }
         case .finished:
             finish()
-        case .failed:
-            status = .failed
-            isPlaying = false
-            onChange?()
+        case .failed: fail(nil)
+        case let .rejected(reason): fail(reason)
+        case let .problem(message):
+            wantsPlayback = false
+            problem = message
         }
+    }
+
+    private func fail(_ reason: String?) {
+        failure = reason
+        status = .failed
+        isPlaying = false
+        onChange?()
     }
 
     private func reportDuration() {

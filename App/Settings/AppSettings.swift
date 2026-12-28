@@ -74,7 +74,7 @@ enum Theme: String, Codable, CaseIterable {
 }
 
 struct SettingsValues: Codable, Equatable {
-    // Süreler saniyedir.
+    // Tersi yazmıyorsa süreler saniyedir.
     var skipForward = 15
     var skipBackward = 15
     var longSkip = 60
@@ -100,6 +100,13 @@ struct SettingsValues: Codable, Equatable {
     var theme = Theme.system
     var accent = Accent.purple
     var equalizer = EqualizerSettings()
+    /// Kitapları okuyan sesin kimliği. `nil`: kitabın diline göre en iyisi.
+    var bookVoice: String?
+    /// Kitapta cümleler arasındaki ek sessizlik, milisaniye.
+    var sentencePause = 0
+    /// Duraklatılan kitap, kalınan cümlenin başından sürer.
+    var resumesAtSentenceStart = true
+    var bookStep = BookStep.sentence
     var temporaryDays = 7
 }
 

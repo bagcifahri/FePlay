@@ -65,6 +65,11 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 22. Bir dosyayı biraz dinleyip oynatıcıyı küçült. Listede dosyanın adından sonra kaldığın yer, toplam süre ve yüzde okunmalı.
 23. Bir dosyanın Eylemler listesinden "Dosya Bilgisi"ni seç. Tür, format, büyüklük ve diğer bilgiler orada olmalı.
 24. Kaydedilenler'den bir dosya çalarken oynatıcıda "Sil"e bas ve onayla. Oynatıcı kapanmadan sıradaki dosyaya geçmeli.
+25. Bir PDF, EPUB, Word veya metin dosyasını FePlay ile paylaş ya da "Dosya aç" ile seç. Oynatıcı açılınca kitap okunmaya başlamalı.
+26. Kitapta "Dolaşma şekli"nin üzerinde tek parmakla yukarı veya aşağı kaydır: cümle, paragraf, sayfa gibi seçenekler değişmeli. Sonra "Duraklat"ın üzerinde yukarı veya aşağı kaydır: kitap seçtiğin şekilde ileri veya geri gitmeli.
+27. "Konum"un üzerinde yukarı veya aşağı kaydır. Her kaydırışta yüzde 5 ilerlemeli ya da geri gitmeli.
+28. "Belgede ara"ya bas, bir söz yaz ve klavyede Ara'ya bas. Bir sonuca çift dokununca kitap oradan sürmeli.
+29. Ayarlar sekmesinde "Kitap okuma" bölümünden okuma sesini ve cümleler arasındaki bekleme süresini değiştir. Ekranı kilitle; okuma sürmeli, kilit ekranındaki düğmeler çalışmalı.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

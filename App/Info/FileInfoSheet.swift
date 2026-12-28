@@ -18,19 +18,35 @@ struct FileInfoTarget: Identifiable {
             InfoLine(title: "Tür", value: item.kind.name),
             InfoLine(title: "Format", value: format.isEmpty ? "Bilinmiyor" : format),
             InfoLine(title: "Büyüklük", value: item.size.formatted(.byteCount(style: .file))),
-            InfoLine(title: "Süre", value: progress.map { TimeText.spoken($0.duration) } ?? "Bilinmiyor"),
+            InfoLine(title: item.kind == .book ? "Yaklaşık okuma süresi" : "Süre", value: progress.map { TimeText.spoken($0.duration) } ?? "Bilinmiyor"),
         ]
         if let progress {
             if progress.isStarted {
                 lines.append(InfoLine(title: "Kalınan yer", value: "\(TimeText.spoken(progress.position)), yüzde \(progress.percent)"))
             }
             let kilobits = Double(item.size) * 8 / 1000 / progress.duration
-            if kilobits >= 1 {
+            if item.kind != .book, kilobits >= 1 {
                 lines.append(InfoLine(title: "Ortalama bit hızı", value: "Saniyede \(Int(kilobits.rounded()).formatted()) kilobit"))
             }
         }
         lines.append(InfoLine(title: "Dosyanın özgün adı", value: fileName))
         return lines
+    }
+}
+
+extension Book {
+    var infoLines: [InfoLine] {
+        let locale = Locale(identifier: "tr_TR")
+        let pages = pageStarts.count.formatted()
+        let lines: [InfoLine?] = [
+            title.map { InfoLine(title: "Kitabın adı", value: $0) },
+            author.map { InfoLine(title: "Yazar", value: $0) },
+            language.flatMap { locale.localizedString(forIdentifier: $0) }.map { InfoLine(title: "Dil", value: $0) },
+            InfoLine(title: "Sayfa sayısı", value: hasOwnPages ? pages : "Yaklaşık \(pages)"),
+            chapters.isEmpty ? nil : InfoLine(title: "Bölüm sayısı", value: chapters.count.formatted()),
+            InfoLine(title: "Sözcük sayısı", value: wordCount.formatted()),
+        ]
+        return lines.compactMap { $0 }
     }
 }
 
@@ -56,6 +72,8 @@ private struct FileInfoSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var content: MediaContent?
+    @State private var book: Book?
+    @State private var bookError: String?
     @State private var isReading = true
 
     var body: some View {
@@ -64,7 +82,11 @@ private struct FileInfoSheet: View {
                 section(nil, target.generalLines(progress: progress))
                 section(nil, target.lines)
                 // Sonradan gelen bilgiler sonda; VoiceOver okurken yukarıdaki satırlar yer değiştirmesin.
-                if let content {
+                if let book {
+                    section("Kitap", book.infoLines)
+                } else if target.item.kind == .book {
+                    Section { Text(bookError ?? "Kitap bilgileri okunuyor.") }
+                } else if let content {
                     section("Etiketler", content.tagLines)
                     section("Görüntü", content.videoLines)
                     section("Ses", content.audioLines)
@@ -80,14 +102,18 @@ private struct FileInfoSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
             }
             .task {
-                content = await MediaContent.read(target.item.url)
+                if target.item.kind == .book {
+                    do { book = try await BookReader.read(target.item.url) } catch { bookError = BookError.message(for: error) }
+                } else {
+                    content = await MediaContent.read(target.item.url)
+                }
                 isReading = false
             }
         }
     }
 
     private var progress: FileProgress? {
-        let read = content.flatMap { $0.duration > 0 ? $0.duration : nil }
+        let read = book?.duration ?? content.flatMap { $0.duration > 0 ? $0.duration : nil }
         return FileProgress(positions.entries[target.item.fingerprint], duration: target.duration ?? read)
     }
 

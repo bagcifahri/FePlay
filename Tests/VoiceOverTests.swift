@@ -85,6 +85,72 @@ final class VoiceOverTests: XCTestCase {
         XCTAssertEqual(slider.value, 610)
     }
 
+    /// Kitapta oynat düğmesi, dolaşma şekli ve konum sürgüsü tek parmakla yukarı aşağı kaydırılarak kullanılır.
+    func testBookControlsAreAdjustable() async throws {
+        enableAccessibility()
+        let defaults = UserDefaults(suiteName: "voiceover-testleri")!
+        defaults.removePersistentDomain(forName: "voiceover-testleri")
+        let engine = FakeEngine()
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let player = PlayerController(
+            engine: engine, session: FakeSession(), settings: AppSettings(defaults: defaults),
+            fileSettings: FileSettingsStore(directory: folder), bookmarks: BookmarkStore(directory: folder), defaults: defaults
+        )
+        let book = try Book.make((1...400).map { "Bu, belgenin \($0) numaralı cümlesidir." }.joined(separator: "\n"))
+        player.open([MediaItem(url: URL(filePath: "/yok/kitap.epub"))])
+        engine.becomeReady(book)
+        player.pause()
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: PlayerView(player: player, library: LibraryStore(directory: folder, defaults: defaults))
+        )
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+
+        func element(_ label: String) throws -> NSObject {
+            let elements = controllers(under: window.rootViewController!)
+                .flatMap { descendants(of: $0.view) }.flatMap { [$0 as NSObject] + accessibilityElements(in: $0) }
+            let found = elements.first { $0.accessibilityLabel == label }
+            return try XCTUnwrap(found, "\(label) yok: \(Set(elements.compactMap(\.accessibilityLabel)))")
+        }
+        func index() -> Int { book.sentenceIndex(at: book.offset(at: player.time)) }
+
+        let play = try element("Oynat")
+        XCTAssertTrue(play.accessibilityTraits.contains(.adjustable))
+        XCTAssertTrue(play.accessibilityTraits.contains(.button))
+        play.accessibilityIncrement()
+        play.accessibilityIncrement()
+        XCTAssertEqual(index(), 2)
+        play.accessibilityDecrement()
+        XCTAssertEqual(index(), 1)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertTrue(play.accessibilityActivate())
+        XCTAssertTrue(player.isPlaying)
+        player.pause()
+
+        let step = try element("Dolaşma şekli")
+        XCTAssertTrue(step.accessibilityTraits.contains(.adjustable))
+        XCTAssertEqual(step.accessibilityValue, "Cümle")
+        step.accessibilityIncrement()
+        XCTAssertEqual(player.bookStep, .paragraph)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(try element("Dolaşma şekli").accessibilityValue, "Paragraf")
+        _ = try element("Sonraki paragraf")
+
+        let position = try element("Konum")
+        XCTAssertTrue(position.accessibilityTraits.contains(.adjustable))
+        position.accessibilityIncrement()
+        position.accessibilityIncrement()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(try element("Konum").accessibilityValue, "Yüzde 10")
+        let time = TimeText.spoken(player.time)
+        XCTAssertNotNil(try element("Geçen süre \(time), kalan süre \(TimeText.spoken(player.duration.rounded(.down) - player.time.rounded(.down)))"))
+        _ = try element("Belgede ara")
+    }
+
     func testAudioSessionIsOpenedOnlyOnce() async throws {
         let session = AudioSessionCoordinator()
         let opened = expectation(description: "oturum açıldı")

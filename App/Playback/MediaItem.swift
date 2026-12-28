@@ -4,9 +4,13 @@ import UniformTypeIdentifiers
 /// Oynatılabilecek bir dosya. Dosyanın kendisi uygulamanın dışında da olabilir.
 struct MediaItem: Identifiable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case audio, video
+        case audio, video, book
 
         init(fileExtension: String) {
+            if BookTypes.contains(fileExtension: fileExtension) {
+                self = .book
+                return
+            }
             let isAudio = UTType(filenameExtension: fileExtension)?.conforms(to: .audio) == true
             self = isAudio || Self.otherAudio.contains(fileExtension.lowercased()) ? .audio : .video
         }
@@ -14,8 +18,21 @@ struct MediaItem: Identifiable, Equatable, Sendable {
         /// iOS'un tanımadığı ya da başka bir uygulamanın farklı bildirebildiği ses türleri.
         private static let otherAudio: Set = ["ogg", "oga", "opus", "wma", "mka", "ape", "wv", "tta", "mpc", "dts", "spx"]
 
-        var name: String { self == .audio ? "Ses" : "Video" }
-        var symbol: String { self == .audio ? "waveform" : "film" }
+        var name: String {
+            switch self {
+            case .audio: "Ses"
+            case .video: "Video"
+            case .book: "Kitap"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .audio: "waveform"
+            case .video: "film"
+            case .book: "book.closed"
+            }
+        }
     }
 
     let url: URL

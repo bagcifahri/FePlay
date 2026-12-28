@@ -9,19 +9,41 @@ struct TransportControls: View {
         let isReady = player.status == .ready
         HStack(spacing: 0) {
             navigationButton(.back, "backward.end.fill")
-            button("\(TimeText.spoken(Double(settings.skipBackward))) geri") {
-                SkipIcon(name: "gobackward", seconds: settings.skipBackward)
-            } action: { player.skipBackward() }
-                .disabled(!isReady)
-            PlayPauseButton(player: player, size: 72)
-                .frame(maxWidth: .infinity)
-                .disabled(!isReady)
-            button("\(TimeText.spoken(Double(settings.skipForward))) ileri") {
-                SkipIcon(name: "goforward", seconds: settings.skipForward)
-            } action: { player.skipForward() }
-                .disabled(!isReady)
+            if player.isBook {
+                stepButton(.back)
+                BookPlayPauseButton(player: player)
+                    .frame(maxWidth: .infinity)
+                    .disabled(!isReady)
+                stepButton(.forward)
+            } else {
+                button("\(TimeText.spoken(Double(settings.skipBackward))) geri") {
+                    SkipIcon(name: "gobackward", seconds: settings.skipBackward)
+                } action: { player.skipBackward() }
+                    .disabled(!isReady)
+                PlayPauseButton(player: player, size: 72)
+                    .frame(maxWidth: .infinity)
+                    .disabled(!isReady)
+                button("\(TimeText.spoken(Double(settings.skipForward))) ileri") {
+                    SkipIcon(name: "goforward", seconds: settings.skipForward)
+                } action: { player.skipForward() }
+                    .disabled(!isReady)
+            }
             navigationButton(.forward, "forward.end.fill")
         }
+    }
+
+    /// Kitapta seçili dolaşma şekli kadar gider.
+    private func stepButton(_ direction: PlayerController.Direction) -> some View {
+        let isForward = direction == .forward
+        let step = player.bookStep
+        return button(step.label(isForward: isForward)) {
+            if let seconds = step.seconds {
+                SkipIcon(name: isForward ? "goforward" : "gobackward", seconds: Int(seconds))
+            } else {
+                Image(systemName: isForward ? "chevron.forward.2" : "chevron.backward.2").font(.system(size: 28, weight: .semibold))
+            }
+        } action: { player.step(direction) }
+            .disabled(player.status != .ready)
     }
 
     private func navigationButton(_ direction: PlayerController.Direction, _ symbol: String) -> some View {
@@ -90,6 +112,24 @@ struct PlayPauseButton: View {
         .accessibilityLabel(player.isPlaying ? "Duraklat" : "Oynat")
         // `.startsMediaSession` bilerek yok: VoiceOver'ı susturur. iOS 27.3'te oynatınca VoiceOver'ın sesi
         // tamamen kaybolduğu için şüpheli olarak çıkarıldı.
+    }
+}
+
+/// Kitapta çift dokunuş oynatıp duraklatır, VoiceOver'da tek parmakla yukarı aşağı kaydırmak kitapta dolaştırır.
+private struct BookPlayPauseButton: View {
+    let player: PlayerController
+
+    var body: some View {
+        let step = player.bookStep
+        PlayPauseButton(player: player, size: 72)
+            .accessibilityHint("Yukarı kaydırınca: \(step.label(isForward: true)). Aşağı kaydırınca: \(step.label(isForward: false)).")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: player.step(.forward)
+                case .decrement: player.step(.back)
+                @unknown default: break
+                }
+            }
     }
 }
 

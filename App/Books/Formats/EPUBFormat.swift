@@ -1,0 +1,162 @@
+import Foundation
+
+enum EPUBFormat {
+    private struct Item {
+        let path: String
+        let type: String
+        let properties: String
+    }
+
+    static func read(_ package: BookPackage) throws -> BookDraft {
+        guard
+            let container = package.data("META-INF/container.xml"), let opfPath = opfPath(in: container),
+            let opf = package.data(opfPath)
+        else { throw BookError.damaged }
+
+        var draft = BookDraft()
+        var items: [String: Item] = [:]
+        var spine: [String] = []
+        var coverID: String?
+        var contentsID: String?
+        var element = ""
+        var values: [String: String] = [:]
+        Markup.scan(TextDecoding.markup(opf), isHTML: false) { token in
+            switch token {
+            case let .open(tag):
+                element = tag.isSelfClosing ? "" : tag.name
+                switch tag.name {
+                case "item":
+                    guard let id = tag.attribute("id"), let href = tag.attribute("href") else { return }
+                    items[id] = Item(
+                        path: resolve(href, from: opfPath), type: tag.attribute("media-type") ?? "",
+                        properties: tag.attribute("properties") ?? ""
+                    )
+                case "spine": contentsID = tag.attribute("toc")
+                case "itemref":
+                    if tag.attribute("linear") != "no", let id = tag.attribute("idref") { spine.append(id) }
+                case "meta":
+                    if tag.attribute("name") == "cover" { coverID = tag.attribute("content") }
+                default: break
+                }
+            case .close: element = ""
+            case let .text(text):
+                // Birden çok yazar olabilir; ad ve dilin ilki yeter.
+                let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { return }
+                if element == "creator", let known = values["creator"] {
+                    values["creator"] = "\(known), \(text)"
+                } else if ["title", "creator", "language"].contains(element), values[element] == nil {
+                    values[element] = text
+                }
+            }
+        }
+        draft.title = values["title"]
+        draft.author = values["creator"]
+        draft.language = values["language"].map { String($0.prefix { $0 != "-" }).lowercased() }
+
+        let pages = spine.compactMap { items[$0] }.filter { !$0.properties.contains("nav") }
+        guard !pages.isEmpty else { throw BookError.damaged }
+        if isProtected(package, pages) { throw BookError.protected }
+
+        let contents = tableOfContents(package, items, contentsID)
+        var listed: [(title: String, paragraph: Int)] = []
+        for page in pages {
+            try Task.checkCancellation()
+            guard let data = package.data(page.path) else { continue }
+            let start = draft.nextParagraph
+            HTMLFormat.add(TextDecoding.markup(data), to: &draft)
+            if let title = contents[page.path], draft.nextParagraph > start { listed.append((title, start)) }
+        }
+        // Başlıklar bazı kitaplarda etiketsizdir, bazılarında içindekiler eksiktir; ayrıntılı olan kullanılır.
+        if listed.count > draft.chapters.count {
+            draft.chapters = []
+            for (title, paragraph) in listed { draft.beginChapter(title, at: paragraph) }
+        }
+
+        let cover = items.values.first { $0.properties.contains("cover-image") } ?? coverID.flatMap { items[$0] }
+        if let cover, cover.type.hasPrefix("image/") { draft.cover = package.data(cover.path) }
+        return draft
+    }
+
+    private static func opfPath(in container: Data) -> String? {
+        var path: String?
+        Markup.scan(TextDecoding.markup(container), isHTML: false) { token in
+            if path == nil, case let .open(tag) = token, tag.name == "rootfile" { path = tag.attribute("full-path") }
+        }
+        return path
+    }
+
+    /// Yalnızca yazı tipleri şifrelenmiş kitaplar da vardır; onlar okunabilir.
+    private static func isProtected(_ package: BookPackage, _ pages: [Item]) -> Bool {
+        guard let data = package.data("META-INF/encryption.xml") else { return false }
+        let paths = Set(pages.map(\.path))
+        var isProtected = false
+        Markup.scan(TextDecoding.markup(data), isHTML: false) { token in
+            guard case let .open(tag) = token, tag.name == "cipherreference", let path = tag.attribute("uri") else { return }
+            if paths.contains(path.removingPercentEncoding ?? path) { isProtected = true }
+        }
+        return isProtected
+    }
+
+    /// Kitabın içindekiler listesi: dosyanın yolu ve ilk bölümünün adı. Eski kitaplarda NCX, yenilerde HTML dosyasıdır.
+    private static func tableOfContents(_ package: BookPackage, _ items: [String: Item], _ contentsID: String?) -> [String: String] {
+        let ncx = contentsID.flatMap { items[$0] } ?? items.values.first { $0.type == "application/x-dtbncx+xml" }
+        guard
+            let item = items.values.first(where: { $0.properties.contains("nav") }) ?? ncx, let data = package.data(item.path)
+        else { return [:] }
+        var titles: [String: String] = [:]
+        var label = ""
+        var link: String?
+        var isInLabel = false
+        func finish() {
+            let title = label.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if let link, !title.isEmpty {
+                let path = resolve(String(link.prefix { $0 != "#" }), from: item.path)
+                if titles[path] == nil { titles[path] = title }
+            }
+        }
+        Markup.scan(TextDecoding.markup(data), isHTML: false) { token in
+            switch token {
+            case let .open(tag):
+                switch tag.name {
+                case "a":
+                    link = tag.attribute("href")
+                    label = ""
+                    isInLabel = true
+                case "navlabel":
+                    label = ""
+                    isInLabel = true
+                case "content" where link == nil && !label.isEmpty:
+                    link = tag.attribute("src")
+                    finish()
+                    link = nil
+                default: break
+                }
+            case let .close(name):
+                if name == "a" {
+                    finish()
+                    link = nil
+                    isInLabel = false
+                } else if name == "navlabel" {
+                    isInLabel = false
+                }
+            case let .text(text): if isInLabel { label += text }
+            }
+        }
+        return titles
+    }
+
+    /// `OEBPS/metin/1.xhtml` içindeki `../resim/a.jpg` → `OEBPS/resim/a.jpg`
+    static func resolve(_ link: String, from file: String) -> String {
+        let link = link.removingPercentEncoding ?? link
+        var parts = link.hasPrefix("/") ? [] : file.split(separator: "/").dropLast().map(String.init)
+        for part in link.split(separator: "/") {
+            switch part {
+            case ".": continue
+            case "..": _ = parts.popLast()
+            default: parts.append(String(part))
+            }
+        }
+        return parts.joined(separator: "/")
+    }
+}

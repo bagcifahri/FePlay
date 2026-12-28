@@ -6,7 +6,7 @@ final class IncomingUITests: AppTestCase {
     func testShareScreen() throws {
         let app = launch("--bos", "--paylasim-ekrani")
         XCTAssertTrue(row("Dosya eklendi", in: app).waitForExistence(timeout: 10))
-        XCTAssertTrue(row("Notlar.txt, Ses ya da video dosyası değil", in: app).exists)
+        XCTAssertTrue(row("Arşiv.zip, Bu dosya türü desteklenmiyor", in: app).exists)
         XCTAssertTrue(app.buttons["Bitti"].exists)
         XCTAssertTrue(app.buttons["Şimdi Oynat"].exists)
         capture("paylasim-sonucu")

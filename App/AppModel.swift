@@ -22,10 +22,14 @@ final class AppModel {
     /// Kullanıcıya gösterilecek hata.
     private var ownErrorMessage: String?
     var errorMessage: String? {
-        get { ownErrorMessage ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage ?? fileSettings.errorMessage ?? lock.errorMessage }
+        get {
+            ownErrorMessage ?? player.problem ?? library.errorMessage ?? playlists.errorMessage ?? bookmarks.errorMessage
+                ?? fileSettings.errorMessage ?? lock.errorMessage
+        }
         set {
             ownErrorMessage = newValue
             guard newValue == nil else { return }
+            player.problem = nil
             library.errorMessage = nil
             playlists.errorMessage = nil
             bookmarks.errorMessage = nil

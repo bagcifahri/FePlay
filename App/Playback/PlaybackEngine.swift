@@ -2,12 +2,19 @@ import AVFoundation
 import UIKit
 
 struct MediaDetails: Equatable {
+    static func == (a: Self, b: Self) -> Bool {
+        a.duration == b.duration && a.isDurationExact == b.isDurationExact && a.hasVideo == b.hasVideo
+            && a.artist == b.artist && a.artwork === b.artwork && a.book === b.book
+    }
+
     var duration: Double
     /// Dosyadan kesin okundu; oynatıcının tahmini bunun yerine geçmez.
     var isDurationExact = false
     var hasVideo = false
     var artist: String?
     var artwork: UIImage?
+    /// Kitaplarda okunan yazı.
+    var book: Book?
 }
 
 enum PlaybackEvent: Equatable {
@@ -20,10 +27,14 @@ enum PlaybackEvent: Equatable {
     case boundary
     case finished
     case failed
+    /// Dosya açılamadı; nedeni kullanıcıya söylenir.
+    case rejected(String)
+    /// Oynatma, kullanıcının düzeltebileceği bir nedenle durdu.
+    case problem(String)
 }
 
-/// Dosyayı gerçekten çalan parça: iOS'un kendi oynatıcısı (`AVPlayerEngine`) ya da VLC (`VLCEngine`).
-/// Uygulama ikisini `MediaEngine` üzerinden kullanır.
+/// Dosyayı gerçekten çalan parça: iOS'un kendi oynatıcısı (`AVPlayerEngine`), VLC (`VLCEngine`)
+/// ya da kitapları okuyan `BookEngine`. Uygulama üçünü `MediaEngine` üzerinden kullanır.
 @MainActor
 protocol PlaybackEngine: AnyObject {
     var onEvent: ((PlaybackEvent) -> Void)? { get set }
@@ -34,6 +45,8 @@ protocol PlaybackEngine: AnyObject {
     var boundary: Double? { get set }
     var playsVideoInBackground: Bool { get set }
     var equalizer: EqualizerSettings { get set }
+    /// Yalnızca kitaplarda.
+    var speech: SpeechSettings { get set }
     /// Görüntüyü ekrana bağlamak için.
     var videoPlayer: AVPlayer? { get }
     /// Açık dosyanın görüntüsü `videoPlayer`dan gelmiyorsa onu çizen görünüm.
@@ -45,4 +58,11 @@ protocol PlaybackEngine: AnyObject {
     func pause()
     func seek(to position: Double)
     func unload()
+}
+
+extension PlaybackEngine {
+    var speech: SpeechSettings {
+        get { SpeechSettings() }
+        set {}
+    }
 }

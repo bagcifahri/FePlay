@@ -33,7 +33,7 @@ struct RecentsView: View {
         }
         .fileImporter(
             isPresented: $isPickingFiles,
-            allowedContentTypes: [.audiovisualContent],
+            allowedContentTypes: [.audiovisualContent] + BookTypes.all,
             allowsMultipleSelection: true
         ) { result in
             Task { await model.openFiles(result) }

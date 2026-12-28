@@ -33,6 +33,7 @@ extension AVURLAsset {
 enum MediaProbe {
     /// Oynatılamayan dosyada `nil`; uzunluğu ancak çalarken anlaşılacak dosyada 0.
     static func duration(of url: URL) async -> Double? {
+        if MediaItem.Kind(fileExtension: url.pathExtension) == .book { return try? await BookReader.read(url).duration }
         if let content = try? await AVURLAsset(url: url).playableContent() { return content.duration }
         guard !Task.isCancelled else { return nil }
         return await VLCReader.details(of: url)?.duration
