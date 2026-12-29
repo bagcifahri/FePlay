@@ -188,6 +188,7 @@ final class SettingsUITests: AppTestCase {
     }
 
     /// Aktarma, klasörün nerede olduğunu söyledikten sonra klasör seçtirir.
+    /// Bölümün erişilebilirliğini `testSettingsWithLargeText` denetler.
     func testVoiceDreamImportExplainsWhereToLook() throws {
         let app = launch("--ornek-kayitlar")
         openSettings(in: app)
@@ -200,7 +201,5 @@ final class SettingsUITests: AppTestCase {
         capture("voice-dream-onayi")
         alert.buttons["Vazgeç"].tap()
         XCTAssertTrue(button.waitForExistence(timeout: 5))
-        // Denetim listeyi kaydırır; bu yüzden en sonda.
-        try audit(app)
     }
 }
