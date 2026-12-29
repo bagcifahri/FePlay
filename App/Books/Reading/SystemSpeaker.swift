@@ -15,7 +15,6 @@ final class SystemSpeaker: NSObject, Speaking {
                 silence?.play()
             } else {
                 silence?.pause()
-                stretched?.rest()
             }
         }
     }
@@ -137,17 +136,8 @@ final class SystemSpeaker: NSObject, Speaking {
         onEvent?(.finished(id: id))
     }
 
-    /// Bir saniyelik sessiz WAV.
-    private static let silentRecording: Data = {
-        let rate = 8000
-        var data = Data()
-        func add(_ text: String) { data.append(contentsOf: text.utf8) }
-        func add<Number: FixedWidthInteger>(_ value: Number) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-        add("RIFF"); add(UInt32(36 + rate * 2)); add("WAVEfmt "); add(UInt32(16)); add(UInt16(1)); add(UInt16(1))
-        add(UInt32(rate)); add(UInt32(rate * 2)); add(UInt16(2)); add(UInt16(16)); add("data"); add(UInt32(rate * 2))
-        data.append(Data(count: rate * 2))
-        return data
-    }()
+    /// Bir saniyelik sessizlik.
+    private static let silentRecording = Wave.data([Int16](repeating: 0, count: 8000), rate: 8000)
 }
 
 extension SystemSpeaker: AVSpeechSynthesizerDelegate {

@@ -378,8 +378,17 @@ final class BookEngineTests: XCTestCase {
         events = []
         engine.onEvent = { [weak self] in self?.events.append($0) }
         engine.rate = 6
+        engine.speech.pause = 0.2
         engine.load(file, startAt: 0)
         for _ in 0..<200 where events.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        engine.play()
+        for _ in 0..<1200 where !hasTime(after: 5) && !hasProblem { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(hasTime(after: 5), "\(events.suffix(5))")
+        engine.pause()
+        XCTAssertEqual(events.last, .playing(false))
+        let count = events.count
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(events.count, count, "Duraklatınca susmadı")
         engine.play()
         for _ in 0..<1200 where !events.contains(.finished) && !hasProblem { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertTrue(events.contains(.finished), "\(events.suffix(5))")
@@ -391,5 +400,9 @@ final class BookEngineTests: XCTestCase {
         XCTAssertEqual(times, times.sorted())
         XCTAssertGreaterThan(times.count, 20)
         engine.unload()
+    }
+
+    private func hasTime(after start: Double) -> Bool {
+        events.contains { if case let .time(time) = $0 { time > start } else { false } }
     }
 }
