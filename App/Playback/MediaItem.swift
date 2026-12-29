@@ -53,10 +53,19 @@ struct MediaItem: Identifiable, Equatable, Sendable {
     init(url: URL, title: String? = nil, size: Int64? = nil, isListed: Bool = false) {
         self.url = url
         self.isListed = isListed
-        self.title = title ?? url.deletingPathExtension().lastPathComponent
+        self.title = (title ?? url.deletingPathExtension().lastPathComponent).withWholeLetters
         kind = Kind(fileExtension: url.pathExtension)
         self.size = size ?? url.withSecurityScope { url in
             Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
     }
+}
+
+extension String {
+    /// Dosya adlarında "ş", "s" ile ayrı bir çengel olarak yazılmış olabilir; VoiceOver'ın sesleri çengeli atlayıp "s" okur.
+    /// Burada tek harfe çevrilir.
+    var withWholeLetters: String { precomposedStringWithCanonicalMapping }
+
+    /// iOS'un kendi araması "ikinci" yazınca "İkinci"yi bulmuyor. Burada "isik" da "Işık"ı bulur.
+    func matches(search: String) -> Bool { Book.folded(self).contains(Book.folded(search)) }
 }

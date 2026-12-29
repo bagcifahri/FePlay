@@ -5,11 +5,11 @@ struct FileProgress: Equatable {
     let position: Double
     let duration: Double
 
-    /// Uzunluğu bilinmeyen dosyada `nil`.
-    init?(_ entry: PositionStore.Entry?, duration: Double?) {
+    /// Uzunluğu bilinmeyen dosyada `nil`. `scale`: kitapta sürelerin okuma hızına göre çarpanı.
+    init?(_ entry: PositionStore.Entry?, duration: Double?, scale: Double = 1) {
         guard let duration = duration ?? entry?.duration, duration.isFinite, duration > 0 else { return nil }
-        self.duration = max(1, duration.rounded())
-        position = min(entry?.position ?? 0, self.duration)
+        self.duration = max(1, (duration * scale).rounded())
+        position = min((entry?.position ?? 0) * scale, self.duration)
     }
 
     var isStarted: Bool { position >= 1 }

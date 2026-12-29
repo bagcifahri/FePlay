@@ -68,7 +68,7 @@ struct RecentsView: View {
         let isSaved = model.library.isSaved(entry.id)
         return Button { model.openRecent(entry) } label: {
             RecentRow(
-                entry: entry, positions: model.positions, isSaved: isSaved, hasOwnSettings: model.fileSettings.hasOwn(entry.id)
+                entry: entry, player: model.player, isSaved: isSaved, hasOwnSettings: model.fileSettings.hasOwn(entry.id)
             )
         }
         .buttonStyle(.plain)
@@ -99,7 +99,7 @@ struct RecentsView: View {
 
 private struct RecentRow: View {
     let entry: RecentEntry
-    let positions: PositionStore
+    let player: PlayerController
     let isSaved: Bool
     let hasOwnSettings: Bool
 
@@ -112,7 +112,9 @@ private struct RecentRow: View {
         ]
         MediaRow(
             title: entry.title, kind: entry.kind,
-            progress: FileProgress(positions.entries[entry.id], duration: entry.duration),
+            progress: FileProgress(
+                player.positions.entries[entry.id], duration: entry.duration, scale: player.timeScale(of: entry.kind, entry.id)
+            ),
             notes: notes.compactMap { $0 }
         )
     }

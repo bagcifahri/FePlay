@@ -58,8 +58,11 @@ struct GeneralChoice<Value> {
 /// buraya eklenen yeni bir ayar ikisinde de görünür.
 struct PlaybackSettings: View {
     let editor: SettingsEditor
+    let pace: ReadingPace
     /// Dosyanın türü; yalnızca onunla ilgili ayarlar gösterilir. `nil`: hepsi.
     var kind: MediaItem.Kind?
+    /// Ayarları açılan dosya, o an oynatıcıdaki kitapsa.
+    var book: Book?
 
     private static let skips = [5, 10, 15, 30, 45, 60]
     private static let longSkips = [60, 120, 300, 600]
@@ -113,8 +116,11 @@ struct PlaybackSettings: View {
 
     private var playbackSection: some View {
         Section {
-            choice(isForFile ? "Hız" : "Yeni dosyanın hızı", \.fixedRate, rateOptions) {
-                $0.map(RateText.spoken) ?? "Son seçtiğim hız"
+            // Kitabın hızı, kitap okuma bölümündedir.
+            if kind != .book {
+                choice(isForFile ? "Hız" : "Yeni ses veya videonun hızı", \.fixedRate, rateOptions) {
+                    $0.map { RateText.spoken($0) } ?? "Son seçtiğim hız"
+                }
             }
             choice("Hız adımı", \.rateStep, [25, 10, 5]) { RateText.spoken(Float($0) / 100) }
             choice("Dosya bitince", \.endAction, EndAction.allCases, label: \.title)
@@ -143,6 +149,7 @@ struct PlaybackSettings: View {
 
     private var bookSection: some View {
         Section {
+            bookRate
             NavigationLink { VoicePicker(editor: editor) } label: {
                 linkLabel(
                     VoicePicker.title,
@@ -156,8 +163,26 @@ struct PlaybackSettings: View {
             toggle("Duraklattıktan sonra cümlenin başından sürsün", \.resumesAtSentenceStart)
             choice("Dolaşma şekli", \.bookStep, BookStep.allCases, label: \.title)
         } header: { header("Kitap okuma") } footer: {
-            footer("PDF, EPUB, Word ve metin belgeleri telefondaki seslerle okunur. Süreler yaklaşıktır; seçtiğin sese ve bekleme süresine göre değişir.")
+            footer("PDF, EPUB, Word ve metin belgeleri telefondaki seslerle okunur. "
+                + (isForFile ? "" : "Standart hız, kendi hızını seçmediğin kitaplarda geçerlidir; kitap okurken seçtiğin hız yalnızca o kitapta kalır. ")
+                + "Süreler okuma hızına göre hesaplanır; seçtiğin ses okudukça daha doğru olur.")
         }
+    }
+
+    /// Dosyanın ayarlarında kitabın kendi hızı, genel ayarlarda diğer kitapların hızı.
+    private var bookRate: some View {
+        let rate = editor.isOwn(\.fixedRate) ? values.fixedRate ?? values.bookRate : values.bookRate
+        return ChoiceRow(
+            title: isForFile ? "Okuma hızı" : "Standart okuma hızı",
+            selection: isForFile
+                ? Binding(get: { rate }, set: { editor.set(\.fixedRate, to: $0) })
+                : editor.binding(\.bookRate),
+            options: values.rates(including: rate, isBook: true),
+            label: { RateText.spoken($0, wordsPerMinute: pace.wordsPerMinute(at: $0, voice: values.bookVoice, book: book)) },
+            general: isForFile
+                ? GeneralChoice(value: editor.general.bookRate, isUsed: !editor.isOwn(\.fixedRate)) { editor.useGeneral(\.fixedRate) }
+                : nil
+        )
     }
 
     private static func pauseText(_ milliseconds: Int) -> String {

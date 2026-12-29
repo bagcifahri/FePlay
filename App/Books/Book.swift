@@ -228,7 +228,8 @@ final class Book: Sendable {
 
     private static let turkish = Locale(identifier: "tr_TR")
 
-    private static func folded(_ text: String) -> String {
+    /// Büyük küçük harf ve Türkçe karakter ayrımı kalmamış yazı.
+    static func folded(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: turkish)
             .replacingOccurrences(of: "ı", with: "i")
     }

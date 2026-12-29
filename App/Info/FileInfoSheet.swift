@@ -11,7 +11,7 @@ struct FileInfoTarget: Identifiable {
 
     /// Dosyanın içine bakmadan bilinenler.
     func generalLines(progress: FileProgress?) -> [InfoLine] {
-        let fileName = item.url.lastPathComponent
+        let fileName = item.url.lastPathComponent.withWholeLetters
         let format = item.url.pathExtension.uppercased()
         var lines = [
             InfoLine(title: "Ad", value: item.title),
@@ -60,7 +60,7 @@ struct FileInfoButton: View {
 extension View {
     func fileInfoSheet(_ target: Binding<FileInfoTarget?>, model: AppModel) -> some View {
         sheet(item: target) { target in
-            FileInfoSheet(target: target, positions: model.positions)
+            FileInfoSheet(target: target, player: model.player)
                 .accessibilityAction(.magicTap) { model.player.toggle() }
         }
     }
@@ -68,7 +68,7 @@ extension View {
 
 private struct FileInfoSheet: View {
     let target: FileInfoTarget
-    let positions: PositionStore
+    let player: PlayerController
 
     @Environment(\.dismiss) private var dismiss
     @State private var content: MediaContent?
@@ -114,7 +114,11 @@ private struct FileInfoSheet: View {
 
     private var progress: FileProgress? {
         let read = book?.duration ?? content.flatMap { $0.duration > 0 ? $0.duration : nil }
-        return FileProgress(positions.entries[target.item.fingerprint], duration: target.duration ?? read)
+        let item = target.item
+        return FileProgress(
+            player.positions.entries[item.fingerprint], duration: target.duration ?? read,
+            scale: player.timeScale(of: item.kind, item.fingerprint, book: book)
+        )
     }
 
     @ViewBuilder

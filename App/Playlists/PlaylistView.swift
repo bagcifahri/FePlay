@@ -88,7 +88,7 @@ struct PlaylistView: View {
 
     @ViewBuilder
     private func content(of item: SavedItem) -> some View {
-        let label = SavedRow(item: item, positions: model.positions, hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint))
+        let label = SavedRow(item: item, player: model.player, hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint))
         if isEditing {
             label
         } else {
@@ -136,7 +136,7 @@ struct PlaylistView: View {
 /// Kaydedilenler'deki bir dosyanın, kalınan yeri ve süresiyle satırı.
 struct SavedRow: View {
     let item: SavedItem
-    let positions: PositionStore
+    let player: PlayerController
     /// Satırın sonuna eklenen bilgi.
     var note: String?
     var hasOwnSettings = false
@@ -145,7 +145,10 @@ struct SavedRow: View {
         let notes: [String?] = [note, hasOwnSettings ? MediaRow.ownSettingsNote : nil]
         MediaRow(
             title: item.title, kind: item.kind,
-            progress: FileProgress(positions.entries[item.fingerprint], duration: item.duration),
+            progress: FileProgress(
+                player.positions.entries[item.fingerprint], duration: item.duration,
+                scale: player.timeScale(of: item.kind, item.fingerprint)
+            ),
             notes: notes.compactMap { $0 }
         )
     }

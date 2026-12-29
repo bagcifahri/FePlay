@@ -118,6 +118,8 @@ final class VoiceOverTests: XCTestCase {
         }
         func index() -> Int { book.sentenceIndex(at: book.offset(at: player.time)) }
 
+        // Yavaş makinede ekranın hazırlanması uzun sürebiliyor.
+        for _ in 0..<50 where (try? element("Oynat")) == nil { try await Task.sleep(for: .milliseconds(100)) }
         let play = try element("Oynat")
         XCTAssertTrue(play.accessibilityTraits.contains(.adjustable))
         XCTAssertTrue(play.accessibilityTraits.contains(.button))
@@ -146,8 +148,18 @@ final class VoiceOverTests: XCTestCase {
         position.accessibilityIncrement()
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(try element("Konum").accessibilityValue, "Yüzde 10")
-        let time = TimeText.spoken(player.time)
-        XCTAssertNotNil(try element("Geçen süre \(time), kalan süre \(TimeText.spoken(player.duration.rounded(.down) - player.time.rounded(.down)))"))
+        func checkTimes() throws {
+            let (elapsed, total) = (player.shown(player.time), player.shown(player.duration))
+            _ = try element("Geçen süre \(TimeText.spoken(elapsed)), kalan süre \(TimeText.spoken(total.rounded(.down) - elapsed.rounded(.down)))")
+        }
+        try checkTimes()
+        let slow = player.shown(player.duration)
+        player.rate = 4
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(player.shown(player.duration), slow / 4, accuracy: 1)
+        try checkTimes()
+        let words = player.pace.wordsPerMinute(at: 4, voice: nil, book: book)
+        XCTAssertEqual(try element("Hız").accessibilityValue, "4 kat, dakikada \(words) kelime, bu dosyaya özel")
         _ = try element("Belgede ara")
     }
 

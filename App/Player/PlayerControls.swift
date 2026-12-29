@@ -135,24 +135,47 @@ private struct BookPlayPauseButton: View {
 
 struct SpeedMenu: View {
     @Bindable var player: PlayerController
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         Menu {
             Picker("Hız", selection: $player.rate) {
-                ForEach(player.settings.rates(including: player.rate), id: \.self) { rate in
-                    Text(RateText.short(rate)).accessibilityLabel(RateText.spoken(rate)).tag(rate)
+                ForEach(player.settings.rates(including: player.rate, isBook: player.isBook), id: \.self) { rate in
+                    Text(short(rate)).accessibilityLabel(spoken(rate)).tag(rate)
                 }
             }
         } label: {
-            Label(RateText.short(player.rate), systemImage: "gauge.with.dots.needle.67percent")
-                .font(.headline)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 48)
-                .background(.white.opacity(0.16), in: Capsule())
-                .contentShape(Capsule())
+            HStack {
+                Image(systemName: "gauge.with.dots.needle.67percent")
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(RateText.short(player.rate))
+                    // Çok büyük yazıda sığmaz; menüde yine görünür.
+                    if let words = words(at: player.rate), !textSize.isAccessibilitySize {
+                        Text("\(words) kelime/dk").font(.caption.bold()).lineLimit(1)
+                    }
+                }
+            }
+            .font(.headline)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .background(.white.opacity(0.16), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Hız")
-        .accessibilityValue(RateText.spoken(player.rate) + (player.hasOwnRate ? ", bu dosyaya özel" : ""))
+        .accessibilityValue(spoken(player.rate) + (player.hasOwnRate ? ", bu dosyaya özel" : ""))
+    }
+
+    /// Yalnızca kitapta.
+    private func words(at rate: Float) -> Int? {
+        player.isBook ? player.pace.wordsPerMinute(at: rate, voice: player.settings.bookVoice, book: player.book) : nil
+    }
+
+    private func short(_ rate: Float) -> String {
+        words(at: rate).map { RateText.short(rate, wordsPerMinute: $0) } ?? RateText.short(rate)
+    }
+
+    private func spoken(_ rate: Float) -> String {
+        words(at: rate).map { RateText.spoken(rate, wordsPerMinute: $0) } ?? RateText.spoken(rate)
     }
 }

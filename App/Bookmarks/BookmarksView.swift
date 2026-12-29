@@ -28,7 +28,7 @@ struct BookmarksView: View {
                             player.seek(to: bookmark.time)
                             dismiss()
                         } label: {
-                            BookmarkRow(bookmark: bookmark, text: player.book.map { $0.sentence(at: $0.offset(at: bookmark.time)).text })
+                            BookmarkRow(bookmark: bookmark, time: player.shown(bookmark.time), text: player.book.map { $0.sentence(at: $0.offset(at: bookmark.time)).text })
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Bu yere gider.")
@@ -59,7 +59,7 @@ struct BookmarksView: View {
                 Text("\(bookmark.name) silinecek.")
             }
             .sheet(item: $editing) { bookmark in
-                BookmarkEditor(bookmark: bookmark, duration: player.duration) { edited in
+                BookmarkEditor(bookmark: bookmark, duration: player.duration, scale: player.timeScale) { edited in
                     if let item = player.current { store.update(edited, for: item) }
                 }
             }
@@ -74,15 +74,16 @@ struct BookmarksView: View {
 
 private struct BookmarkRow: View {
     let bookmark: Bookmark
+    let time: Double
     /// Kitapta işaretin olduğu cümle.
     let text: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(bookmark.name).font(.headline)
-            Text(TimeText.clock(bookmark.time))
+            Text(TimeText.clock(time))
                 .font(.subheadline.monospacedDigit())
-                .accessibilityLabel(TimeText.spoken(bookmark.time))
+                .accessibilityLabel(TimeText.spoken(time))
             if !bookmark.note.isEmpty { Text(bookmark.note).font(.subheadline) }
             if let text { Text(text).font(.subheadline).lineLimit(3) }
         }
@@ -98,6 +99,8 @@ private struct BookmarkRow: View {
 private struct BookmarkEditor: View {
     @State var bookmark: Bookmark
     let duration: Double
+    /// Kitapta konumun gösterilen süreye oranı.
+    let scale: Double
     let onSave: (Bookmark) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -112,11 +115,11 @@ private struct BookmarkEditor: View {
                     TextField("İsteğe bağlı", text: $bookmark.note, axis: .vertical).accessibilityLabel("Not")
                 } header: { header("Not") }
                 Section {
-                    Stepper(value: $bookmark.time, in: 0...max(duration, bookmark.time), step: 1) {
-                        Text(TimeText.clock(bookmark.time)).monospacedDigit()
+                    Stepper(value: $bookmark.time, in: 0...max(duration, bookmark.time), step: 1 / scale) {
+                        Text(TimeText.clock(bookmark.time * scale)).monospacedDigit()
                     }
                     .accessibilityLabel("Konum")
-                    .accessibilityValue(TimeText.spoken(bookmark.time))
+                    .accessibilityValue(TimeText.spoken(bookmark.time * scale))
                 } header: { header("Konum") }
             }
             .navigationTitle("Yer işaretini düzenle")

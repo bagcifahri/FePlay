@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class FileSettingsTests: XCTestCase {
     /// Uygulamanın bütününe ait oldukları için dosyaya özel yapılamayanlar.
-    private static let appWide: Set = ["announcements", "theme", "accent", "temporaryDays"]
+    private static let appWide: Set = ["announcements", "theme", "accent", "temporaryDays", "bookRate"]
 
     private var folder: URL!
 

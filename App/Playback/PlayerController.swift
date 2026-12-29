@@ -22,7 +22,8 @@ final class PlayerController {
     /// Dosyanın bu kadarı geçildiyse Önceki düğmesi önce başa döner.
     private static let restartThreshold = 3.0
     private static let rateKey = "hiz"
-    private static let bookRateKey = "kitap-hizi"
+    /// 0.12.0 kitapların ortak hızını burada tutuyordu; artık bir ayar (`bookRate`).
+    private static let oldBookRateKey = "kitap-hizi"
     private static let rateLimits: ClosedRange<Float> = 0.5...3
 
     private(set) var queue: [MediaItem] = []
@@ -44,26 +45,21 @@ final class PlayerController {
         didSet { if oldValue, !isPresented { savePosition() } }
     }
 
-    /// Kullanıcının seçtiği hız. Kendi hızı olan dosyada yalnızca o dosyanınki değişir.
+    /// Kullanıcının seçtiği hız. Kitapta ve kendi hızı olan dosyada yalnızca o dosyanınki değişir.
     var rate: Float {
         get { activeRate }
         set {
-            if let current, hasOwnRate {
+            if let current, isBook || hasOwnRate {
                 fileSettings.update(current.fingerprint) { $0.set(\.fixedRate, to: newValue) }
             } else {
-                generalRate = newValue
+                mediaRate = newValue
                 settingsChanged()
             }
         }
     }
     private var activeRate: Float
-    /// Kendi hızı olmayan dosyaların hızı. Kitapların hızı ayrı hatırlanır; konuşma için iyi olan hız müziğe uymaz.
-    @ObservationIgnored private var generalRate: Float {
-        get { isBook ? bookRate : mediaRate }
-        set { if isBook { bookRate = newValue } else { mediaRate = newValue } }
-    }
+    /// Kendi hızı olmayan ses ve videoların hızı. Kitaplarınki ayarlardadır; konuşma için iyi olan hız müziğe uymaz.
     @ObservationIgnored private var mediaRate: Float { didSet { defaults.set(mediaRate, forKey: Self.rateKey) } }
-    @ObservationIgnored private var bookRate: Float { didSet { defaults.set(bookRate, forKey: Self.bookRateKey) } }
     var hasOwnRate: Bool { ownSettings.contains(\.fixedRate) }
 
     let generalSettings: AppSettings
@@ -80,9 +76,11 @@ final class PlayerController {
     @ObservationIgnored var onOpen: ((MediaItem) -> Void)?
     /// Açılan dosyanın uzunluğu öğrenildi.
     @ObservationIgnored var onDuration: ((MediaItem, Double) -> Void)?
+    @ObservationIgnored var onBook: ((MediaItem, Book) -> Void)?
 
     @ObservationIgnored private let session: AudioSessionControlling
     let positions: PositionStore
+    let pace: ReadingPace
     @ObservationIgnored private let defaults: UserDefaults
     /// Kullanıcının isteği. Telefon araması araya girince değişmez; böylece sonra devam edilebilir.
     @ObservationIgnored private var wantsPlayback = false
@@ -108,13 +106,17 @@ final class PlayerController {
         self.session = session
         self.defaults = defaults
         self.positions = positions ?? PositionStore(defaults: defaults)
-        func savedRate(_ key: String) -> Float {
+        pace = ReadingPace(defaults: defaults)
+        func savedRate(_ key: String) -> Float? {
             let rate = defaults.float(forKey: key)
-            return Self.rateLimits.contains(rate) ? rate : 1
+            return Self.rateLimits.contains(rate) ? rate : nil
         }
-        let rate = savedRate(Self.rateKey)
+        if let old = savedRate(Self.oldBookRateKey) {
+            settings.values.bookRate = old
+            defaults.removeObject(forKey: Self.oldBookRateKey)
+        }
+        let rate = savedRate(Self.rateKey) ?? 1
         mediaRate = rate
-        bookRate = savedRate(Self.bookRateKey)
         activeRate = rate
         engine.rate = rate
         applySettings()
@@ -148,7 +150,8 @@ final class PlayerController {
         engine.speech = SpeechSettings(voice: settings.bookVoice, pause: Double(settings.sentencePause) / 1000)
         video.startsAutomatically = settings.startsPictureInPicture
         Haptics.isOn = settings.hasHaptics
-        let rate = hasOwnRate ? settings.fixedRate ?? generalRate : generalRate
+        let general = isBook ? settings.bookRate : mediaRate
+        let rate = hasOwnRate ? settings.fixedRate ?? general : general
         guard rate != activeRate else { return }
         activeRate = rate
         engine.rate = rate
@@ -174,7 +177,7 @@ final class PlayerController {
         }
         savePosition()
         queue = items
-        if let fixedRate = generalSettings.fixedRate { (mediaRate, bookRate) = (fixedRate, fixedRate) }
+        if let fixedRate = generalSettings.fixedRate { mediaRate = fixedRate }
         begin(at: start, playing: true)
     }
 
@@ -240,9 +243,27 @@ final class PlayerController {
         guard status == .ready, let current else { return nil }
         // Kitapta işaret cümlenin ortasına değil, başına konur.
         let bookmark = bookmarks.add(at: book?.sentenceStart(atTime: time) ?? time, for: current)
-        Announcer.say(bookmark.map { "\($0.name) eklendi, \(TimeText.spoken($0.time))" } ?? "Burada zaten yer işareti var")
+        Announcer.say(bookmark.map { "\($0.name) eklendi, \(TimeText.spoken(shown($0.time)))" } ?? "Burada zaten yer işareti var")
         return bookmark
     }
+
+    // MARK: Kitapta süre
+
+    /// Kitapta konumlar sabit bir hıza göre saniyeyle tutulur (`Book.charactersPerSecond`). Ekrandaki süre için bununla
+    /// çarpılır; böylece seçilen hıza, sese ve cümle aralarındaki beklemeye uyar. Ses ve videoda 1'dir.
+    var timeScale: Double { current.map { timeScale(of: $0.kind, $0.fingerprint, book: book) } ?? 1 }
+
+    /// Listelerdeki, açık olmayan kitaplar için de kullanılır.
+    func timeScale(of kind: MediaItem.Kind, _ fingerprint: String, book: Book? = nil) -> Double {
+        guard kind == .book else { return 1 }
+        let own = fileSettings.settings(for: fingerprint)
+        let values = own.applied(to: generalSettings.values)
+        let rate = own.contains(\.fixedRate) ? values.fixedRate ?? values.bookRate : values.bookRate
+        return pace.timeScale(rate: rate, pause: Double(values.sentencePause) / 1000, voice: values.bookVoice, book: book)
+    }
+
+    /// Konumun ekranda gösterilen süresi.
+    func shown(_ position: Double) -> Double { position * timeScale }
 
     // MARK: Kitapta dolaşma
 
@@ -286,12 +307,12 @@ final class PlayerController {
         if let seconds = step.seconds {
             // Kitabı bitirip sonraki dosyaya geçirmesin diye son cümlede durur.
             let last = book.time(at: book.sentences[book.sentences.count - 1].start)
-            if isForward, time + seconds > last {
+            if isForward, time + seconds / timeScale > last {
                 if time < last { seek(to: last) }
                 Announcer.say("Kitabın sonu")
             } else {
                 skip(isForward ? seconds : -seconds)
-                announcePlace(TimeText.spoken(time))
+                announcePlace(TimeText.spoken(shown(time)))
             }
             return
         }
@@ -337,7 +358,7 @@ final class PlayerController {
         switch loop {
         case .off:
             loop = .started(time)
-            Announcer.say("Tekrar başlangıcı \(TimeText.spoken(time))")
+            Announcer.say("Tekrar başlangıcı \(TimeText.spoken(shown(time)))")
         case let .started(start):
             // Geri sarılmışsa iki nokta yer değiştirir.
             let range = min(start, time)...max(start, time)
@@ -347,7 +368,7 @@ final class PlayerController {
             }
             loop = .on(range)
             seek(to: range.lowerBound)
-            Announcer.say("Tekrarlanıyor: \(TimeText.spoken(range.lowerBound)) ile \(TimeText.spoken(range.upperBound)) arası")
+            Announcer.say("Tekrarlanıyor: \(TimeText.spoken(shown(range.lowerBound))) ile \(TimeText.spoken(shown(range.upperBound))) arası")
         case .on:
             loop = .off
             Announcer.say("Tekrar kapatıldı")
@@ -431,7 +452,7 @@ final class PlayerController {
         sleepTimer.discardIfExpired()
         guard status == .ready else { return }
         if shouldRewind {
-            var start = time - Double(settings.resumeRewind)
+            var start = time - Double(settings.resumeRewind) / timeScale
             if let book, settings.resumesAtSentenceStart { start = book.sentenceStart(atTime: max(0, start)) }
             if start != time { seek(to: start) }
         }
@@ -462,8 +483,9 @@ final class PlayerController {
     func skipForward() { skip(Double(settings.skipForward)) }
     func skipBackward() { skip(-Double(settings.skipBackward)) }
 
+    /// Ekranda gösterilen süreyle.
     func skip(_ seconds: Double) {
-        seek(to: time + seconds)
+        seek(to: time + seconds / timeScale)
     }
 
     func seek(to position: Double) {
@@ -523,14 +545,15 @@ final class PlayerController {
             if let book = details.book, settings.resumesAtSentenceStart { seek(to: book.sentenceStart(atTime: time)) }
             if wantsPlayback { play() }
             reportDuration()
+            if let current, let book = details.book { onBook?(current, book) }
             onChange?()
         case let .time(newTime):
             guard status == .ready else { return }
             time = newTime
-            if duration > 0 { sleepTimer.fileProgressed(left: (duration - newTime) / Double(rate)) }
-            if abs(newTime - lastSavedTime) >= 5 {
+            if duration > 0 { sleepTimer.fileProgressed(left: isBook ? shown(duration - newTime) : (duration - newTime) / Double(rate)) }
+            if shown(abs(newTime - lastSavedTime)) >= 5 {
                 savePosition()
-                // Kitabın gerçek okuma hızı hesaplanandan farklıdır; kilit ekranındaki süre arada düzeltilir.
+                // Kitabın gerçek okuma hızı hesaplanandan biraz farklıdır; kilit ekranındaki süre arada düzeltilir.
                 if isBook { onChange?() }
             }
         case let .duration(duration):
@@ -554,6 +577,8 @@ final class PlayerController {
         case let .problem(message):
             wantsPlayback = false
             problem = message
+        case let .read(characters, seconds):
+            pace.learn(characters: characters, seconds: seconds, voice: settings.bookVoice, language: book?.language)
         }
     }
 

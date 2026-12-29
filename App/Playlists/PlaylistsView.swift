@@ -61,7 +61,9 @@ struct PlaylistsView: View {
     private func row(_ playlist: Playlist) -> some View {
         let isHidden = playlist.isLocked && !model.lock.isOpen
         let items = model.items(inPlaylist: playlist.id)
-        let detail = Self.detail(items, hiddenCount: model.hiddenCount(inPlaylist: playlist.id))
+        let detail = Self.detail(items, hiddenCount: model.hiddenCount(inPlaylist: playlist.id)) {
+            model.player.timeScale(of: $0.kind, $0.fingerprint)
+        }
         return NavigationLink(value: playlist.id) {
             ListRow(
                 symbol: isHidden ? "lock.fill" : "music.note.list", name: playlist.name,
@@ -104,13 +106,14 @@ struct PlaylistsView: View {
     }
 
     /// "5 dosya, 1 saat 2 dakika". Süresi bilinmeyen dosya varsa toplam yazılmaz.
-    static func detail(_ items: [SavedItem], hiddenCount: Int = 0) -> String {
+    /// `scale`: kitapların süresi okuma hızına göre değişir.
+    static func detail(_ items: [SavedItem], hiddenCount: Int = 0, scale: (SavedItem) -> Double = { _ in 1 }) -> String {
         if hiddenCount > 0 {
             let hidden = "\(hiddenCount) dosya kilitli klasörde"
-            return items.isEmpty ? hidden : "\(detail(items)), \(hidden)"
+            return items.isEmpty ? hidden : "\(detail(items, scale: scale)), \(hidden)"
         }
         guard !items.isEmpty else { return "Boş liste" }
-        let durations = items.compactMap(\.duration)
+        let durations = items.compactMap { item in item.duration.map { $0 * scale(item) } }
         guard durations.count == items.count else { return "\(items.count) dosya" }
         return "\(items.count) dosya, \(TimeText.spoken(durations.reduce(0, +).rounded()))"
     }

@@ -118,6 +118,33 @@ final class BookTests: XCTestCase {
         let rates = stride(from: Float(0.5), through: 3, by: 0.05).map(SpeechRate.system)
         XCTAssertEqual(rates, rates.sorted())
         XCTAssertTrue(rates.allSatisfy { (0...1).contains($0) })
+        XCTAssertEqual(SpeechRate.system(SpeechRate.fastest), 1)
+        XCTAssertEqual(SpeechRate.system(6), 1)
+    }
+
+    /// "ş" harfi, "s" ile ayrı bir çengel olarak yazılmış dosya adları.
+    func testSplitLettersInFileNames() {
+        let name = "Ateş Böceği".decomposedStringWithCanonicalMapping
+        XCTAssertGreaterThan(name.unicodeScalars.count, 11)
+        let titles = [
+            MediaItem(url: URL(filePath: "/yok/\(name).epub")).title, MediaItem(url: URL(filePath: "/yok/x.epub"), title: name).title,
+            SavedItem(fileName: "\(name).epub", size: 1).title,
+        ]
+        XCTAssertEqual(titles.map(\.unicodeScalars.count), [11, 11, 11])
+    }
+
+    func testLostTurkishLettersComeFromTheBook() throws {
+        let story = "Bu kitapta bir çocuk, Ateş Böceği adlı masalı ninesinden dinler. Şimdi on kişi ön sırada oturuyordu. Kızıl elma ağacın altındaydı."
+        let book = try Book.make("#ATEŞ BÖCEĞİ\nYaşar Güneş\n" + story)
+        XCTAssertEqual(book.language, "tr")
+        XCTAssertEqual(BookTitle.repaired("Ates bocegi", from: book), "Ateş böceği")
+        XCTAssertEqual(BookTitle.repaired("Yasar_Gunes - ATES BOCEGI (2)", from: book), "Yaşar_Güneş - ATEŞ BÖCEĞİ (2)")
+        XCTAssertEqual(BookTitle.repaired("Kizil elma", from: book), "Kızıl elma")
+        XCTAssertNil(BookTitle.repaired("Ateş bocegi", from: book), "Türkçe harfi olan ada dokunulmaz")
+        XCTAssertNil(BookTitle.repaired("Roman 3", from: book))
+        XCTAssertNil(BookTitle.repaired("on", from: book), "iki türlü yazılabilen sözcük değişmez")
+        let english = try Book.make("The old man walked slowly to the sea and looked at the boats for a long time.")
+        XCTAssertNil(BookTitle.repaired("Ates bocegi", from: english))
     }
 }
 
@@ -127,10 +154,16 @@ final class FakeSpeaker: Speaking {
     var isActive = false
     private(set) var queue: [Speech] = []
     private(set) var stops = 0
+    private(set) var resets = 0
 
     func speak(_ speech: Speech) { queue.append(speech) }
     func stop() {
         stops += 1
+        queue = []
+    }
+
+    func reset() {
+        resets += 1
         queue = []
     }
 
@@ -162,10 +195,10 @@ final class BookEngineTests: XCTestCase {
 
     override func tearDown() async throws { try FileManager.default.removeItem(at: file) }
 
-    private func makeEngine(at position: Double = 0) async throws -> (BookEngine, Book) {
+    private func makeEngine(at position: Double = 0, patience: Double = 4) async throws -> (BookEngine, Book) {
         speaker = FakeSpeaker()
         events = []
-        let engine = BookEngine(speaker: speaker)
+        let engine = BookEngine(speaker: speaker, patience: patience)
         engine.onEvent = { [weak self] in self?.events.append($0) }
         engine.load(file, startAt: position)
         for _ in 0..<200 where events.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
@@ -250,6 +283,61 @@ final class BookEngineTests: XCTestCase {
         XCTAssertEqual(events.last { if case .time = $0 { true } else { false } }, .time(0))
     }
 
+    private var hasProblem: Bool { events.contains { if case .problem = $0 { true } else { false } } }
+
+    /// Ses motoru hiçbir şey bildirmeden susarsa yenilenir ve okuma kalınan yerden sürer.
+    func testSilentSpeakerIsRestarted() async throws {
+        let (engine, _) = try await makeEngine(patience: 0.2)
+        engine.play()
+        speaker.word(8)
+        for _ in 0..<100 where speaker.resets == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(speaker.resets, 1)
+        for _ in 0..<50 where speaker.queue.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(speaker.queue.first?.text, "cümle burada.")
+        XCTAssertFalse(events.contains(.playing(false)))
+
+        // Ses hiç gelmezse "Duraklat" yazıp öylece beklenmez.
+        for _ in 0..<400 where !hasProblem { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(hasProblem)
+        XCTAssertTrue(events.contains(.playing(false)))
+        XCTAssertFalse(speaker.isActive)
+
+        let resets = speaker.resets
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(speaker.resets, resets, "duraklayınca nöbet biter")
+        events = []
+        engine.play()
+        speaker.finish()
+        XCTAssertFalse(hasProblem)
+        engine.pause()
+    }
+
+    /// Sözcükleri bildirmeyen bir ses, uzun cümlenin ortasında kesilmemeli.
+    func testVoiceWithoutWordsIsNotInterrupted() async throws {
+        let (engine, _) = try await makeEngine(patience: 0.2)
+        engine.play()
+        try await Task.sleep(for: .milliseconds(150))
+        speaker.skip()
+        try await Task.sleep(for: .milliseconds(1000))
+        XCTAssertEqual(speaker.resets, 0)
+        engine.pause()
+    }
+
+    func testReadingSpeedIsMeasured() async throws {
+        let (engine, _) = try await makeEngine()
+        engine.rate = 2
+        engine.play()
+        speaker.finish()
+        func measured() -> [(Int, Double)] { events.compactMap { if case let .read(characters, seconds) = $0 { (characters, seconds) } else { nil } } }
+        XCTAssertTrue(measured().isEmpty, "ilk cümleye sesin yüklenmesi de girer")
+        try await Task.sleep(for: .milliseconds(300))
+        speaker.finish()
+        let (characters, seconds) = try XCTUnwrap(measured().first)
+        XCTAssertEqual(characters, "İkinci cümle burada.".count)
+        XCTAssertEqual(seconds, 0.6, accuracy: 0.3)
+        engine.pause()
+    }
+
     func testUnreadableFileTellsWhy() async throws {
         try Data("  ".utf8).write(to: file)
         speaker = FakeSpeaker()
@@ -279,6 +367,29 @@ final class BookEngineTests: XCTestCase {
         events = []
         engine.play()
         try await wait("bitiş") { events.contains(.finished) }
+        engine.unload()
+    }
+
+    /// 4 kattan hızlısı, önce üretilip sonra hızlandırılan sesle okunur.
+    func testRealVoiceReadsFasterThanTheSystem() async throws {
+        try AVAudioSession.sharedInstance().setCategory(.playback)
+        try Data((1...14).map { "Yaşlı balıkçı o sabah erkenden uyandı ve \($0) numaralı ağı denize doğru yavaşça taşıdı." }.joined(separator: " ").utf8).write(to: file)
+        let engine = BookEngine()
+        events = []
+        engine.onEvent = { [weak self] in self?.events.append($0) }
+        engine.rate = 6
+        engine.load(file, startAt: 0)
+        for _ in 0..<200 where events.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        engine.play()
+        for _ in 0..<1200 where !events.contains(.finished) && !hasProblem { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(events.contains(.finished), "\(events.suffix(5))")
+        let read = events.compactMap { event -> (Int, Double)? in if case let .read(characters, seconds) = event { (characters, seconds) } else { nil } }
+        let speed = Double(read.reduce(0) { $0 + $1.0 }) / read.reduce(0) { $0 + $1.1 }
+        print("FePlay hızlı okuma: 1 katta saniyede \(speed) harf, \(read.count) cümle")
+        XCTAssertGreaterThan(speed, 11, "4 katta kalmış")
+        let times = events.compactMap { if case let .time(time) = $0 { time } else { nil } }
+        XCTAssertEqual(times, times.sorted())
+        XCTAssertGreaterThan(times.count, 20)
         engine.unload()
     }
 }

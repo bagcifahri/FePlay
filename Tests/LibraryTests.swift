@@ -60,6 +60,31 @@ final class LibraryTests: XCTestCase {
         XCTAssertFalse(store.contains(item.url))
     }
 
+    func testSearchKnowsTurkishLetters() async throws {
+        let store = try await filledStore("İkinci bölüm.mp3", "Işık.mp3".decomposedStringWithCanonicalMapping)
+        for search in ["ikinci", "İKİNCİ", "IKINCI", "bolum"] { XCTAssertEqual(titles(store, search: search), ["İkinci bölüm"], search) }
+        for search in ["ışık", "isik", "IŞIK", "Işı"] { XCTAssertEqual(titles(store, search: search), ["Işık"], search) }
+        XCTAssertEqual(titles(store, search: "üçüncü"), [])
+    }
+
+    func testBookTitlesGetTheirTurkishLettersOnce() async throws {
+        let url = root.appending(path: "Ates bocegi.txt")
+        try Data("ATEŞ BÖCEĞİ\n\nBu kitapta bir çocuk, ninesinden dinlediği masalları anlatıyor. Güneş batınca herkes susardı.".utf8).write(to: url)
+        var store = makeStore()
+        await store.save(MediaItem(url: url), quietly: true)
+        XCTAssertEqual(titles(store), ["Ates bocegi"])
+        await store.loadMissingDurations()
+        XCTAssertEqual(titles(store), ["Ateş böceği"])
+        XCTAssertGreaterThan(try XCTUnwrap(store.items.first?.duration), 0)
+        XCTAssertEqual(store.items.first?.fileName, "Ates bocegi.txt")
+
+        // Kullanıcının verdiği ad, dosya adıyla aynı olsa da kalır.
+        store.rename(try XCTUnwrap(store.items.first).id, to: "Ates bocegi")
+        store = makeStore()
+        await store.loadMissingDurations()
+        XCTAssertEqual(titles(store), ["Ates bocegi"])
+    }
+
     func testSameNameAndSizeWithOtherContentsIsNotSaved() async throws {
         let store = try await filledStore("a.mp3")
         let folder = root.appending(path: "başka")

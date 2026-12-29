@@ -31,6 +31,8 @@ enum PlaybackEvent: Equatable {
     case rejected(String)
     /// Oynatma, kullanıcının düzeltebileceği bir nedenle durdu.
     case problem(String)
+    /// Kitapta bu kadar harf okundu. `seconds`, 1 kat hızda süreceği zamandır.
+    case read(characters: Int, seconds: Double)
 }
 
 /// Dosyayı gerçekten çalan parça: iOS'un kendi oynatıcısı (`AVPlayerEngine`), VLC (`VLCEngine`)

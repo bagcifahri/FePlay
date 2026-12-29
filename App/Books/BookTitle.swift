@@ -1,0 +1,86 @@
+import Foundation
+
+/// Dosya adında Türkçe harfler kaybolmuşsa ("Ates bocegi") kitabın kendi yazısından geri koyar. Dosyanın adı değişmez,
+/// yalnızca görünen ad düzelir.
+enum BookTitle {
+    private static let turkish = Locale(identifier: "tr_TR")
+    /// Kitabın adı baştaki sayfalarda geçer; bütün kitap taranmaz.
+    private static let searchedSentences = 300
+
+    private struct Word {
+        let text: String
+        /// Büyük küçük harf ve Türkçe karakter ayrımı olmadan.
+        let folded: String
+    }
+
+    /// Düzeltilecek bir şey yoksa `nil`.
+    static func repaired(_ title: String, from book: Book) -> String? {
+        guard book.language?.hasPrefix("tr") == true, needsRepair(title) else { return nil }
+        let ranges = title.ranges(of: #/[A-Za-z0-9]+/#)
+        let words = ranges.map { Book.folded(String(title[$0])) }
+        guard !words.isEmpty else { return nil }
+        let texts = [book.title, book.author].compactMap { $0 } + book.chapters.map(\.title)
+            + book.sentences.prefix(searchedSentences).map(\.text)
+        let sources = texts.map(Self.words).filter { !$0.isEmpty }
+
+        var result = ""
+        var end = title.startIndex
+        var index = 0
+        while index < words.count {
+            // Önce yan yana geçen en uzun söz aranır: "ates bocegi" tek tek "ates" ve "bocegi"den daha güvenilirdir.
+            var length = words.count - index
+            var match: [String]?
+            while length > 1 {
+                match = phrase(Array(words[index..<(index + length)]), in: sources)
+                if match != nil { break }
+                length -= 1
+            }
+            let found = match ?? word(words[index], in: sources).map { [$0] } ?? []
+            for (offset, text) in found.enumerated() {
+                let range = ranges[index + offset]
+                result += title[end..<range.lowerBound] + matchingCase(of: title[range], text)
+                end = range.upperBound
+            }
+            index += max(1, found.count)
+        }
+        result += title[end...]
+        return result == title ? nil : result
+    }
+
+    /// Bir harfi bile Türkçe olan ad zaten doğrudur.
+    static func needsRepair(_ title: String) -> Bool { title.unicodeScalars.allSatisfy(\.isASCII) }
+
+    private static func words(_ text: String) -> [Word] {
+        text.split { !$0.isLetter && !$0.isNumber }.map { Word(text: String($0), folded: Book.folded(String($0))) }
+    }
+
+    /// Türkçe harfli geçtiği yer varsa oradaki yazılışı; kitabın kendi bilgisinde de ad bozuk olabilir.
+    private static func phrase(_ words: [String], in sources: [[Word]]) -> [String]? {
+        var plain: [String]?
+        for source in sources where source.count >= words.count {
+            for start in 0...(source.count - words.count)
+            where source[start].folded == words[0] && source[start..<(start + words.count)].elementsEqual(words, by: { $0.folded == $1 }) {
+                let texts = source[start..<(start + words.count)].map(\.text)
+                // "KIZIL"ın her harfi İngilizcede de vardır; fark küçük harfte görünür.
+                if !needsRepair(texts.joined().lowercased(with: turkish)) { return texts }
+                plain = plain ?? texts
+            }
+        }
+        return plain
+    }
+
+    /// Tek sözcük, kitapta hep aynı yazılıyorsa düzeltilir; "on" ile "ön" karışmasın.
+    private static func word(_ word: String, in sources: [[Word]]) -> String? {
+        guard word.count >= 3 else { return nil }
+        let found = Set(sources.joined().filter { $0.folded == word }.map { $0.text.lowercased(with: turkish) })
+        return found.count == 1 ? found.first : nil
+    }
+
+    /// Harfler kitaptan, büyük küçük harf düzeni dosya adından alınır.
+    private static func matchingCase(of old: Substring, _ new: String) -> String {
+        guard old.count == new.count else { return String(old) }
+        return zip(old, new).map { old, new in
+            old.isUppercase ? String(new).uppercased(with: turkish) : old.isLowercase ? String(new).lowercased(with: turkish) : String(new)
+        }.joined()
+    }
+}

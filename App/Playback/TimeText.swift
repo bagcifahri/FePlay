@@ -25,4 +25,8 @@ enum RateText {
 
     static func short(_ rate: Float) -> String { "\(number(rate))x" }
     static func spoken(_ rate: Float) -> String { "\(number(rate)) kat" }
+
+    // Kitapta hızın yanında dakikada kaç sözcük okunduğu da söylenir.
+    static func short(_ rate: Float, wordsPerMinute words: Int) -> String { "\(short(rate)) · \(words) kelime/dk" }
+    static func spoken(_ rate: Float, wordsPerMinute words: Int) -> String { "\(spoken(rate)), dakikada \(words) kelime" }
 }

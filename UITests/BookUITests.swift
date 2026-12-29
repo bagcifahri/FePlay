@@ -79,6 +79,12 @@ final class BookUITests: AppTestCase {
         XCTAssertFalse(row("Ekolayzer", in: app).exists)
         capture("kitap-ayarlari")
         try audit(app, excluding: [.contrast, .textClipped])
+        row("Okuma hızı", in: app).tap()
+        let rate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1,5 kat, dakikada'")).firstMatch
+        XCTAssertTrue(rate.waitForExistence(timeout: 5))
+        capture("kitap-hizlari")
+        rate.tap()
+        XCTAssertTrue(row("Okuma hızı, 1,5 kat, dakikada", in: app).waitForExistence(timeout: 5))
         row("Cümleler arasında bekle", in: app).tap()
         app.buttons["0,5 saniye"].firstMatch.tap()
         XCTAssertTrue(row("Cümleler arasında bekle, 0,5 saniye, bu dosyaya özel", in: app).waitForExistence(timeout: 5))

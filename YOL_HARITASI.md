@@ -179,6 +179,7 @@ Sırası isteğine göre belirlenir:
 - 0.10.0'da: Gelenler kaldırıldı, paylaşılan dosyalar doğrudan Kaydedilenler'e eklenir
 - 0.11.0'da: Dosya satırlarında boyut yerine kalınan yer, toplam süre ve yüzde; eylemlerde "Dosya Bilgisi"; oynatıcıda "Sil"
 - 0.12.0'da: Kitap okuma: PDF, EPUB, Word, metin ve benzeri belgeler telefonun sesleriyle okunur
+- 0.13.0'da: Kitapta 6 kata kadar hız ve dakikada okunan kelime; gerçek okuma hızına göre kalan süre; standart okuma hızı ve kitaba özel hız; dosya adında kaybolmuş Türkçe harflerin düzeltilmesi; Türkçe harfleri tanıyan arama; takılan ses motorunun yeniden başlatılması
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 
@@ -189,13 +190,14 @@ Sırası isteğine göre belirlenir:
 - Önceki ve sonraki düğmelerinin görevi: dosya değiştir, sar veya yer işaretine git
 - Önceki düğmesi, dosyanın ortasındayken: başa dön veya doğrudan önceki dosyaya geç
 - Kulaklık ve kilit ekranı düğmelerinin görevi, uygulama içinden bağımsız
-- Varsayılan hız ve hız adımı
+- Yeni ses veya videonun hızı ve hız adımı
 - Dosya bitince: dur, sonrakine geç veya tekrarla
 - Kaldığı yerden devam: her zaman, yalnızca uzun dosyalarda veya hiç
 - Duraklatmadan sonra devam ederken birkaç saniye geri sarma
 - Video arka plana geçince sesi sürdürme veya küçük pencerede oynatma
 
 **Kitap okuma**
+- Standart okuma hızı, dakikadaki kelime sayısıyla (0,5–6 kat). Kitap okunurken seçilen hız yalnızca o kitapta kalır.
 - Okuma sesi: otomatik (kitabın diline göre) ya da telefondaki seslerden biri
 - Cümleler arasında bekleme süresi
 - Duraklattıktan sonra cümlenin başından sürme
@@ -231,7 +233,9 @@ Sırası isteğine göre belirlenir:
 
 ## 11. Teknik notlar
 
-- Kitapta süreler sabit bir okuma hızından hesaplanır (`Book.charactersPerSecond`). Yer işaretleri ve kalınan yer saniyeyle saklandığı için bu sayı değiştirilmemeli; değişirse eski işaretler kayar.
+- Kitapta konumlar sabit bir okuma hızına göre saniyeyle saklanır (`Book.charactersPerSecond`). Bu sayı değiştirilmemeli; değişirse eski yer işaretleri ve kalınan yerler kayar. Ekranda gösterilen süre bunun `PlayerController.timeScale` ile çarpılmış hâlidir; seçilen hıza, cümle aralarındaki beklemeye ve sesin okudukça ölçülen gerçek hızına (`ReadingPace`) uyar.
+- iOS'un ses motoru en çok 4 kat hızla okur. Daha hızlısında cümlenin sesi önce ürettirilir, sonra perdesi korunarak hızlandırılır (`StretchedSpeaker`). Bir ses buna uygun değilse 4 katta kalır.
+- iOS'un ses motoru bazen hata vermeden susar. `BookEngine` ses gelmediğini fark edince motoru yeniler ve kalınan sözcükten sürdürür; üç denemede de olmazsa durup söyler.
 - Kitap okunurken sessiz bir kayıt da döner (`SystemSpeaker`); yoksa iOS, cümle aralarında uygulamayı uyutabilir.
 - IPA tamamen imzasız bırakılmamalı. AltStore ve SideStore, App Groups bilgisini uygulamanın imzasındaki yetkilerden okuyor; GitHub'da geçici (ad-hoc) imza ile yetkiler hem uygulamaya hem eklentiye gömülmeli.
 - İki araç da uygulama grubunun adının sonuna ekip kimliğini ekliyor. Gerçek ad, uygulamadaki `embedded.mobileprovision` dosyasından okunuyor (`Shared/SigningProfile.swift`).

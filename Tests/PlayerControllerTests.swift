@@ -749,6 +749,17 @@ final class PlayerControllerTests: XCTestCase {
         player.rate = 2
         openReady(player, items("b.mp3"))
         XCTAssertEqual(player.rate, 1.5)
+
+        // Bir kitapta seçilen hız diğer kitapları değiştirmez; onlar standart hızla açılır.
+        settings.values.bookRate = 3
+        player.settingsChanged()
+        XCTAssertEqual(player.rate, 1.5)
+        player.open(items("roman.epub"))
+        XCTAssertEqual(player.rate, 3)
+        XCTAssertFalse(player.hasOwnRate)
+        _ = try openBook(player)
+        XCTAssertEqual(player.rate, 2)
+        XCTAssertTrue(player.hasOwnRate)
         settings.values.sentencePause = 750
         settings.values.bookVoice = "ses"
         player.settingsChanged()
@@ -757,6 +768,58 @@ final class PlayerControllerTests: XCTestCase {
         let reopened = makePlayer(keepingData: true)
         _ = try openBook(reopened)
         XCTAssertEqual(reopened.rate, 2)
+    }
+
+    /// 0.12.0'ın bütün kitaplar için hatırladığı hız, standart hız olur.
+    func testOldBookRateBecomesTheStandard() {
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set(Float(2.5), forKey: "kitap-hizi")
+        _ = makePlayer(keepingData: true)
+        XCTAssertEqual(settings.bookRate, 2.5)
+        settings.values.bookRate = 1
+        _ = makePlayer(keepingData: true)
+        XCTAssertEqual(settings.bookRate, 1)
+    }
+
+    /// Kitabın süresi seçilen hıza göredir; saniyeyle sarmak da gerçek saniye kadar götürür.
+    func testBookTimesFollowTheSpeed() throws {
+        let player = makePlayer()
+        let book = try openBook(player, (1...400).map { "Bu, belgenin \($0) numaralı cümlesidir." }.joined(separator: "\n"))
+        let slow = player.shown(player.duration)
+        XCTAssertEqual(slow, Double(book.length) / player.pace.speed(voice: nil, language: book.language), accuracy: 1)
+        player.rate = 5
+        XCTAssertEqual(player.shown(player.duration), slow / 5, accuracy: 1)
+        XCTAssertEqual(player.timeScale(of: .book, try XCTUnwrap(player.current).fingerprint, book: book), player.timeScale)
+        XCTAssertEqual(player.timeScale(of: .audio, "ses.mp3|1"), 1)
+
+        player.skip(30)
+        XCTAssertEqual(player.shown(player.time), 30, accuracy: 0.01)
+
+        // Cümle aralarındaki bekleme de süreye girer.
+        settings.values.sentencePause = 1000
+        player.settingsChanged()
+        XCTAssertEqual(player.shown(player.duration), slow / 5 + 400, accuracy: 2)
+    }
+
+    func testReadingPaceIsLearned() throws {
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let pace = ReadingPace(defaults: defaults)
+        let start = pace.speed(voice: "ses", language: "tr")
+        XCTAssertEqual(pace.wordsPerMinute(at: 1, voice: "ses", book: nil), 115)
+        // Takılan bir cümle hesabı bozmamalı.
+        pace.learn(characters: 50, seconds: 600, voice: "ses", language: "tr")
+        XCTAssertEqual(pace.speed(voice: "ses", language: "tr"), start)
+        for _ in 0..<200 { pace.learn(characters: 80, seconds: 4, voice: "ses", language: "tr") }
+        XCTAssertEqual(pace.speed(voice: "ses", language: "tr"), 20, accuracy: 0.8)
+        XCTAssertEqual(pace.speed(voice: "başka", language: "tr"), start)
+
+        // Küçük oynamalarda kalan süre zıplamaz.
+        let shown = pace.speed(voice: "ses", language: "tr")
+        pace.learn(characters: 80, seconds: 3.8, voice: "ses", language: "tr")
+        XCTAssertEqual(pace.speed(voice: "ses", language: "tr"), shown)
+        XCTAssertEqual(ReadingPace(defaults: defaults).speed(voice: "ses", language: "tr"), 20, accuracy: 0.8)
     }
 
     func testBookProblems() throws {

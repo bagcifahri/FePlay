@@ -15,7 +15,7 @@ struct AddFilesSheet: View {
         let query = search.trimmingCharacters(in: .whitespaces)
         let hidden = model.hiddenFolders
         let items = model.library.items.filter { item in
-            !known.contains(item.id) && (query.isEmpty || item.title.localizedStandardContains(query))
+            !known.contains(item.id) && (query.isEmpty || item.title.matches(search: query))
                 && !(item.folderID.map(hidden.contains) ?? false)
         }
         NavigationStack {
@@ -51,7 +51,7 @@ struct AddFilesSheet: View {
             if isSelected { selection.removeAll { $0 == item.id } } else { selection.append(item.id) }
         } label: {
             HStack {
-                SavedRow(item: item, positions: model.positions, note: model.library.folder(item.folderID).map { "\($0.name) klasöründe" })
+                SavedRow(item: item, player: model.player, note: model.library.folder(item.folderID).map { "\($0.name) klasöründe" })
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(.tint)

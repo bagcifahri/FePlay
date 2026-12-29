@@ -82,16 +82,16 @@ struct PlayerTools: View {
     private var loopValue: String {
         switch player.loop {
         case .off: ""
-        case let .started(start): "Başlangıç \(TimeText.spoken(start))"
-        case let .on(range): "\(TimeText.spoken(range.lowerBound)) ile \(TimeText.spoken(range.upperBound)) arası"
+        case let .started(start): "Başlangıç \(TimeText.spoken(player.shown(start)))"
+        case let .on(range): "\(TimeText.spoken(player.shown(range.lowerBound))) ile \(TimeText.spoken(player.shown(range.upperBound))) arası"
         }
     }
 
     private var loopText: String? {
         switch player.loop {
         case .off: nil
-        case let .started(start): "Tekrar: \(TimeText.clock(start)) – bitişi seç"
-        case let .on(range): "Tekrar: \(TimeText.clock(range.lowerBound)) – \(TimeText.clock(range.upperBound))"
+        case let .started(start): "Tekrar: \(TimeText.clock(player.shown(start))) – bitişi seç"
+        case let .on(range): "Tekrar: \(TimeText.clock(player.shown(range.lowerBound))) – \(TimeText.clock(player.shown(range.upperBound)))"
         }
     }
 }

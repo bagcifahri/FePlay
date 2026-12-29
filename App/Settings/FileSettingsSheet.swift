@@ -24,7 +24,7 @@ struct FileSettingsButton: View {
 extension View {
     func fileSettingsSheet(_ target: Binding<FileSettingsTarget?>, player: PlayerController) -> some View {
         sheet(item: target) { target in
-            FileSettingsSheet(target: target, general: player.generalSettings, store: player.fileSettings)
+            FileSettingsSheet(target: target, player: player)
                 .accessibilityAction(.magicTap) { player.toggle() }
         }
     }
@@ -32,11 +32,12 @@ extension View {
 
 private struct FileSettingsSheet: View {
     let target: FileSettingsTarget
-    let general: AppSettings
-    let store: FileSettingsStore
+    let player: PlayerController
 
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingReset = false
+
+    private var store: FileSettingsStore { player.fileSettings }
 
     var body: some View {
         NavigationStack {
@@ -51,7 +52,8 @@ private struct FileSettingsSheet: View {
                     .accessibilityElement(children: .combine)
                 }
                 PlaybackSettings(
-                    editor: SettingsEditor(general: general, file: (store, target.id)), kind: target.kind
+                    editor: SettingsEditor(general: player.generalSettings, file: (store, target.id)), pace: player.pace, kind: target.kind,
+                    book: player.current?.fingerprint == target.id ? player.book : nil
                 )
                 Section {
                     Button("Bu Dosyada Genel Ayarlara Dön") { isConfirmingReset = true }

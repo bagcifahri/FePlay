@@ -70,6 +70,7 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 27. "Konum"un üzerinde yukarı veya aşağı kaydır. Her kaydırışta yüzde 5 ilerlemeli ya da geri gitmeli.
 28. "Belgede ara"ya bas, bir söz yaz ve klavyede Ara'ya bas. Bir sonuca çift dokununca kitap oradan sürmeli.
 29. Ayarlar sekmesinde "Kitap okuma" bölümünden okuma sesini ve cümleler arasındaki bekleme süresini değiştir. Ekranı kilitle; okuma sürmeli, kilit ekranındaki düğmeler çalışmalı.
+30. Kitap okunurken "Hız" düğmesinden 5 veya 6 katı seç. Her hızın yanında dakikada kaç kelime okunduğu söylenmeli, kalan süre hıza göre kısalmalı. Başka bir kitap açınca hız, Ayarlar'daki "Standart okuma hızı" olmalı.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

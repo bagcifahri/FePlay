@@ -76,6 +76,7 @@ final class AppModel {
         systemControls = SystemControls(player: player)
         player.onOpen = { [recents] in recents.record($0) }
         player.onDuration = { [recents] in recents.setDuration($1, for: $0) }
+        player.onBook = { [weak self] in self?.repairTitle(of: $0, from: $1) }
         settings.onChange = { [weak self] in self?.applySettings() }
         applySettings()
         TemporaryCopies.removeOld(olderThan: Double(settings.temporaryDays) * 24 * 3600)
@@ -162,7 +163,7 @@ final class AppModel {
             do {
                 items.append(MediaItem(url: try TemporaryCopies.adopt(url)))
             } catch {
-                failure = "\(url.deletingPathExtension().lastPathComponent) açılamadı. \(error.localizedDescription)"
+                failure = "\(url.deletingPathExtension().lastPathComponent.withWholeLetters) açılamadı. \(error.localizedDescription)"
             }
         }
         await present(items)
@@ -222,6 +223,25 @@ final class AppModel {
         library.rename(item.id, to: name)
         guard let renamed = library.items.first(where: { $0.id == item.id }) else { return }
         player.rename(library.url(for: renamed), to: renamed.title)
+    }
+
+    /// Dosya adında kaybolmuş Türkçe harfleri, açılan kitabın yazısına bakarak düzeltir.
+    private func repairTitle(of item: MediaItem, from book: Book) {
+        let saved = library.items.first { library.url(for: $0) == item.url }
+        // Kaydedilen kitabın adına bir kez bakılır; kullanıcının sonradan verdiği ada karışılmaz.
+        if let saved, saved.isTitleChecked == true {
+            if saved.title != item.title { player.rename(item.url, to: saved.title) }
+            return
+        }
+        Task {
+            guard let title = await Task.detached(operation: { BookTitle.repaired(item.title, from: book) }).value else { return }
+            if let saved {
+                guard library.repairTitle(saved.id, to: title) else { return }
+            } else {
+                recents.rename(item, to: title)
+            }
+            player.rename(item.url, to: title)
+        }
     }
 
     func deleteSaved(_ ids: Set<UUID>) {

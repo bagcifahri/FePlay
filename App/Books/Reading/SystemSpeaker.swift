@@ -8,7 +8,15 @@ final class SystemSpeaker: NSObject, Speaking {
         didSet {
             guard isActive != oldValue else { return }
             Self.isReading = isActive
-            if isActive { silence?.play() } else { silence?.pause() }
+            if isActive {
+                // Geçici bir sorun yüzünden bütün gün 4 katta kalınmasın; her oynatmada yeniden denenir.
+                unstretchable = []
+                slowToStretch = []
+                silence?.play()
+            } else {
+                silence?.pause()
+                stretched?.rest()
+            }
         }
     }
 
@@ -17,6 +25,11 @@ final class SystemSpeaker: NSObject, Speaking {
 
     private var synthesizer = AVSpeechSynthesizer()
     private var queue: [(utterance: AVSpeechUtterance, id: Int)] = []
+    private var stretched: StretchedSpeaker?
+    /// Sesi hızlandırılamayan sesler; bunlar 4 kattan hızlı okuyamaz.
+    private var unstretchable: Set<String?> = []
+    /// Hızlandırılacak sesi bir kez gelmeyen sesler; ilk yükleme uzun sürmüş olabilir.
+    private var slowToStretch: Set<String?> = []
     private var lastVoice: (key: [String?], voice: AVSpeechSynthesisVoice?)?
     /// Sessiz bir kayıt okuma boyunca döner. Yalnızca konuşma sesi varken iOS, cümle arasındaki beklemede uygulamayı
     /// uyutabiliyor ve kilit ekranında denetim düğmelerini göstermeyebiliyor.
@@ -41,8 +54,7 @@ final class SystemSpeaker: NSObject, Speaking {
         }
         listen(AVAudioSession.mediaServicesWereResetNotification) { speaker, _ in
             speaker.onEvent?(.interrupted)
-            speaker.synthesizer = AVSpeechSynthesizer()
-            speaker.synthesizer.delegate = speaker
+            speaker.replaceSynthesizer()
             speaker.silence = (try? AVAudioPlayer(data: Self.silentRecording)).map {
                 $0.numberOfLoops = -1
                 return $0
@@ -56,16 +68,55 @@ final class SystemSpeaker: NSObject, Speaking {
         utterance.voice = voice(speech.voice, language: speech.language)
         utterance.rate = SpeechRate.system(speech.rate)
         utterance.volume = speech.volume
+        if speech.rate > SpeechRate.fastest, !unstretchable.contains(speech.voice) {
+            stretchedSpeaker(for: speech.voice).speak(speech, utterance, factor: speech.rate / SpeechRate.fastest)
+            return
+        }
         utterance.preUtteranceDelay = speech.delay
         queue.append((utterance, speech.id))
         synthesizer.speak(utterance)
     }
 
     func stop() {
+        stretched?.stop()
         guard !queue.isEmpty else { return }
         // Önce sıra boşalır: durdurulan cümle için de "bitti" bildirimi gelir, o artık kimseyi ilgilendirmez.
         queue = []
         synthesizer.stopSpeaking(at: .immediate)
+    }
+
+    func reset() {
+        // Hızlandırılacak ses iki kez gelmediyse aynı yol yeniden denenmez, ses motoru doğrudan okur.
+        if let speech = stretched?.unrendered, !slowToStretch.insert(speech.voice).inserted { unstretchable.insert(speech.voice) }
+        stop()
+        synthesizer.stopSpeaking(at: .immediate)
+        replaceSynthesizer()
+        // Başka bir uygulama ses oturumunu haber vermeden kapatmış olabilir. Açmak uzun sürebildiği için arka planda yapılır.
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { try AVAudioSession.sharedInstance().setActive(true) } catch {
+                NSLog("FePlay: ses oturumu yeniden açılamadı: %@", String(describing: error))
+            }
+        }
+        if isActive { silence?.play() }
+    }
+
+    private func replaceSynthesizer() {
+        synthesizer.delegate = nil
+        synthesizer = AVSpeechSynthesizer()
+        synthesizer.delegate = self
+        stretched = nil
+        lastVoice = nil
+    }
+
+    private func stretchedSpeaker(for voice: String?) -> StretchedSpeaker {
+        let speaker = stretched ?? StretchedSpeaker()
+        stretched = speaker
+        speaker.onEvent = { [weak self] in self?.onEvent?($0) }
+        speaker.onFailure = { [weak self] in
+            self?.unstretchable.insert(voice)
+            self?.onEvent?(.stalled)
+        }
+        return speaker
     }
 
     /// Sesleri aramak yavaştır; her cümlede yeniden yapılmaz.

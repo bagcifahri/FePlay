@@ -21,6 +21,8 @@ enum SpeechEvent: Equatable {
     case finished(id: Int)
     /// Arama gibi bir nedenle sistem susturdu.
     case interrupted
+    /// Ses düzeneği durdu; okuma kaldığı yerden yeniden başlatılmalı.
+    case stalled
 }
 
 /// Telefonun ses motoru. Testler yerine sahtesini koyar.
@@ -34,6 +36,8 @@ protocol Speaking: AnyObject {
     func speak(_ speech: Speech)
     /// Hemen susar ve sırayı boşaltır.
     func stop()
+    /// Yanıt vermeyen ses motorunun yerine yenisini kurar.
+    func reset()
 }
 
 /// Okumanın kitaba değil, kullanıcıya bağlı yanı.

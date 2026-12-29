@@ -61,14 +61,15 @@ struct BookPosition: View {
                 }
             }
 
-            let left = player.duration.rounded(.down) - player.time.rounded(.down)
+            let elapsed = player.shown(player.time)
+            let left = player.shown(player.duration).rounded(.down) - elapsed.rounded(.down)
             HStack {
-                Text(TimeText.clock(player.time))
+                Text(TimeText.clock(elapsed))
                 Spacer()
                 Text("-" + TimeText.clock(left))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Geçen süre \(TimeText.spoken(player.time)), kalan süre \(TimeText.spoken(left))")
+            .accessibilityLabel("Geçen süre \(TimeText.spoken(elapsed)), kalan süre \(TimeText.spoken(left))")
             .accessibilityAddTraits(.isStaticText)
 
             if let book = player.book { place(in: book, at: offset, percent: dragged ?? percent) }

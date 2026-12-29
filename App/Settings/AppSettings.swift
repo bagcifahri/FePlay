@@ -83,7 +83,7 @@ struct SettingsValues: Codable, Equatable {
     var previousRestarts = true
     var showsSkipOnLockScreen = true
     var remoteRole = NavigationRole.file
-    /// `nil`: son seçilen hız sürer.
+    /// Yeni açılan ses ve videoların hızı. `nil`: son seçilen hız sürer. Dosyaya özel ayarlarda kitabın hızı da budur.
     var fixedRate: Float?
     /// Hızın yüzde kaç kat arttığı.
     var rateStep = 25
@@ -100,6 +100,8 @@ struct SettingsValues: Codable, Equatable {
     var theme = Theme.system
     var accent = Accent.purple
     var equalizer = EqualizerSettings()
+    /// Kendi hızı seçilmemiş kitapların hızı.
+    var bookRate: Float = 1
     /// Kitapları okuyan sesin kimliği. `nil`: kitabın diline göre en iyisi.
     var bookVoice: String?
     /// Kitapta cümleler arasındaki ek sessizlik, milisaniye.
@@ -154,10 +156,11 @@ final class AppSettings {
 
 extension SettingsValues {
     /// Hız menüsündeki seçenekler. O anki hız listede yoksa eklenir.
-    func rates(including current: Float) -> [Float] {
+    func rates(including current: Float, isBook: Bool = false) -> [Float] {
+        let slow = [50, 75, 100, 125, 150, 175, 200]
         let percents = rateStep == 25
-            ? [50, 75, 100, 125, 150, 175, 200, 250, 300]
-            : Array(stride(from: 50, through: 300, by: max(1, rateStep)))
+            ? slow + (isBook ? [225, 250, 275, 300, 325, 350, 375, 400, 450, 500, 550, 600] : [250, 300])
+            : Array(stride(from: 50, through: isBook ? 600 : 300, by: max(1, rateStep)))
         let rates = percents.map { Float($0) / 100 }
         return rates.contains(current) ? rates : (rates + [current]).sorted()
     }

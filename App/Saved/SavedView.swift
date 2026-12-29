@@ -229,7 +229,7 @@ struct SavedList: View {
     @ViewBuilder
     private func row(_ item: SavedItem, in files: [SavedItem]) -> some View {
         let label = SavedRow(
-            item: item, positions: model.positions, note: folderNote(item),
+            item: item, player: model.player, note: folderNote(item),
             hasOwnSettings: model.fileSettings.hasOwn(item.fingerprint)
         )
         if isEditing {

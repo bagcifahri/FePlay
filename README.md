@@ -26,7 +26,7 @@ Mac gerekmez. `main` dalına gönderilen her değişiklikte `.github/workflows/b
 
 ## Kitap okuma
 
-PDF, EPUB, DOCX, DOC, ODT, RTF, FB2, HTML, Markdown ve düz metin okunur (`App/Books`). Belgeler ek bir kitaplık olmadan, uygulamanın kendi okuyucularıyla açılır; sesi iOS'un `AVSpeechSynthesizer`'ı verir. Parolalı, kopya korumalı (DRM) ve yalnızca resimden oluşan (taranmış) belgeler okunamaz.
+PDF, EPUB, DOCX, DOC, ODT, RTF, FB2, HTML, Markdown ve düz metin okunur (`App/Books`). Belgeler ek bir kitaplık olmadan, uygulamanın kendi okuyucularıyla açılır; sesi iOS'un `AVSpeechSynthesizer`'ı verir. Hız 0,5–6 kattır; 4 kattan hızlısında üretilen ses ayrıca hızlandırılır. Parolalı, kopya korumalı (DRM) ve yalnızca resimden oluşan (taranmış) belgeler okunamaz.
 
 ## Kullanılan kitaplık
 

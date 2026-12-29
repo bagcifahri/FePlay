@@ -14,7 +14,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                PlaybackSettings(editor: SettingsEditor(general: settings))
+                PlaybackSettings(editor: SettingsEditor(general: settings), pace: model.player.pace)
                 Section {
                     ChoiceRow(title: "Tema", selection: $settings.values.theme, options: Theme.allCases, label: \.title)
                     ChoiceRow(

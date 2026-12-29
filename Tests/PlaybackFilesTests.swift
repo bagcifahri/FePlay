@@ -100,6 +100,11 @@ final class PlaybackFilesTests: XCTestCase {
         XCTAssertNil(FileProgress(nil, duration: nil))
         XCTAssertNil(FileProgress(entry(50, nil), duration: 0))
         XCTAssertNotNil(FileProgress(nil, duration: 0.2))
+        // Kitabın süresi okuma hızına göre değişir, yüzdesi değişmez.
+        let fast = try XCTUnwrap(FileProgress(entry(100, nil), duration: 400, scale: 0.5))
+        XCTAssertEqual(fast.position, 50)
+        XCTAssertEqual(fast.duration, 200)
+        XCTAssertEqual(fast.percent, 25)
     }
 
     func testReadsContent() async throws {
@@ -140,5 +145,7 @@ final class PlaybackFilesTests: XCTestCase {
         XCTAssertEqual(TimeText.clock(-3), "0:00")
         XCTAssertEqual(TimeText.clock(.nan), "0:00")
         XCTAssertEqual(RateText.short(1), "1x")
+        XCTAssertEqual(RateText.short(3, wordsPerMinute: 350), "3x · 350 kelime/dk")
+        XCTAssertEqual(RateText.spoken(3, wordsPerMinute: 350), "3 kat, dakikada 350 kelime")
     }
 }

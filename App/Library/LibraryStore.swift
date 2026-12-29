@@ -11,6 +11,8 @@ struct SavedItem: Codable, Identifiable, Equatable, Sendable {
     /// Kullanıcının gördüğü ve değiştirebildiği ad.
     var title: String
     var duration: Double?
+    /// Kitabın adında kaybolmuş Türkçe harf olup olmadığına bakıldı mı?
+    var isTitleChecked: Bool?
     /// `nil` ise dosya ana listededir.
     var folderID: UUID?
 
@@ -19,12 +21,17 @@ struct SavedItem: Codable, Identifiable, Equatable, Sendable {
         self.fileName = fileName
         self.size = size
         self.addedAt = addedAt
-        self.title = title ?? (fileName as NSString).deletingPathExtension
+        self.title = (title ?? (fileName as NSString).deletingPathExtension).withWholeLetters
         self.duration = duration
     }
 
     var kind: MediaItem.Kind { MediaItem.Kind(fileExtension: (fileName as NSString).pathExtension) }
     var fingerprint: String { MediaItem.fingerprint(fileName: fileName, size: size) }
+    /// Dosyanın adıyla duran, Türkçe harfi olmayan ve daha bakılmamış kitap.
+    var needsTitleCheck: Bool {
+        kind == .book && isTitleChecked != true && title == originalTitle && BookTitle.needsRepair(title)
+    }
+    var originalTitle: String { (fileName as NSString).deletingPathExtension }
 }
 
 struct SavedFolder: Codable, Identifiable, Equatable, Sendable {
@@ -146,7 +153,7 @@ final class LibraryStore {
         let matches = items.filter { item in
             if query.isEmpty { return item.folderID == folderID }
             if let id = item.folderID, hidden.contains(id) { return false }
-            return (folderID == nil || item.folderID == folderID) && item.title.localizedStandardContains(query)
+            return (folderID == nil || item.folderID == folderID) && item.title.matches(search: query)
         }
         let visible = switch sort {
         case .manual: matches
@@ -191,7 +198,7 @@ final class LibraryStore {
                 try files.add(copying: item.url, id: id)
             }.value
             var saved = SavedItem(id: id, fileName: item.url.lastPathComponent, size: size, title: item.title, duration: duration)
-            if duration == nil, !quietly { saved.duration = await Self.duration(of: url(for: saved)) }
+            if duration == nil, !quietly { saved = await Self.inspected(saved, at: url(for: saved)) }
             items.append(saved)
             different.remove(item.url)
             persist()
@@ -203,23 +210,46 @@ final class LibraryStore {
         }
     }
 
-    /// Süresi bilinmeyen dosyaları tamamlar.
+    /// Süresi bilinmeyen dosyaları ve adına bakılmamış kitapları tamamlar.
     func loadMissingDurations() async {
         var didChange = false
-        for item in items where item.duration == nil {
-            guard
-                let duration = await Self.duration(of: url(for: item)),
-                let index = items.firstIndex(where: { $0.id == item.id })
-            else { continue }
-            items[index].duration = duration
+        for item in items where item.duration == nil || item.needsTitleCheck {
+            let inspected = await Self.inspected(item, at: url(for: item))
+            guard inspected != item, let index = items.firstIndex(where: { $0.id == item.id }) else { continue }
+            items[index].duration = inspected.duration
+            items[index].isTitleChecked = inspected.isTitleChecked
+            // Bu sırada kullanıcı adı değiştirmiş olabilir.
+            if items[index].title == item.title { items[index].title = inspected.title }
             didChange = true
         }
         if didChange { persist() }
     }
 
-    private static func duration(of url: URL) async -> Double? {
-        let duration = await MediaProbe.duration(of: url)
-        return duration == 0 ? nil : duration
+    /// Dosyanın içinden öğrenilenlerle: süresi, kitapsa düzeltilmiş adı.
+    private static func inspected(_ item: SavedItem, at url: URL) async -> SavedItem {
+        var item = item
+        guard item.kind == .book else {
+            let duration = await MediaProbe.duration(of: url)
+            if let duration, duration > 0 { item.duration = duration }
+            return item
+        }
+        guard let book = try? await BookReader.read(url) else { return item }
+        item.duration = book.duration
+        if item.needsTitleCheck {
+            let title = item.title
+            item.title = await Task.detached { BookTitle.repaired(title, from: book) }.value ?? title
+            item.isTitleChecked = true
+        }
+        return item
+    }
+
+    /// Kullanıcının kendi verdiği ada dokunmaz; o zaman `false` döner.
+    func repairTitle(_ id: UUID, to title: String) -> Bool {
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].needsTitleCheck else { return false }
+        items[index].title = title
+        items[index].isTitleChecked = true
+        persist()
+        return true
     }
 
     // MARK: Düzenleme
@@ -387,7 +417,7 @@ final class LibraryStore {
                 guard let index = items.firstIndex(where: { $0.id == id }) else { continue }
                 ids[item.id] = id
                 var existing = items[index]
-                if let title, existing.title == Self.originalTitle(existing) { existing.title = title }
+                if let title, existing.title == existing.originalTitle { existing.title = title }
                 if existing.folderID == nil { existing.folderID = folderID }
                 if existing != items[index] { items[index] = existing }
                 continue
@@ -428,8 +458,6 @@ final class LibraryStore {
         }.value
     }
 
-    private static func originalTitle(_ item: SavedItem) -> String { (item.fileName as NSString).deletingPathExtension }
-
     // MARK: Disk
 
     private func load() {
@@ -440,7 +468,11 @@ final class LibraryStore {
         if FileManager.default.fileExists(atPath: listFile.path(percentEncoded: false)) {
             do {
                 let contents = try JSONDecoder().decode(Contents.self, from: Data(contentsOf: listFile))
-                items = contents.items
+                items = contents.items.map { item in
+                    var item = item
+                    item.title = item.title.withWholeLetters
+                    return item
+                }
                 folders = contents.folders
             } catch {
                 // Okunamayan liste atılmaz, kenara konur. Dosyalar aşağıda diskten yeniden bulunur.
