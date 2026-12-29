@@ -24,6 +24,7 @@ struct SettingsView: View {
                 } header: { header("Görünüm") }
                 StorageSection(model: model)
                 BackupSection(manager: model.backup) { await model.authorizeBackup() }
+                VoiceDreamSection(importer: model.voiceDream)
                 Section {
                     Button("Varsayılan Ayarlara Dön") { isConfirmingReset = true }
                         .disabled(settings.values == SettingsValues())

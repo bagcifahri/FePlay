@@ -31,6 +31,8 @@ enum PlaybackEvent: Equatable {
     case rejected(String)
     /// Oynatma, kullanıcının düzeltebileceği bir nedenle durdu.
     case problem(String)
+    /// Oynatma sürüyor, ama kullanıcının bilmesi gereken bir şey var.
+    case notice(String)
     /// Kitapta bu kadar harf okundu. `seconds`, 1 kat hızda süreceği zamandır.
     case read(characters: Int, seconds: Double)
 }

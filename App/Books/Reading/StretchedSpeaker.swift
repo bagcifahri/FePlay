@@ -7,14 +7,15 @@ import AVFoundation
 @MainActor
 final class StretchedSpeaker: NSObject {
     var onEvent: ((SpeechEvent) -> Void)?
-    /// Ses üretilemedi ya da çalınamadı.
-    var onFailure: (() -> Void)?
+    /// Ses üretilemedi ya da çalınamadı; nedeniyle birlikte.
+    var onFailure: ((String) -> Void)?
 
     private struct Piece {
         let speech: Speech
         let utterance: AVSpeechUtterance
         let factor: Float
-        var isRendering = false
+        /// Sesi üretilirken dolar.
+        var recording: Recording?
         /// Ses hazır olunca kurulur. Kaydın başında cümleden önceki sessizlik de vardır.
         var player: AVAudioPlayer?
         var isStarted = false
@@ -24,9 +25,18 @@ final class StretchedSpeaker: NSObject {
     private let synthesizer = AVSpeechSynthesizer()
     private var ticker: Task<Void, Never>?
     private var lastWord: SpeechEvent?
+    /// Sesi gerçekten ilerleyen son cümle.
+    private var heardID: Int?
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
 
     /// `utterance` en yüksek hızda hazırlanmıştır; üzerine `factor` kat hızlandırılır. `AVAudioPlayer` en çok 2 kata çıkar.
     func speak(_ speech: Speech, _ utterance: AVSpeechUtterance, factor: Float) {
+        // Kısık ses, boş kayıt sanılmasın; düzeyi çalar ayarlar.
+        utterance.volume = 1
         pieces.append(Piece(speech: speech, utterance: utterance, factor: factor))
         renderNext()
     }
@@ -42,32 +52,52 @@ final class StretchedSpeaker: NSObject {
         for player in players { player.stop() }
     }
 
-    /// Sesi hâlâ üretilemeyen, sırası gelmiş cümle.
-    var unrendered: Speech? { pieces.first.flatMap { $0.player == nil ? $0.speech : nil } }
+    /// Sırası geldiği hâlde sesi çıkmayan cümlenin nesi olduğu; sorun yoksa `nil`.
+    /// `isLoading`: ses motorundan daha hiçbir şey gelmedi.
+    var trouble: (voice: String?, reason: String, isLoading: Bool)? {
+        guard let piece = pieces.first, piece.speech.id != heardID else { return nil }
+        let reason = piece.player == nil ? "Ses hazırlanamadı (\(piece.recording?.summary ?? "başlamadı"))." : "Hazırlanan ses çalınmadı."
+        return (piece.speech.voice, reason, piece.player == nil && (piece.recording?.count ?? 0) == 0)
+    }
+
+    /// Şu an hazırlanan cümlenin gelen parçaları.
+    var preparedParts: Int { pieces.lazy.compactMap(\.recording).first?.count ?? 0 }
 
     // MARK: Üretme
 
     private func renderNext() {
         guard
-            !pieces.contains(where: \.isRendering), let index = pieces.firstIndex(where: { $0.player == nil })
+            !pieces.contains(where: { $0.recording != nil }), let index = pieces.firstIndex(where: { $0.player == nil })
         else { return }
-        pieces[index].isRendering = true
         let id = pieces[index].speech.id
         let recording = Recording()
+        pieces[index].recording = recording
         synthesizer.write(pieces[index].utterance) { @Sendable [weak self] buffer in
             guard recording.add(buffer) else { return }
             DispatchQueue.main.async { self?.rendered(id, recording) }
         }
     }
 
+    /// Bazı sesler kaydın bittiğini parçalarla bildirmez; o zaman ses motorunun "bitti" demesi beklenir.
+    private func finishedRendering(_ utterance: AVSpeechUtterance) {
+        guard let piece = pieces.first(where: { $0.utterance === utterance }), let recording = piece.recording else { return }
+        let id = piece.speech.id
+        Task {
+            // Son parçalar bu bildirimden sonra gelebilir.
+            try? await Task.sleep(for: .milliseconds(200))
+            if recording.finish() { rendered(id, recording) }
+        }
+    }
+
     private func rendered(_ id: Int, _ recording: Recording) {
         guard let index = pieces.firstIndex(where: { $0.speech.id == id }) else { return }
-        pieces[index].isRendering = false
-        let factor = pieces[index].factor
-        guard
-            let sound = recording.wave(afterSilence: pieces[index].speech.delay * Double(factor)),
-            let player = try? AVAudioPlayer(data: sound)
-        else { return fail() }
+        pieces[index].recording = nil
+        let (speech, factor) = (pieces[index].speech, pieces[index].factor)
+        guard let sound = recording.wave(afterSilence: speech.delay * Double(factor)) else {
+            return fail("Ses boş geldi (\(recording.summary)).")
+        }
+        guard let player = try? AVAudioPlayer(data: sound) else { return fail("Ses açılamadı (\(recording.summary)).") }
+        player.volume = speech.volume
         player.enableRate = true
         player.rate = factor
         player.delegate = self
@@ -77,10 +107,9 @@ final class StretchedSpeaker: NSObject {
         renderNext()
     }
 
-    private func fail() {
-        NSLog("FePlay: hızlı okuma başlatılamadı")
+    private func fail(_ reason: String) {
         stop()
-        onFailure?()
+        onFailure?(reason)
     }
 
     // MARK: Çalma
@@ -90,7 +119,7 @@ final class StretchedSpeaker: NSObject {
         // Bittiği daha bildirilmemiş bir ses baştan çalınmasın diye çalıp çalmadığına değil, başlatılıp başlatılmadığına bakılır.
         guard let first = pieces.first, let player = first.player, !first.isStarted else { return }
         pieces[0].isStarted = true
-        guard player.play() else { return fail() }
+        guard player.play() else { return fail("Ses çalmaya başlamadı.") }
         guard ticker == nil else { return }
         ticker = Task { [weak self] in
             while !Task.isCancelled {
@@ -103,7 +132,7 @@ final class StretchedSpeaker: NSObject {
     private func played(_ player: AVAudioPlayer, successfully: Bool) {
         // Durdurulan okumadan geç gelen bildirim kimseyi ilgilendirmez.
         guard let first = pieces.first, first.player === player else { return }
-        guard successfully else { return fail() }
+        guard successfully else { return fail("Ses çalınırken bozuldu.") }
         pieces.removeFirst()
         if pieces.isEmpty {
             ticker?.cancel()
@@ -119,6 +148,7 @@ final class StretchedSpeaker: NSObject {
         guard let piece = pieces.first, let player = piece.player, player.isPlaying, player.currentTime > 0 else { return }
         let silence = piece.speech.delay * Double(piece.factor)
         let elapsed = player.currentTime - silence
+        heardID = piece.speech.id
         guard elapsed >= 0 else { return }
         let text = piece.speech.text as NSString
         let place = min(text.length, Int(elapsed / max(0.01, player.duration - silence) * Double(text.length)))
@@ -127,6 +157,13 @@ final class StretchedSpeaker: NSObject {
         guard word != lastWord else { return }
         lastWord = word
         onEvent?(word)
+    }
+}
+
+extension StretchedSpeaker: AVSpeechSynthesizerDelegate {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        nonisolated(unsafe) let utterance = utterance
+        DispatchQueue.main.async { self.finishedRendering(utterance) }
     }
 }
 
@@ -143,44 +180,68 @@ extension StretchedSpeaker: AVAudioPlayerDelegate {
 }
 
 /// Ses motorunun parça parça verdiği ses. Parçalar başka bir iş parçacığında gelebilir.
-private final class Recording: @unchecked Sendable {
+final class Recording: @unchecked Sendable {
     private let lock = NSLock()
-    private var buffers: [AVAudioPCMBuffer] = []
+    private var samples: [Int16] = []
+    private var rate = 22050.0
+    private var converter: AVAudioConverter?
     private var isComplete = false
+    private var parts = 0
+    private var peak: UInt16 = 0
 
-    /// Cümle tamamlandıysa bir kez `true` döner. Sonu, boş bir parça bildirir.
+    var count: Int { lock.withLock { parts } }
+    /// Sorun bildirirken yazılır.
+    var summary: String {
+        lock.withLock { "parça \(parts), uzunluk \(samples.count), ses \(peak), \(isComplete ? "bitti" : "bitmedi")" }
+    }
+
+    /// Cümle tamamlandıysa bir kez `true` döner. Sonu, sesine göre boş ya da tek örneklik bir parça bildirir.
     func add(_ buffer: AVAudioBuffer) -> Bool {
         lock.withLock {
+            parts += 1
             guard !isComplete, let buffer = buffer as? AVAudioPCMBuffer else { return false }
-            guard buffer.frameLength == 0 else {
-                buffers.append(buffer)
+            guard buffer.frameLength <= 1 else {
+                // Ses motoru parçanın belleğini yeniden kullanabilir; içindeki hemen alınır.
+                append(buffer)
                 return false
             }
+            guard !samples.isEmpty else { return false }
             isComplete = true
             return true
         }
     }
 
-    /// Bütün parçalar tek kayıtta, başında sessizlikle. Hiç ses yoksa `nil`.
+    /// Sonu bildirilmemişse kaydı burada bitirir ve `true` döner.
+    func finish() -> Bool {
+        lock.withLock {
+            guard !isComplete else { return false }
+            isComplete = true
+            return true
+        }
+    }
+
+    private func append(_ buffer: AVAudioPCMBuffer) {
+        if converter == nil {
+            rate = buffer.format.sampleRate
+            converter = AVAudioFormat(
+                commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true
+            ).flatMap { AVAudioConverter(from: buffer.format, to: $0) }
+        }
+        guard
+            let converter, converter.inputFormat == buffer.format,
+            let part = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: buffer.frameLength),
+            (try? converter.convert(to: part, from: buffer)) != nil, let input = part.int16ChannelData
+        else { return }
+        let new = UnsafeBufferPointer(start: input[0], count: Int(part.frameLength))
+        peak = max(peak, new.lazy.map(\.magnitude).max() ?? 0)
+        samples.append(contentsOf: new)
+    }
+
+    /// Bütün parçalar tek kayıtta, başında sessizlikle. Hiç ses yoksa ya da ses duyulmayacak kadar boşsa `nil`.
     func wave(afterSilence seconds: Double) -> Data? {
         lock.withLock {
-            guard
-                let source = buffers.first?.format,
-                let format = AVAudioFormat(
-                    commonFormat: .pcmFormatInt16, sampleRate: source.sampleRate, channels: 1, interleaved: true
-                ),
-                let converter = AVAudioConverter(from: source, to: format)
-            else { return nil }
-            let silence = Int(seconds * format.sampleRate)
-            var samples = [Int16](repeating: 0, count: silence)
-            for buffer in buffers where buffer.format == source {
-                guard
-                    let part = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: buffer.frameLength),
-                    (try? converter.convert(to: part, from: buffer)) != nil, let input = part.int16ChannelData
-                else { return nil }
-                samples.append(contentsOf: UnsafeBufferPointer(start: input[0], count: Int(part.frameLength)))
-            }
-            return samples.count > silence ? Wave.data(samples, rate: Int(format.sampleRate)) : nil
+            guard !samples.isEmpty, peak > 30 else { return nil }
+            return Wave.data([Int16](repeating: 0, count: Int(seconds * rate)) + samples, rate: Int(rate))
         }
     }
 }

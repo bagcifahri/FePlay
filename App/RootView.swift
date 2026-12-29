@@ -18,6 +18,12 @@ struct RootView: View {
             Tab("Listeler", systemImage: "music.note.list", value: Screen.playlists) { PlaylistsView(model: model) }
             Tab("Ayarlar", systemImage: "gearshape", value: Screen.settings) { SettingsView(model: model) }
         }
+        // Aktarım uzun sürebilir; bittiğinde kullanıcı başka bir sekmede olabilir.
+        .alert(model.voiceDream.message?.title ?? "", isPresented: isShowingImport) {
+            Button("Tamam") {}
+        } message: {
+            Text(model.voiceDream.message?.detail ?? "")
+        }
         .accessibilityAction(.magicTap) { model.player.toggle() }
         .fullScreenCover(isPresented: Bindable(model.player).isPresented) {
             PlayerView(player: model.player, library: model.library, onDelete: { model.deleteFromPlayer($0) })
@@ -39,6 +45,13 @@ struct RootView: View {
         // En dışta: oynatıcıdan açılan pencereler de aynı rengi alır.
         .tint(model.settings.accent.color)
         .environment(\.accent, model.settings.accent.color)
+    }
+
+    private var isShowingImport: Binding<Bool> {
+        Binding(
+            get: { model.voiceDream.message != nil && !model.player.isPresented },
+            set: { if !$0 { model.voiceDream.message = nil } }
+        )
     }
 }
 

@@ -180,6 +180,7 @@ Sırası isteğine göre belirlenir:
 - 0.11.0'da: Dosya satırlarında boyut yerine kalınan yer, toplam süre ve yüzde; eylemlerde "Dosya Bilgisi"; oynatıcıda "Sil"
 - 0.12.0'da: Kitap okuma: PDF, EPUB, Word, metin ve benzeri belgeler telefonun sesleriyle okunur
 - 0.13.0'da: Kitapta 6 kata kadar hız ve dakikada okunan kelime; gerçek okuma hızına göre kalan süre; standart okuma hızı ve kitaba özel hız; dosya adında kaybolmuş Türkçe harflerin düzeltilmesi; Türkçe harfleri tanıyan arama; takılan ses motorunun yeniden başlatılması
+- 0.14.0'da: Voice Dream'deki kitapların kaldığın yerlerle aktarılması; 4 kattan hızlı okuyamayan seste okumanın 4 katla sürmesi ve nedeninin söylenmesi
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 
@@ -234,7 +235,8 @@ Sırası isteğine göre belirlenir:
 ## 11. Teknik notlar
 
 - Kitapta konumlar sabit bir okuma hızına göre saniyeyle saklanır (`Book.charactersPerSecond`). Bu sayı değiştirilmemeli; değişirse eski yer işaretleri ve kalınan yerler kayar. Ekranda gösterilen süre bunun `PlayerController.timeScale` ile çarpılmış hâlidir; seçilen hıza, cümle aralarındaki beklemeye ve sesin okudukça ölçülen gerçek hızına (`ReadingPace`) uyar.
-- iOS'un ses motoru en çok 4 kat hızla okur. Daha hızlısında cümlenin sesi önce ürettirilir, sonra perdesi korunarak hızlandırılır (`StretchedSpeaker`). Bir ses buna uygun değilse 4 katta kalır.
+- iOS'un ses motoru en çok 4 kat hızla okur. Daha hızlısında cümlenin sesi önce ürettirilir, sonra perdesi korunarak hızlandırılır (`StretchedSpeaker`). Bir ses buna uygun değilse 4 katta kalır ve nedeni ekranda söylenir.
+- Voice Dream'de yerler, kitabın düz yazısındaki (`AbsoluteText.txt`) harf sırasıdır. FePlay aynı kitabın yazısını biraz farklı çıkardığı için yer, çevresindeki sözler aranarak bulunur (`TextAlignment`).
 - iOS'un ses motoru bazen hata vermeden susar. `BookEngine` ses gelmediğini fark edince motoru yeniler ve kalınan sözcükten sürdürür; üç denemede de olmazsa durup söyler.
 - Kitap okunurken sessiz bir kayıt da döner (`SystemSpeaker`); yoksa iOS, cümle aralarında uygulamayı uyutabilir.
 - IPA tamamen imzasız bırakılmamalı. AltStore ve SideStore, App Groups bilgisini uygulamanın imzasındaki yetkilerden okuyor; GitHub'da geçici (ad-hoc) imza ile yetkiler hem uygulamaya hem eklentiye gömülmeli.

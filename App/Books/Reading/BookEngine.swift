@@ -60,6 +60,7 @@ final class BookEngine: PlaybackEngine {
     private let patience: Double
     private var watchdog: Task<Void, Never>?
     private var lastSign = Date.now
+    private var lastParts = 0
     /// Ses gelene kadar üst üste kaç kez yeniden başlatıldığı.
     private var stalls = 0
     /// Bazı sesler hangi sözcükte olduklarını bildirmez; onlarda cümlenin bitmesi beklenir.
@@ -198,6 +199,8 @@ final class BookEngine: PlaybackEngine {
         switch event {
         case .interrupted: pause()
         case .stalled: if isPlaying { recover() }
+        case let .limited(reason):
+            onEvent?(.notice("Bu ses 4 kattan hızlı okuyamadı, okuma 4 katla sürüyor. Nedeni: \(reason)"))
         case let .word(id, location):
             guard let book, let index = queue.firstIndex(where: { $0.id == id }) else { return }
             queue.removeFirst(index)
@@ -245,6 +248,8 @@ final class BookEngine: PlaybackEngine {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(patience / 4))
                 guard !Task.isCancelled, let self else { return }
+                let parts = self.speaker.preparedParts
+                if parts != self.lastParts { (self.lastParts, self.lastSign) = (parts, .now) }
                 if self.isStalled { self.recover() }
             }
         }
@@ -281,7 +286,11 @@ final class BookEngine: PlaybackEngine {
         if !isSkipped {
             stalls = 0
             if !hasHeardWord { reportsWords = false }
-            if isTimed { onEvent?(.read(characters: piece.length, seconds: elapsed * Double(rate))) }
+            if isTimed {
+                // Seçilen hıza çıkamayan ses 4 katla okur.
+                let real = speaker.isLimited ? min(rate, SpeechRate.fastest) : rate
+                onEvent?(.read(characters: piece.length, seconds: elapsed * Double(real)))
+            }
         }
         pieceStartedAt = .now
         hasHeardWord = false

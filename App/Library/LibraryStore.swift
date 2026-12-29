@@ -499,7 +499,7 @@ final class LibraryStore {
     }
 
     /// Paylaşırken dosya adı da olacağı için uzunluğu sınırlıdır.
-    static func cleaned(_ name: String) -> String? {
+    nonisolated static func cleaned(_ name: String) -> String? {
         var name = name.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         while name.utf8.count > 200 { name.removeLast() }
         return name.isEmpty ? nil : name

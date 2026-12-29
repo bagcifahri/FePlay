@@ -152,6 +152,8 @@ final class BookTests: XCTestCase {
 final class FakeSpeaker: Speaking {
     var onEvent: ((SpeechEvent) -> Void)?
     var isActive = false
+    var isLimited = false
+    var preparedParts = 0
     private(set) var queue: [Speech] = []
     private(set) var stops = 0
     private(set) var resets = 0
@@ -312,6 +314,36 @@ final class BookEngineTests: XCTestCase {
         engine.pause()
     }
 
+    /// Uzun cümlenin sesi hazırlanırken gelen parçalar da yaşam belirtisidir.
+    func testSlowPreparationIsNotAStall() async throws {
+        let (engine, _) = try await makeEngine(patience: 0.4)
+        engine.play()
+        for _ in 0..<20 {
+            speaker.preparedParts += 1
+            try await Task.sleep(for: .milliseconds(60))
+        }
+        XCTAssertEqual(speaker.resets, 0)
+        for _ in 0..<100 where speaker.resets == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(speaker.resets, 1, "parçalar kesilince takılmış sayılır")
+        engine.pause()
+    }
+
+    /// 4 kattan hızlı okuyamayan ses susmaz; 4 katla sürer ve nedenini söyler.
+    func testVoiceThatCannotReadFasterContinues() async throws {
+        let (engine, _) = try await makeEngine()
+        engine.rate = 6
+        engine.play()
+        speaker.isLimited = true
+        speaker.onEvent?(.limited(reason: "Ses boş geldi."))
+        speaker.onEvent?(.stalled)
+        XCTAssertTrue(events.contains { if case let .notice(text) = $0 { text.contains("Ses boş geldi.") } else { false } })
+        XCTAssertFalse(events.contains(.playing(false)))
+        XCTAssertFalse(hasProblem)
+        for _ in 0..<100 where speaker.queue.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(speaker.queue.isEmpty)
+        engine.pause()
+    }
+
     /// Sözcükleri bildirmeyen bir ses, uzun cümlenin ortasında kesilmemeli.
     func testVoiceWithoutWordsIsNotInterrupted() async throws {
         let (engine, _) = try await makeEngine(patience: 0.2)
@@ -346,6 +378,42 @@ final class BookEngineTests: XCTestCase {
         engine.load(file, startAt: 0)
         for _ in 0..<200 where events.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertEqual(events, [.rejected("Bu belgede okunacak yazı yok.")])
+    }
+
+    /// Sesler kaydın bittiğini farklı bildirir: boş parça, tek örneklik parça ya da hiçbir şey.
+    func testRecordingsEndInDifferentWays() throws {
+        func buffer(_ type: AVAudioCommonFormat, _ count: AVAudioFrameCount) throws -> AVAudioPCMBuffer {
+            let format = try XCTUnwrap(AVAudioFormat(commonFormat: type, sampleRate: 22050, channels: 1, interleaved: false))
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: max(1, count)))
+            buffer.frameLength = count
+            for index in 0..<Int(count) {
+                buffer.floatChannelData?[0][index] = 0.5
+                buffer.int16ChannelData?[0][index] = 16384
+            }
+            return buffer
+        }
+        for type in [AVAudioCommonFormat.pcmFormatFloat32, .pcmFormatInt16] {
+            for end in [AVAudioFrameCount(0), 1, nil] {
+                let recording = Recording()
+                XCTAssertFalse(recording.add(try buffer(type, 0)), "ses gelmeden bitmiş sayılmaz")
+                let part = try buffer(type, 1000)
+                XCTAssertFalse(recording.add(part))
+                // Ses motoru aynı belleği yeniden kullanır.
+                part.floatChannelData?[0][0] = 0
+                part.int16ChannelData?[0][0] = 0
+                XCTAssertFalse(recording.add(try buffer(type, 500)))
+                if let end { XCTAssertTrue(recording.add(try buffer(type, end))) } else { XCTAssertTrue(recording.finish()) }
+                XCTAssertFalse(recording.finish(), "bir kez biter")
+                let wave = try XCTUnwrap(recording.wave(afterSilence: 0.1))
+                XCTAssertEqual(wave.count, 44 + (2205 + 1500) * 2)
+                let sample = wave.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 44 + 2205 * 2, as: Int16.self) }
+                XCTAssertEqual(Double(sample), 16384, accuracy: 2)
+                XCTAssertEqual(try AVAudioPlayer(data: wave).duration, 3705 / 22050, accuracy: 0.001)
+            }
+        }
+        let empty = Recording()
+        XCTAssertTrue(empty.finish())
+        XCTAssertNil(empty.wave(afterSilence: 1))
     }
 
     /// Telefonun gerçek ses motoruyla.
@@ -395,6 +463,7 @@ final class BookEngineTests: XCTestCase {
         let read = events.compactMap { event -> (Int, Double)? in if case let .read(characters, seconds) = event { (characters, seconds) } else { nil } }
         let speed = Double(read.reduce(0) { $0 + $1.0 }) / read.reduce(0) { $0 + $1.1 }
         print("FePlay hızlı okuma: 1 katta saniyede \(speed) harf, \(read.count) cümle")
+        XCTAssertFalse(events.contains { if case .notice = $0 { true } else { false } }, "\(events)")
         XCTAssertGreaterThan(speed, 11, "4 katta kalmış")
         let times = events.compactMap { if case let .time(time) = $0 { time } else { nil } }
         XCTAssertEqual(times, times.sorted())

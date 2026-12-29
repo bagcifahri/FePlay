@@ -17,6 +17,7 @@ final class AppModel {
     let playlists: PlaylistStore
     let lock = ContentLock()
     let backup: BackupManager
+    let voiceDream: VoiceDreamImporter
     let photos: PhotoImporter
     let player: PlayerController
     /// Kullanıcıya gösterilecek hata.
@@ -63,7 +64,9 @@ final class AppModel {
             settings: settings, fileSettings: fileSettings, library: library, playlists: playlists, bookmarks: bookmarks,
             positions: positions
         )
+        voiceDream = VoiceDreamImporter(library: library, bookmarks: bookmarks, positions: positions)
         Backup.removeLeftovers()
+        VoiceDreamLibrary.removeLeftovers()
         photos = PhotoImporter()
         let player = PlayerController(
             engine: MediaEngine(), session: AudioSessionCoordinator(), settings: settings,

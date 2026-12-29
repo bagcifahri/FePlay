@@ -577,6 +577,7 @@ final class PlayerController {
         case let .problem(message):
             wantsPlayback = false
             problem = message
+        case let .notice(message): problem = message
         case let .read(characters, seconds):
             pace.learn(characters: characters, seconds: seconds, voice: settings.bookVoice, language: book?.language)
         }

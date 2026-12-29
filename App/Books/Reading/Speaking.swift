@@ -23,6 +23,8 @@ enum SpeechEvent: Equatable {
     case interrupted
     /// Ses düzeneği durdu; okuma kaldığı yerden yeniden başlatılmalı.
     case stalled
+    /// Ses 4 kattan hızlı okuyamadı; bundan sonra 4 katla okur.
+    case limited(reason: String)
 }
 
 /// Telefonun ses motoru. Testler yerine sahtesini koyar.
@@ -31,6 +33,10 @@ protocol Speaking: AnyObject {
     var onEvent: ((SpeechEvent) -> Void)? { get set }
     /// Okuma sürüyor mu? Sürerken cümle aralarındaki sessizlikte de uygulama uyutulmaz.
     var isActive: Bool { get set }
+    /// Ses, istenen hıza çıkamadığı için `SpeechRate.fastest` ile mi okuyor?
+    var isLimited: Bool { get }
+    /// Hazırlanan sesin şimdiye dek gelen parça sayısı; değişiyorsa ses motoru takılmamıştır.
+    var preparedParts: Int { get }
 
     /// Sıraya ekler; öncekiler bitince okunur.
     func speak(_ speech: Speech)

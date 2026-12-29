@@ -186,4 +186,21 @@ final class SettingsUITests: AppTestCase {
         capture("yedek-yeri-secme")
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
+
+    /// Aktarma, klasörün nerede olduğunu söyledikten sonra klasör seçtirir.
+    func testVoiceDreamImportExplainsWhereToLook() throws {
+        let app = launch("--ornek-kayitlar")
+        openSettings(in: app)
+        let button = app.buttons["Voice Dream'den Kitap Aktar"]
+        for _ in 0..<16 where !(button.exists && button.isHittable) { app.swipeUp(velocity: .slow) }
+        capture("voice-dream")
+        button.tap()
+        let alert = app.alerts["Voice Dream'deki kitaplar aktarılsın mı?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        capture("voice-dream-onayi")
+        alert.buttons["Vazgeç"].tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        // Denetim listeyi kaydırır; bu yüzden en sonda.
+        try audit(app)
+    }
 }

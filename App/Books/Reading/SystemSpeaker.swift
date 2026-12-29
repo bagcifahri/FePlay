@@ -9,9 +9,8 @@ final class SystemSpeaker: NSObject, Speaking {
             guard isActive != oldValue else { return }
             Self.isReading = isActive
             if isActive {
-                // Geçici bir sorun yüzünden bütün gün 4 katta kalınmasın; her oynatmada yeniden denenir.
-                unstretchable = []
-                slowToStretch = []
+                // Geçici bir sorun olabilir; iki kez yaşanana dek her oynatmada yeniden denenir.
+                unstretchable = Set(failures.filter { $0.value >= 2 }.keys)
                 silence?.play()
             } else {
                 silence?.pause()
@@ -27,8 +26,11 @@ final class SystemSpeaker: NSObject, Speaking {
     private var stretched: StretchedSpeaker?
     /// Sesi hızlandırılamayan sesler; bunlar 4 kattan hızlı okuyamaz.
     private var unstretchable: Set<String?> = []
-    /// Hızlandırılacak sesi bir kez gelmeyen sesler; ilk yükleme uzun sürmüş olabilir.
+    private var failures: [String?: Int] = [:]
+    /// Hızlandırılacak sesi bir kez hiç gelmeyen sesler; ilk yükleme uzun sürmüş olabilir.
     private var slowToStretch: Set<String?> = []
+    private(set) var isLimited = false
+    var preparedParts: Int { stretched?.preparedParts ?? 0 }
     private var lastVoice: (key: [String?], voice: AVSpeechSynthesisVoice?)?
     /// Sessiz bir kayıt okuma boyunca döner. Yalnızca konuşma sesi varken iOS, cümle arasındaki beklemede uygulamayı
     /// uyutabiliyor ve kilit ekranında denetim düğmelerini göstermeyebiliyor.
@@ -67,7 +69,8 @@ final class SystemSpeaker: NSObject, Speaking {
         utterance.voice = voice(speech.voice, language: speech.language)
         utterance.rate = SpeechRate.system(speech.rate)
         utterance.volume = speech.volume
-        if speech.rate > SpeechRate.fastest, !unstretchable.contains(speech.voice) {
+        isLimited = speech.rate > SpeechRate.fastest && unstretchable.contains(speech.voice)
+        if speech.rate > SpeechRate.fastest, !isLimited {
             stretchedSpeaker(for: speech.voice).speak(speech, utterance, factor: speech.rate / SpeechRate.fastest)
             return
         }
@@ -85,8 +88,10 @@ final class SystemSpeaker: NSObject, Speaking {
     }
 
     func reset() {
-        // Hızlandırılacak ses iki kez gelmediyse aynı yol yeniden denenmez, ses motoru doğrudan okur.
-        if let speech = stretched?.unrendered, !slowToStretch.insert(speech.voice).inserted { unstretchable.insert(speech.voice) }
+        // Hızlandırılacak ses gelmediyse sessizlikte beklenmez, ses motoru doğrudan okur.
+        if let trouble = stretched?.trouble, !trouble.isLoading || !slowToStretch.insert(trouble.voice).inserted {
+            limit(trouble.voice, trouble.reason)
+        }
         stop()
         synthesizer.stopSpeaking(at: .immediate)
         replaceSynthesizer()
@@ -111,11 +116,18 @@ final class SystemSpeaker: NSObject, Speaking {
         let speaker = stretched ?? StretchedSpeaker()
         stretched = speaker
         speaker.onEvent = { [weak self] in self?.onEvent?($0) }
-        speaker.onFailure = { [weak self] in
-            self?.unstretchable.insert(voice)
+        speaker.onFailure = { [weak self] reason in
+            self?.limit(voice, reason)
             self?.onEvent?(.stalled)
         }
         return speaker
+    }
+
+    private func limit(_ voice: String?, _ reason: String) {
+        NSLog("FePlay: hızlı okuma olmadı: %@", reason)
+        unstretchable.insert(voice)
+        failures[voice, default: 0] += 1
+        onEvent?(.limited(reason: reason))
     }
 
     /// Sesleri aramak yavaştır; her cümlede yeniden yapılmaz.

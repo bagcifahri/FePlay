@@ -28,6 +28,8 @@ Mac gerekmez. `main` dalına gönderilen her değişiklikte `.github/workflows/b
 
 PDF, EPUB, DOCX, DOC, ODT, RTF, FB2, HTML, Markdown ve düz metin okunur (`App/Books`). Belgeler ek bir kitaplık olmadan, uygulamanın kendi okuyucularıyla açılır; sesi iOS'un `AVSpeechSynthesizer`'ı verir. Hız 0,5–6 kattır; 4 kattan hızlısında üretilen ses ayrıca hızlandırılır. Parolalı, kopya korumalı (DRM) ve yalnızca resimden oluşan (taranmış) belgeler okunamaz.
 
+Voice Dream'in iCloud'daki kitaplığı Ayarlar'dan aktarılır (`App/VoiceDream`): kitaplar, kaldığın yerler ve yer işaretleri alınır, Voice Dream'e dokunulmaz.
+
 ## Kullanılan kitaplık
 
 iOS'un oynatamadığı türler (MKV, AVI, WebM, OGG, WMA gibi) VideoLAN'ın [VLCKit](https://code.videolan.org/videolan/VLCKit) 3.7.5 kitaplığıyla oynatılır. VLCKit, GNU LGPL 2.1 lisanslıdır; değiştirilmeden, ayrı bir çatı (framework) olarak eklenir.
