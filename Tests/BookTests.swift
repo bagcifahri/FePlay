@@ -153,7 +153,7 @@ final class FakeSpeaker: Speaking {
     var onEvent: ((SpeechEvent) -> Void)?
     var isActive = false
     var isLimited = false
-    var preparedParts = 0
+    var progress = 0
     private(set) var queue: [Speech] = []
     private(set) var stops = 0
     private(set) var resets = 0
@@ -319,7 +319,7 @@ final class BookEngineTests: XCTestCase {
         let (engine, _) = try await makeEngine(patience: 0.4)
         engine.play()
         for _ in 0..<20 {
-            speaker.preparedParts += 1
+            speaker.progress += 1
             try await Task.sleep(for: .milliseconds(60))
         }
         XCTAssertEqual(speaker.resets, 0)

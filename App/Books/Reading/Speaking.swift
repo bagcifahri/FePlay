@@ -35,8 +35,8 @@ protocol Speaking: AnyObject {
     var isActive: Bool { get set }
     /// Ses, istenen hıza çıkamadığı için `SpeechRate.fastest` ile mi okuyor?
     var isLimited: Bool { get }
-    /// Hazırlanan sesin şimdiye dek gelen parça sayısı; değişiyorsa ses motoru takılmamıştır.
-    var preparedParts: Int { get }
+    /// Önden hazırlanan sesin ne kadar ilerlediği; değişiyorsa ses motoru takılmamıştır.
+    var progress: Int { get }
 
     /// Sıraya ekler; öncekiler bitince okunur.
     func speak(_ speech: Speech)

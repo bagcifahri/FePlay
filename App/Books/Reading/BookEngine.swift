@@ -60,7 +60,7 @@ final class BookEngine: PlaybackEngine {
     private let patience: Double
     private var watchdog: Task<Void, Never>?
     private var lastSign = Date.now
-    private var lastParts = 0
+    private var lastProgress = 0
     /// Ses gelene kadar üst üste kaç kez yeniden başlatıldığı.
     private var stalls = 0
     /// Bazı sesler hangi sözcükte olduklarını bildirmez; onlarda cümlenin bitmesi beklenir.
@@ -248,8 +248,8 @@ final class BookEngine: PlaybackEngine {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(patience / 4))
                 guard !Task.isCancelled, let self else { return }
-                let parts = self.speaker.preparedParts
-                if parts != self.lastParts { (self.lastParts, self.lastSign) = (parts, .now) }
+                let progress = self.speaker.progress
+                if progress != self.lastProgress { (self.lastProgress, self.lastSign) = (progress, .now) }
                 if self.isStalled { self.recover() }
             }
         }

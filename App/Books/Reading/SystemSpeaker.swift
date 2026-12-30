@@ -27,10 +27,10 @@ final class SystemSpeaker: NSObject, Speaking {
     /// Sesi hızlandırılamayan sesler; bunlar 4 kattan hızlı okuyamaz.
     private var unstretchable: Set<String?> = []
     private var failures: [String?: Int] = [:]
-    /// Hızlandırılacak sesi bir kez hiç gelmeyen sesler; ilk yükleme uzun sürmüş olabilir.
+    /// Hızlandırılacak sesi bir kez gecikenler; ilk yükleme uzun sürmüş olabilir, bir kez daha denenir.
     private var slowToStretch: Set<String?> = []
     private(set) var isLimited = false
-    var preparedParts: Int { stretched?.preparedParts ?? 0 }
+    var progress: Int { stretched?.progress ?? 0 }
     private var lastVoice: (key: [String?], voice: AVSpeechSynthesisVoice?)?
     /// Sessiz bir kayıt okuma boyunca döner. Yalnızca konuşma sesi varken iOS, cümle arasındaki beklemede uygulamayı
     /// uyutabiliyor ve kilit ekranında denetim düğmelerini göstermeyebiliyor.
@@ -88,8 +88,8 @@ final class SystemSpeaker: NSObject, Speaking {
     }
 
     func reset() {
-        // Hızlandırılacak ses gelmediyse sessizlikte beklenmez, ses motoru doğrudan okur.
-        if let trouble = stretched?.trouble, !trouble.isLoading || !slowToStretch.insert(trouble.voice).inserted {
+        // Hızlandırılacak ses ikinci kez gelmediyse sessizlikte beklenmez, ses motoru doğrudan okur.
+        if let trouble = stretched?.trouble, !slowToStretch.insert(trouble.voice).inserted {
             limit(trouble.voice, trouble.reason)
         }
         stop()

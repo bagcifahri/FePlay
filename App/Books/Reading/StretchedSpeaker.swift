@@ -24,7 +24,12 @@ final class StretchedSpeaker: NSObject {
     private var pieces: [Piece] = []
     private let synthesizer = AVSpeechSynthesizer()
     private var ticker: Task<Void, Never>?
-    private var lastWord: SpeechEvent?
+    /// Son bildirilen sözcük.
+    private var lastWord: (id: Int, location: Int)?
+    /// Biten hazırlık adımları; `progress` için.
+    private var steps = 0
+    /// Çalması gereken sesin kaç denetimdir durduğu.
+    private var idleTicks = 0
     /// Sesi gerçekten ilerleyen son cümle.
     private var heardID: Int?
 
@@ -53,15 +58,16 @@ final class StretchedSpeaker: NSObject {
     }
 
     /// Sırası geldiği hâlde sesi çıkmayan cümlenin nesi olduğu; sorun yoksa `nil`.
-    /// `isLoading`: ses motorundan daha hiçbir şey gelmedi.
-    var trouble: (voice: String?, reason: String, isLoading: Bool)? {
+    var trouble: (voice: String?, reason: String)? {
         guard let piece = pieces.first, piece.speech.id != heardID else { return nil }
-        let reason = piece.player == nil ? "Ses hazırlanamadı (\(piece.recording?.summary ?? "başlamadı"))." : "Hazırlanan ses çalınmadı."
-        return (piece.speech.voice, reason, piece.player == nil && (piece.recording?.count ?? 0) == 0)
+        guard let player = piece.player else {
+            return (piece.speech.voice, "Ses hazırlanamadı (\(piece.recording?.summary ?? "başlamadı")).")
+        }
+        return (piece.speech.voice, "Hazırlanan ses çalınmadı (\(player.isPlaying ? "çalıyor" : "duruyor"), konum \(player.currentTime)).")
     }
 
-    /// Şu an hazırlanan cümlenin gelen parçaları.
-    var preparedParts: Int { pieces.lazy.compactMap(\.recording).first?.count ?? 0 }
+    /// Ses hazırlandıkça ve çalmaya başlatıldıkça değişir.
+    var progress: Int { steps + (pieces.lazy.compactMap(\.recording).first?.count ?? 0) }
 
     // MARK: Üretme
 
@@ -92,6 +98,7 @@ final class StretchedSpeaker: NSObject {
     private func rendered(_ id: Int, _ recording: Recording) {
         guard let index = pieces.firstIndex(where: { $0.speech.id == id }) else { return }
         pieces[index].recording = nil
+        steps += recording.count + 1
         let (speech, factor) = (pieces[index].speech, pieces[index].factor)
         guard let sound = recording.wave(afterSilence: speech.delay * Double(factor)) else {
             return fail("Ses boş geldi (\(recording.summary)).")
@@ -119,7 +126,14 @@ final class StretchedSpeaker: NSObject {
         // Bittiği daha bildirilmemiş bir ses baştan çalınmasın diye çalıp çalmadığına değil, başlatılıp başlatılmadığına bakılır.
         guard let first = pieces.first, let player = first.player, !first.isStarted else { return }
         pieces[0].isStarted = true
-        guard player.play() else { return fail("Ses çalmaya başlamadı.") }
+        idleTicks = 0
+        let start = Date.now
+        let isPlaying = player.play()
+        // Ses düzeneğinin açılması saniyelerce sürebilir. Bu, takılma sayılmasın; sesin ilerlemesi buradan sonra beklenir.
+        steps += 1
+        let seconds = Date.now.timeIntervalSince(start)
+        if seconds > 1 { NSLog("FePlay: hızlı okumanın sesi %.1f saniyede açıldı", seconds) }
+        guard isPlaying else { return fail("Ses çalmaya başlamadı.") }
         guard ticker == nil else { return }
         ticker = Task { [weak self] in
             while !Task.isCancelled {
@@ -145,7 +159,10 @@ final class StretchedSpeaker: NSObject {
     /// Hangi sözcükte olunduğu, kaydın ne kadarının çalındığından hesaplanır.
     private func tick() {
         // Ses ilerlemiyorsa sözcük de bildirilmez; `BookEngine` takıldığını böyle anlar.
-        guard let piece = pieces.first, let player = piece.player, player.isPlaying, player.currentTime > 0 else { return }
+        guard let piece = pieces.first, piece.isStarted, let player = piece.player else { return }
+        guard player.isPlaying else { return resume(piece, player) }
+        idleTicks = 0
+        guard player.currentTime > 0 else { return }
         let silence = piece.speech.delay * Double(piece.factor)
         let elapsed = player.currentTime - silence
         heardID = piece.speech.id
@@ -153,10 +170,22 @@ final class StretchedSpeaker: NSObject {
         let text = piece.speech.text as NSString
         let place = min(text.length, Int(elapsed / max(0.01, player.duration - silence) * Double(text.length)))
         let space = text.rangeOfCharacter(from: .whitespaces, options: .backwards, range: NSRange(location: 0, length: place))
-        let word = SpeechEvent.word(id: piece.speech.id, location: space.location == NSNotFound ? 0 : space.location + space.length)
-        guard word != lastWord else { return }
-        lastWord = word
-        onEvent?(word)
+        let location = space.location == NSNotFound ? 0 : space.location + space.length
+        // Kaydın konumu cümle biterken bir an başa döner; okuma geri gitmez.
+        if let lastWord, lastWord.id == piece.speech.id, location <= lastWord.location { return }
+        lastWord = (piece.speech.id, location)
+        onEvent?(.word(id: piece.speech.id, location: location))
+    }
+
+    /// Sistem sesi haber vermeden durdurduysa bir saniye sonra sürdürür.
+    private func resume(_ piece: Piece, _ player: AVAudioPlayer) {
+        // Çalınıp başa dönmüş ses bitmiştir; bildirimi gelmek üzeredir.
+        guard piece.speech.id != heardID || player.currentTime > 0 else { return }
+        idleTicks += 1
+        guard idleTicks >= 10 else { return }
+        idleTicks = 0
+        NSLog("FePlay: hızlı okumanın sesi durmuş, sürdürülüyor")
+        player.play()
     }
 }
 
