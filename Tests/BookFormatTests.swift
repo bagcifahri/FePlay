@@ -155,7 +155,7 @@ final class BookFormatTests: XCTestCase {
     }
 
     func testFileTypes() {
-        for name in ["pdf", "EPUB", "txt", "docx", "doc", "odt", "rtf", "html", "md", "fb2", "csv"] {
+        for name in ["jpg", "HEIC", "png", "pdf", "EPUB", "txt", "docx", "doc", "odt", "rtf", "html", "md", "fb2", "csv"] {
             XCTAssertEqual(MediaItem.Kind(fileExtension: name), .book, name)
         }
         for name in ["mp4", "mkv", "ts", "avi", ""] { XCTAssertEqual(MediaItem.Kind(fileExtension: name), .video, name) }

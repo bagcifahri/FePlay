@@ -103,7 +103,8 @@ private struct FileInfoSheet: View {
             }
             .task {
                 if target.item.kind == .book {
-                    do { book = try await BookReader.read(target.item.url) } catch { bookError = BookError.message(for: error) }
+                    let settings = player.fileSettings.settings(for: target.item.fingerprint).applied(to: player.generalSettings.values)
+                    do { book = try await BookReader.read(target.item.url, prefersImages: settings.readsPageImages) } catch { bookError = BookError.message(for: error) }
                 } else {
                     content = await MediaContent.read(target.item.url)
                 }

@@ -102,7 +102,10 @@ final class ShareModel {
 
         // Mesajlaşma uygulamaları dosyanın yanına yazı da koyabiliyor. Adı olmayan bu ekler dosya sayılmaz.
         // Yalnızca yazı paylaşıldıysa (seçilmiş metin gibi) o, okunacak bir belgedir.
-        let files = providers.filter { !Self.isLooseText($0) && (Self.fileType(of: $0) != nil || $0.suggestedName != nil) }
+        var files = providers.filter { !Self.isLooseText($0) && (Self.fileType(of: $0) != nil || $0.suggestedName != nil) }
+        // Adı olmayan resim, asıl dosyanın yanında gelen kapak ya da önizlemedir; yalnızca resim paylaşıldıysa okunacak sayfadır.
+        let isExtra = { (provider: NSItemProvider) in provider.suggestedName == nil && Self.isImage(provider) }
+        if !files.allSatisfy(isExtra) { files.removeAll(where: isExtra) }
         let providers = files.isEmpty ? providers.filter(Self.isLooseText) : files
         var summary = Summary()
         for (index, provider) in providers.enumerated() {
@@ -143,7 +146,13 @@ final class ShareModel {
     /// Eklentinin alabildiği tür: önce ses ve video, sonra belgeler.
     private static func fileType(of provider: NSItemProvider) -> String? {
         let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
-        return (types.first { $0.conforms(to: .audiovisualContent) } ?? types.first(where: BookTypes.contains))?.identifier
+        // Belgenin yanında önizleme resmi de verilebilir; önce belgenin kendisi alınır.
+        return (types.first { $0.conforms(to: .audiovisualContent) } ?? types.first { BookTypes.contains($0) && !$0.conforms(to: .image) }
+            ?? types.first { $0.conforms(to: .image) })?.identifier
+    }
+
+    private static func isImage(_ provider: NSItemProvider) -> Bool {
+        fileType(of: provider).flatMap { UTType($0) }?.conforms(to: .image) == true
     }
 
     /// Dosya değil, adı olmayan düz yazı.

@@ -13,6 +13,17 @@ struct BookReadingView: View {
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .accessibilityLabel(book.sentence(at: book.offset(at: player.time)).text)
+            } else if player.status == .loading, let scan = player.scan {
+                let text = "Sayfalardaki yazı okunuyor: \(scan.done) / \(scan.count)"
+                VStack(spacing: 12) {
+                    Text(text).font(.headline).multilineTextAlignment(.center)
+                    ProgressView(value: Double(scan.done), total: Double(scan.count))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Sayfalardaki yazı okunuyor")
+                .accessibilityValue("\(scan.count) sayfadan \(scan.done) sayfa okundu")
+                .accessibilityAddTraits(.updatesFrequently)
             } else if player.status == .loading {
                 ProgressView("Kitap hazırlanıyor").controlSize(.large)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

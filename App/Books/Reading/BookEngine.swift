@@ -22,6 +22,7 @@ final class BookEngine: PlaybackEngine {
     var volume: Float = 1
     var boundary: Double?
     var playsVideoInBackground = true
+    var readsPageImages = false
     /// Ses motorunun sesi ekolayzerden geçirilemiyor.
     var equalizer = EqualizerSettings()
 
@@ -41,6 +42,16 @@ final class BookEngine: PlaybackEngine {
     private let speaker: Speaking
     private var book: Book?
     private var loadTask: Task<Void, Never>?
+    /// Taranmış sayfalar okunurken telefon kilitlenirse iOS işi durdurur; ekran o sırada açık tutulur.
+    private var isScanning = false {
+        didSet {
+            guard isScanning != oldValue else { return }
+            UIApplication.shared.isIdleTimerDisabled = isScanning
+            scanTime?.end()
+            scanTime = isScanning ? BackgroundTime() : nil
+        }
+    }
+    private var scanTime: BackgroundTime?
     /// Okunan sözcüğün kitaptaki yeri.
     private var position = 0
     private var reported = 0
@@ -74,11 +85,17 @@ final class BookEngine: PlaybackEngine {
 
     func load(_ url: URL, startAt position: Double) {
         unload()
-        loadTask = Task { [weak self] in
+        loadTask = Task { [weak self, readsPageImages] in
             do {
-                let book = try await BookReader.read(url)
+                let book = try await BookReader.read(url, prefersImages: readsPageImages) { done, count in
+                    // Dosya değiştiyse geç gelen bildirim yenisini ilgilendirmez.
+                    guard !Task.isCancelled, let self else { return }
+                    self.isScanning = true
+                    self.onEvent?(.scanning(done: done, count: count))
+                }
                 let cover = book.cover.flatMap(UIImage.init(data:))
                 guard !Task.isCancelled, let self else { return }
+                self.isScanning = false
                 self.book = book
                 self.position = book.wordStart(at: book.offset(at: position))
                 self.reported = self.position
@@ -89,6 +106,7 @@ final class BookEngine: PlaybackEngine {
                 self.onEvent?(.ready(details))
             } catch {
                 guard !Task.isCancelled, let self else { return }
+                self.isScanning = false
                 NSLog("FePlay: belge okunamadı: %@", String(describing: error))
                 self.onEvent?(.rejected(BookError.message(for: error)))
             }
@@ -124,6 +142,7 @@ final class BookEngine: PlaybackEngine {
     func unload() {
         loadTask?.cancel()
         loadTask = nil
+        isScanning = false
         silence()
         book = nil
         position = 0

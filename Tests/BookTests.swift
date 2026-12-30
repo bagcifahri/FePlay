@@ -143,6 +143,18 @@ final class BookTests: XCTestCase {
         XCTAssertNil(BookTitle.repaired("Ateş bocegi", from: book), "Türkçe harfi olan ada dokunulmaz")
         XCTAssertNil(BookTitle.repaired("Roman 3", from: book))
         XCTAssertNil(BookTitle.repaired("on", from: book), "iki türlü yazılabilen sözcük değişmez")
+
+        // Büyük "I" yabancı adda "i", Türkçe sözcükte "ı"dır.
+        let novel = try Book.make("#KRISTIN HANNAH\nKIZIL GECE\nBu kitabın yazarı Kristin Hannah uzun yıllar öğretmenlik yaptı. Gökyüzü o akşam kızıl bir ışıkla doldu, çocuklar eve döndü.")
+        XCTAssertNil(BookTitle.repaired("kristin", from: novel))
+        XCTAssertNil(BookTitle.repaired("Kristin Hannah", from: novel))
+        XCTAssertNil(BookTitle.repaired("KRISTIN HANNAH", from: novel))
+        XCTAssertEqual(BookTitle.repaired("kristin hannah - kizil gece", from: novel), "kristin hannah - kızıl gece")
+        XCTAssertEqual(BookTitle.rechecked("krıstın hannah - kızıl gece", original: "kristin hannah - kizil gece", from: novel), "kristin hannah - kızıl gece")
+        XCTAssertEqual(BookTitle.rechecked("Kızım", original: "kristin", from: novel), "Kızım", "kullanıcının verdiği ada dokunulmaz")
+        // Yalnızca büyük harfle geçiyorsa hangisi olduğu bilinemez; ad olduğu gibi kalır.
+        let cover = try Book.make("#KRISTIN HANNAH\nGökyüzü o akşam bambaşka bir ışıkla doldu, çocuklar koşarak eve döndü ve kapıyı örttü.")
+        XCTAssertNil(BookTitle.repaired("kristin hannah", from: cover))
         let english = try Book.make("The old man walked slowly to the sea and looked at the boats for a long time.")
         XCTAssertNil(BookTitle.repaired("Ates bocegi", from: english))
     }

@@ -85,6 +85,23 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(titles(store), ["Ates bocegi"])
     }
 
+    /// 0.14.0'da "krıstın" olmuş ad kendiliğinden düzelir; bir kez bakılır.
+    func testWronglyRepairedTitleIsCorrected() async throws {
+        let url = root.appending(path: "kristin.txt")
+        try Data("KRISTIN\n\nBu kitapta bir çocuk, ninesinden dinlediği masalları anlatıyor. Güneş batınca Kristin herkesi susturdu.".utf8).write(to: url)
+        var store = makeStore()
+        await store.save(MediaItem(url: url), quietly: true)
+        let list = directory.appending(path: "liste.json")
+        let old = try String(contentsOf: list, encoding: .utf8)
+            .replacingOccurrences(of: "\"title\":\"kristin\"", with: "\"title\":\"krıstın\",\"isTitleChecked\":true")
+        try Data(old.utf8).write(to: list)
+        store = makeStore()
+        XCTAssertEqual(titles(store), ["krıstın"])
+        await store.loadMissingDurations()
+        XCTAssertEqual(titles(store), ["kristin"])
+        XCTAssertEqual(store.items.first?.needsTitleCheck, false)
+    }
+
     func testSameNameAndSizeWithOtherContentsIsNotSaved() async throws {
         let store = try await filledStore("a.mp3")
         let folder = root.appending(path: "başka")

@@ -38,6 +38,37 @@ final class BookUITests: AppTestCase {
         capture("kitap-bolum")
     }
 
+    /// Yalnızca sayfa resimlerinden oluşan PDF açılınca taranır ve okunmaya başlar.
+    func testScannedDocument() throws {
+        let bounds = CGRect(x: 0, y: 0, width: 420, height: 595)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let page = UIGraphicsImageRenderer(bounds: bounds, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(bounds)
+            ("Işıklı köyün üstünde ince bir sis vardı. Yaşlı balıkçı, ağır ağır ağlarını topladı." as NSString).draw(
+                in: bounds.insetBy(dx: 40, dy: 40), withAttributes: [.font: UIFont.systemFont(ofSize: 14)]
+            )
+        }
+        let file = FileManager.default.temporaryDirectory.appending(path: "tarama.pdf")
+        try UIGraphicsPDFRenderer(bounds: bounds).writePDF(to: file) { context in
+            for _ in 0..<2 {
+                context.beginPage()
+                page.draw(in: bounds)
+            }
+        }
+        let app = launch(["--bos"], made: [file])
+        let item = row("tarama", in: app)
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        item.tap()
+        XCTAssertTrue(app.buttons["Duraklat"].waitForExistence(timeout: 60), "taranan belge başlamadı")
+        any("Duraklat", in: app).tap()
+        let back = app.buttons["Önceki cümle"]
+        for _ in 0..<5 { back.tap() }
+        XCTAssertTrue(any("Işıklı köyün üstünde ince bir sis vardı.", in: app).waitForExistence(timeout: 5))
+        capture("kitap-tarama")
+    }
+
     func testSearchAndBookmark() throws {
         let app = openBook()
         any("Duraklat", in: app).tap()

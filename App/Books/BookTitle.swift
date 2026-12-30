@@ -13,6 +13,45 @@ enum BookTitle {
         let folded: String
     }
 
+    /// Sözcüklerin kitapta küçük harfle nasıl yazıldığı. Büyük "I" hem "ı" hem "i" olabilir: "KIZIL" ile "KRISTIN".
+    private struct Spelling {
+        private var counts: [String: Int] = [:]
+        private var capitals: Set<String> = []
+
+        init(of words: Set<String>, in book: Book) {
+            for sentence in book.sentences {
+                for word in BookTitle.words(sentence.text) where words.contains(word.folded) {
+                    if !word.text.contains("I") {
+                        counts[word.text.lowercased(with: BookTitle.turkish), default: 0] += 1
+                    } else if word.text.allSatisfy({ !$0.isLowercase }) {
+                        capitals.insert(word.text)
+                    }
+                }
+            }
+        }
+
+        /// Küçük harfli yazılışı; "I" harfinin hangisi olduğu anlaşılamıyorsa `nil`.
+        func lowercased(_ text: String) -> String? {
+            let own = text.lowercased(with: BookTitle.turkish)
+            guard text.contains("I"), !text.contains(where: { "İŞĞışğ".contains($0) }) else { return own }
+            let foreign = text.lowercased(with: Locale(identifier: "en_US"))
+            let (ownCount, foreignCount) = (counts[own] ?? 0, counts[foreign] ?? 0)
+            return ownCount == foreignCount ? nil : ownCount > foreignCount ? own : foreign
+        }
+
+        /// Kitap bu sözcüğü büyük yazarken "İ" değil "I" kullanıyor.
+        func keepsPlainCapital(_ word: String) -> Bool { capitals.contains(word.uppercased(with: Locale(identifier: "en_US"))) }
+    }
+
+    /// 0.14.0'a kadar "KRISTIN" gibi adlar "krıstın" yapılıyordu; öyle değişmiş adı da düzeltir.
+    static func rechecked(_ title: String, original: String, from book: Book) -> String {
+        needsRecheck(title, original: original) ? repaired(original, from: book) ?? original : title
+    }
+
+    static func needsRecheck(_ title: String, original: String) -> Bool {
+        needsRepair(original) && title.contains("ı") && Book.folded(title) == Book.folded(original)
+    }
+
     /// Düzeltilecek bir şey yoksa `nil`.
     static func repaired(_ title: String, from book: Book) -> String? {
         guard book.language?.hasPrefix("tr") == true, needsRepair(title) else { return nil }
@@ -22,6 +61,7 @@ enum BookTitle {
         let texts = [book.title, book.author].compactMap { $0 } + book.chapters.map(\.title)
             + book.sentences.prefix(searchedSentences).map(\.text)
         let sources = texts.map(Self.words).filter { !$0.isEmpty }
+        let spelling = Spelling(of: Set(words), in: book)
 
         var result = ""
         var end = title.startIndex
@@ -29,19 +69,20 @@ enum BookTitle {
         while index < words.count {
             // Önce yan yana geçen en uzun söz aranır: "ates bocegi" tek tek "ates" ve "bocegi"den daha güvenilirdir.
             var length = words.count - index
-            var match: [String]?
+            var match: [String?]?
             while length > 1 {
-                match = phrase(Array(words[index..<(index + length)]), in: sources)
+                match = phrase(Array(words[index..<(index + length)]), in: sources, spelling)
                 if match != nil { break }
                 length -= 1
             }
-            let found = match ?? word(words[index], in: sources).map { [$0] } ?? []
+            let found = match ?? [word(words[index], in: sources, spelling)]
             for (offset, text) in found.enumerated() {
                 let range = ranges[index + offset]
-                result += title[end..<range.lowerBound] + matchingCase(of: title[range], text)
+                let isPlain = text.map(spelling.keepsPlainCapital) ?? false
+                result += title[end..<range.lowerBound] + (text.map { matchingCase(of: title[range], $0, keepingPlainCapital: isPlain) } ?? String(title[range]))
                 end = range.upperBound
             }
-            index += max(1, found.count)
+            index += found.count
         }
         result += title[end...]
         return result == title ? nil : result
@@ -55,14 +96,14 @@ enum BookTitle {
     }
 
     /// Türkçe harfli geçtiği yer varsa oradaki yazılışı; kitabın kendi bilgisinde de ad bozuk olabilir.
-    private static func phrase(_ words: [String], in sources: [[Word]]) -> [String]? {
-        var plain: [String]?
+    /// Yazılışından emin olunamayan sözcük `nil` kalır.
+    private static func phrase(_ words: [String], in sources: [[Word]], _ spelling: Spelling) -> [String?]? {
+        var plain: [String?]?
         for source in sources where source.count >= words.count {
             for start in 0...(source.count - words.count)
             where source[start].folded == words[0] && source[start..<(start + words.count)].elementsEqual(words, by: { $0.folded == $1 }) {
-                let texts = source[start..<(start + words.count)].map(\.text)
-                // "KIZIL"ın her harfi İngilizcede de vardır; fark küçük harfte görünür.
-                if !needsRepair(texts.joined().lowercased(with: turkish)) { return texts }
+                let texts = source[start..<(start + words.count)].map { spelling.lowercased($0.text) }
+                if !needsRepair(texts.compactMap { $0 }.joined()) { return texts }
                 plain = plain ?? texts
             }
         }
@@ -70,17 +111,18 @@ enum BookTitle {
     }
 
     /// Tek sözcük, kitapta hep aynı yazılıyorsa düzeltilir; "on" ile "ön" karışmasın.
-    private static func word(_ word: String, in sources: [[Word]]) -> String? {
+    private static func word(_ word: String, in sources: [[Word]], _ spelling: Spelling) -> String? {
         guard word.count >= 3 else { return nil }
-        let found = Set(sources.joined().filter { $0.folded == word }.map { $0.text.lowercased(with: turkish) })
+        let found = Set(sources.joined().filter { $0.folded == word }.compactMap { spelling.lowercased($0.text) })
         return found.count == 1 ? found.first : nil
     }
 
     /// Harfler kitaptan, büyük küçük harf düzeni dosya adından alınır.
-    private static func matchingCase(of old: Substring, _ new: String) -> String {
+    private static func matchingCase(of old: Substring, _ new: String, keepingPlainCapital isPlain: Bool) -> String {
         guard old.count == new.count else { return String(old) }
         return zip(old, new).map { old, new in
-            old.isUppercase ? String(new).uppercased(with: turkish) : old.isLowercase ? String(new).lowercased(with: turkish) : String(new)
+            if isPlain, old == "I", new == "i" { return "I" }
+            return old.isUppercase ? String(new).uppercased(with: turkish) : old.isLowercase ? String(new).lowercased(with: turkish) : String(new)
         }.joined()
     }
 }

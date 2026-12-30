@@ -109,6 +109,8 @@ struct SettingsValues: Codable, Equatable {
     /// Duraklatılan kitap, kalınan cümlenin başından sürer.
     var resumesAtSentenceStart = true
     var bookStep = BookStep.sentence
+    /// PDF'in kendi yazısı yerine sayfalarının resmi okunur; kötü taranmış belgelerin gizli yazısı bozuk olabilir.
+    var readsPageImages = false
     var temporaryDays = 7
 }
 

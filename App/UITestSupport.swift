@@ -102,6 +102,7 @@ enum UITestSupport {
         for name in ["son-acilanlar.json", "yer-isaretleri.json", "calma-listeleri.json", "dosya-ayarlari.json"] {
             try? FileManager.default.removeItem(at: .applicationSupportDirectory.appending(path: name))
         }
+        try? FileManager.default.removeItem(at: ScanStore.shared.directory)
         for key in [RootView.screenKey, LibraryStore.sortKey, AppSettings.key, PositionStore.key, ReadingPace.key] { UserDefaults.standard.removeObject(forKey: key) }
         guard addingSamples else { return }
         for (index, name) in ["Birinci bölüm", "İkinci bölüm", "Üçüncü bölüm"].enumerated() {

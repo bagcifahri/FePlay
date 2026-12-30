@@ -32,6 +32,8 @@ final class PlayerController {
     private(set) var isPlaying = false
     private(set) var time = 0.0
     private(set) var details = MediaDetails(duration: 0)
+    /// Taranmış belgenin kaç sayfasının okunduğu; okunmuyorsa `nil`.
+    private(set) var scan: (done: Int, count: Int)?
     /// Dosya açılamadıysa ve biliniyorsa nedeni.
     private(set) var failure: String?
     /// Oynatmayı durduran, kullanıcının düzeltebileceği sorun.
@@ -87,6 +89,10 @@ final class PlayerController {
     /// Duraklatıldı; ayarlarda istenmişse devam ederken biraz geri sarılacak.
     @ObservationIgnored private var shouldRewind = false
     @ObservationIgnored private var lastSavedTime = 0.0
+    /// Yazısı baştan okunan kitapta dönülecek sayfa; harf sayısı değiştiği için süre tutmaz.
+    @ObservationIgnored private var returnPage: Int?
+    /// Yeni dosyanın ayarları uygulanıyor.
+    @ObservationIgnored private var isOpening = false
     @ObservationIgnored private var scopedURL: URL?
 
     init(
@@ -147,14 +153,27 @@ final class PlayerController {
         let settings = settings
         engine.playsVideoInBackground = settings.playsVideoInBackground
         engine.equalizer = settings.equalizer
+        let rereads = engine.readsPageImages != settings.readsPageImages
+        engine.readsPageImages = settings.readsPageImages
         engine.speech = SpeechSettings(voice: settings.bookVoice, pause: Double(settings.sentencePause) / 1000)
         video.startsAutomatically = settings.startsPictureInPicture
         Haptics.isOn = settings.hasHaptics
         let general = isBook ? settings.bookRate : mediaRate
         let rate = hasOwnRate ? settings.fixedRate ?? general : general
-        guard rate != activeRate else { return }
-        activeRate = rate
-        engine.rate = rate
+        if rate != activeRate {
+            activeRate = rate
+            engine.rate = rate
+        }
+        if rereads { rereadPages() }
+    }
+
+    /// Sayfaların nereden okunacağı değişince açık PDF'i aynı sayfadan yeniden açar.
+    private func rereadPages() {
+        guard let current, current.url.pathExtension.lowercased() == "pdf", status != .idle, !isOpening else { return }
+        let page = book.map { $0.page(at: $0.offset(at: time)) } ?? returnPage
+        savePosition()
+        begin(at: index, playing: wantsPlayback)
+        returnPage = page
     }
 
     var current: MediaItem? { queue.indices.contains(index) ? queue[index] : nil }
@@ -435,6 +454,8 @@ final class PlayerController {
         time = 0
         failure = nil
         problem = nil
+        scan = nil
+        returnPage = nil
         details = MediaDetails(duration: 0)
         applySettings()
         session.deactivate()
@@ -522,7 +543,11 @@ final class PlayerController {
         failure = nil
         problem = nil
         details = MediaDetails(duration: 0)
+        scan = nil
+        returnPage = nil
+        isOpening = true
         applySettings()
+        isOpening = false
         time = positions.position(for: item, mode: settings.resume)
         lastSavedTime = time
         engine.load(item.url, startAt: time)
@@ -540,8 +565,13 @@ final class PlayerController {
         case let .ready(details):
             self.details = details
             status = .ready
+            scan = nil
             video.show(engine.videoView)
             if !details.hasVideo || video.isExternal { video.stop() }
+            if let book = details.book, let page = returnPage, book.pageStarts.indices.contains(page - 1) {
+                seek(to: book.time(at: book.pageStarts[page - 1]))
+            }
+            returnPage = nil
             if let book = details.book, settings.resumesAtSentenceStart { seek(to: book.sentenceStart(atTime: time)) }
             if wantsPlayback { play() }
             reportDuration()
@@ -572,6 +602,7 @@ final class PlayerController {
             if case let .on(range) = loop, wantsPlayback { seek(to: range.lowerBound) }
         case .finished:
             finish()
+        case let .scanning(done, count): showScan(done, count)
         case .failed: fail(nil)
         case let .rejected(reason): fail(reason)
         case let .problem(message):
@@ -583,7 +614,19 @@ final class PlayerController {
         }
     }
 
+    private func showScan(_ done: Int, _ count: Int) {
+        guard status == .loading, count > 0 else { return }
+        let old = scan
+        scan = (done, count)
+        if old == nil {
+            Announcer.say("Sayfalardaki yazı okunuyor. \(count) sayfa var, bitince kitap başlayacak.")
+        } else if let old, count >= 20, done < count, old.done * 4 / count != done * 4 / count {
+            Announcer.say("Yüzde \(done * 4 / count * 25)", isDetail: true)
+        }
+    }
+
     private func fail(_ reason: String?) {
+        scan = nil
         failure = reason
         status = .failed
         isPlaying = false

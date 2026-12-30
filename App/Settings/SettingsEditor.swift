@@ -69,6 +69,8 @@ struct PlaybackSettings: View {
 
     private var values: SettingsValues { editor.values }
     private var isForFile: Bool { editor.file != nil }
+    /// Genel ayarlarda da doğrudur; bilinen bir dosyaysa türüne bakılır.
+    private var isPDF: Bool { editor.file.map { $0.fingerprint.lowercased().contains(".pdf|") } ?? true }
     private var showsVideo: Bool { kind == nil || kind == .video }
     private var showsBook: Bool { kind == nil || kind == .book }
 
@@ -162,10 +164,12 @@ struct PlaybackSettings: View {
             )
             toggle("Duraklattıktan sonra cümlenin başından sürsün", \.resumesAtSentenceStart)
             choice("Dolaşma şekli", \.bookStep, BookStep.allCases, label: \.title)
+            if isPDF { toggle("PDF'lerde yazı sayfa resminden okunsun (OCR)", \.readsPageImages) }
         } header: { header("Kitap okuma") } footer: {
             footer("PDF, EPUB, Word ve metin belgeleri telefondaki seslerle okunur. "
                 + (isForFile ? "" : "Standart hız, kendi hızını seçmediğin kitaplarda geçerlidir; kitap okurken seçtiğin hız yalnızca o kitapta kalır. ")
-                + "Süreler okuma hızına göre hesaplanır; seçtiğin ses okudukça daha doğru olur.")
+                + "Süreler okuma hızına göre hesaplanır; seçtiğin ses okudukça daha doğru olur."
+                + (isPDF ? " Taranmış belgelerin yazısı her zaman sayfa resminden okunur. OCR'yi yalnızca bir PDF bozuk harflerle okunuyorsa aç; sayfalar baştan taranır ve yer işaretleri biraz kayabilir." : ""))
         }
     }
 

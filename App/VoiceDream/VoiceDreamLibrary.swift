@@ -108,6 +108,9 @@ enum VoiceDreamLibrary {
             return aligned(file, title: title, record, try await BookReader.read(file))
         } catch BookError.protected {
             throw BookError.protected
+        } catch BookError.scanned where record.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // Voice Dream'in de okumadığı taranmış belge; yazısı FePlay'de açılınca okunur.
+            return Prepared(file: file, title: title, openedAt: record.openedAt)
         } catch {
             try Task.checkCancellation()
             return nil

@@ -185,11 +185,49 @@ final class AppModel {
     }
 
     func openPhotos(_ selection: [PhotosPickerItem]) async {
-        let (urls, failed) = await photos.importMovies(selection)
+        var picked = await photos.load(selection)
+        var urls = picked.movies
+        // Birlikte seçilen fotoğraflar tek bir belgenin sayfalarıdır.
+        if !picked.images.isEmpty {
+            let images = picked.images
+            if let document = try? await Task.detached(operation: { try ScannedDocument.write(images, named: ScannedDocument.name()) }).value {
+                urls.append(document)
+            } else {
+                picked.failed += images.count
+            }
+        }
         await waitForPickerToClose()
         player.open(urls.map { MediaItem(url: $0) })
-        if failed > 0 {
-            fail(failed == 1 ? "Bir video Fotoğraflar'dan alınamadı." : "\(failed) video Fotoğraflar'dan alınamadı.")
+        if picked.failed > 0 {
+            fail(picked.failed == 1 ? "Bir dosya Fotoğraflar'dan alınamadı." : "\(picked.failed) dosya Fotoğraflar'dan alınamadı.")
+        }
+    }
+
+    /// Kamerayla çekilen sayfalar. Başka yerde kopyası olmadığı için doğrudan Kaydedilenler'e konur.
+    func openScan(_ outcome: DocumentCamera.Outcome) async {
+        await waitForPickerToClose()
+        switch outcome {
+        case .cancelled: return
+        case let .failed(error): errorMessage = "Kamera kullanılamadı. \(error.localizedDescription)"
+        case let .pages(scan):
+            Announcer.say("Sayfalar hazırlanıyor")
+            var pages: [Data] = []
+            for index in 0..<scan.pageCount {
+                let image = scan.imageOfPage(at: index)
+                if let page = await Task.detached(operation: { image.jpegData(compressionQuality: 0.9) }).value { pages.append(page) }
+            }
+            do {
+                let file = try await Task.detached { [pages] in try ScannedDocument.write(pages, named: ScannedDocument.name()) }.value
+                let item = MediaItem(url: file)
+                if let id = await library.save(item, quietly: true), let saved = library.items.first(where: { $0.id == id }) {
+                    try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+                    await present([library.mediaItem(for: saved)])
+                } else {
+                    await present([item])
+                }
+            } catch {
+                errorMessage = "Taranan sayfalar kaydedilemedi. \(error.localizedDescription)"
+            }
         }
     }
 
@@ -232,18 +270,18 @@ final class AppModel {
     private func repairTitle(of item: MediaItem, from book: Book) {
         let saved = library.items.first { library.url(for: $0) == item.url }
         // Kaydedilen kitabın adına bir kez bakılır; kullanıcının sonradan verdiği ada karışılmaz.
-        if let saved, saved.isTitleChecked == true {
+        if let saved, !saved.needsTitleCheck {
             if saved.title != item.title { player.rename(item.url, to: saved.title) }
             return
         }
         Task {
-            guard let title = await Task.detached(operation: { BookTitle.repaired(item.title, from: book) }).value else { return }
             if let saved {
-                guard library.repairTitle(saved.id, to: title) else { return }
-            } else {
+                let title = await saved.checkedTitle(from: book)
+                if library.repairTitle(saved.id, to: title) { player.rename(item.url, to: title) }
+            } else if let title = await Task.detached(operation: { BookTitle.repaired(item.title, from: book) }).value {
                 recents.rename(item, to: title)
+                player.rename(item.url, to: title)
             }
-            player.rename(item.url, to: title)
         }
     }
 

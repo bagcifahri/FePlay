@@ -27,6 +27,8 @@ enum PlaybackEvent: Equatable {
     case boundary
     case finished
     case failed
+    /// Belge taranmış; sayfalarındaki yazı okunuyor.
+    case scanning(done: Int, count: Int)
     /// Dosya açılamadı; nedeni kullanıcıya söylenir.
     case rejected(String)
     /// Oynatma, kullanıcının düzeltebileceği bir nedenle durdu.
@@ -51,6 +53,8 @@ protocol PlaybackEngine: AnyObject {
     var equalizer: EqualizerSettings { get set }
     /// Yalnızca kitaplarda.
     var speech: SpeechSettings { get set }
+    /// PDF'in kendi yazısı yerine sayfa resimleri okunsun mu? Bir sonraki `load`da geçerli olur.
+    var readsPageImages: Bool { get set }
     /// Görüntüyü ekrana bağlamak için.
     var videoPlayer: AVPlayer? { get }
     /// Açık dosyanın görüntüsü `videoPlayer`dan gelmiyorsa onu çizen görünüm.
@@ -67,6 +71,10 @@ protocol PlaybackEngine: AnyObject {
 extension PlaybackEngine {
     var speech: SpeechSettings {
         get { SpeechSettings() }
+        set {}
+    }
+    var readsPageImages: Bool {
+        get { false }
         set {}
     }
 }

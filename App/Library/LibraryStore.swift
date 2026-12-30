@@ -13,6 +13,8 @@ struct SavedItem: Codable, Identifiable, Equatable, Sendable {
     var duration: Double?
     /// Kitabın adında kaybolmuş Türkçe harf olup olmadığına bakıldı mı?
     var isTitleChecked: Bool?
+    /// 0.14.0'a kadar bozulabilen ada yeniden bakıldı mı?
+    var isTitleRechecked: Bool?
     /// `nil` ise dosya ana listededir.
     var folderID: UUID?
 
@@ -27,11 +29,21 @@ struct SavedItem: Codable, Identifiable, Equatable, Sendable {
 
     var kind: MediaItem.Kind { MediaItem.Kind(fileExtension: (fileName as NSString).pathExtension) }
     var fingerprint: String { MediaItem.fingerprint(fileName: fileName, size: size) }
-    /// Dosyanın adıyla duran, Türkçe harfi olmayan ve daha bakılmamış kitap.
+    /// Dosyanın adıyla duran, Türkçe harfi olmayan ve daha bakılmamış ya da eski sürümde yanlış düzeltilmiş olabilecek kitap.
     var needsTitleCheck: Bool {
-        kind == .book && isTitleChecked != true && title == originalTitle && BookTitle.needsRepair(title)
+        guard kind == .book, isTitleRechecked != true else { return false }
+        if isTitleChecked == true { return BookTitle.needsRecheck(title, original: originalTitle) }
+        return title == originalTitle && BookTitle.needsRepair(title)
     }
     var originalTitle: String { (fileName as NSString).deletingPathExtension }
+
+    /// Kitabın yazısına bakılarak düzeltilmiş ad.
+    func checkedTitle(from book: Book) async -> String {
+        let (title, original, isChecked) = (title, originalTitle, isTitleChecked == true)
+        return await Task.detached {
+            isChecked ? BookTitle.rechecked(title, original: original, from: book) : BookTitle.repaired(title, from: book) ?? title
+        }.value
+    }
 }
 
 struct SavedFolder: Codable, Identifiable, Equatable, Sendable {
@@ -218,6 +230,7 @@ final class LibraryStore {
             guard inspected != item, let index = items.firstIndex(where: { $0.id == item.id }) else { continue }
             items[index].duration = inspected.duration
             items[index].isTitleChecked = inspected.isTitleChecked
+            items[index].isTitleRechecked = inspected.isTitleRechecked
             // Bu sırada kullanıcı adı değiştirmiş olabilir.
             if items[index].title == item.title { items[index].title = inspected.title }
             didChange = true
@@ -236,9 +249,9 @@ final class LibraryStore {
         guard let book = try? await BookReader.read(url) else { return item }
         item.duration = book.duration
         if item.needsTitleCheck {
-            let title = item.title
-            item.title = await Task.detached { BookTitle.repaired(title, from: book) }.value ?? title
+            item.title = await item.checkedTitle(from: book)
             item.isTitleChecked = true
+            item.isTitleRechecked = true
         }
         return item
     }
@@ -248,6 +261,7 @@ final class LibraryStore {
         guard let index = items.firstIndex(where: { $0.id == id }), items[index].needsTitleCheck else { return false }
         items[index].title = title
         items[index].isTitleChecked = true
+        items[index].isTitleRechecked = true
         persist()
         return true
     }

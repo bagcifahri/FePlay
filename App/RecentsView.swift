@@ -8,6 +8,7 @@ struct RecentsView: View {
 
     @State private var isPickingFiles = false
     @State private var isPickingPhotos = false
+    @State private var isScanning = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var settingsTarget: FileSettingsTarget?
     @State private var infoTarget: FileInfoTarget?
@@ -43,8 +44,15 @@ struct RecentsView: View {
             selection: $pickedPhotos,
             maxSelectionCount: 50,
             selectionBehavior: .ordered,
-            matching: .videos
+            matching: .any(of: [.videos, .images])
         )
+        .fullScreenCover(isPresented: $isScanning) {
+            DocumentCamera { outcome in
+                isScanning = false
+                Task { await model.openScan(outcome) }
+            }
+            .ignoresSafeArea()
+        }
         .onChange(of: pickedPhotos) {
             guard !pickedPhotos.isEmpty else { return }
             let selection = pickedPhotos
@@ -59,6 +67,15 @@ struct RecentsView: View {
         Menu {
             Button("Dosyalar'dan Aç", systemImage: "folder") { isPickingFiles = true }
             Button("Fotoğraflar'dan Aç", systemImage: "photo.on.rectangle") { isPickingPhotos = true }
+            if DocumentCamera.isSupported {
+                Button("Kamerayla Belge Tara", systemImage: "doc.viewfinder") {
+                    if DocumentCamera.isDenied {
+                        model.errorMessage = "FePlay'in kamerayı kullanmasına izin verilmemiş. iPhone'un Ayarlar uygulamasında FePlay'e girip Kamera'yı aç."
+                    } else {
+                        isScanning = true
+                    }
+                }
+            }
         } label: {
             Label("Dosya aç", systemImage: "plus")
         }
@@ -127,8 +144,8 @@ private struct PhotoImportBar: View {
     var body: some View {
         if let status = importer.status {
             let title = status.total > 1
-                ? "Video hazırlanıyor: \(status.current) / \(status.total)"
-                : "Video hazırlanıyor"
+                ? "Seçtiklerin hazırlanıyor: \(status.current) / \(status.total)"
+                : "Seçtiğin dosya hazırlanıyor"
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title).font(.headline).accessibilityHidden(true)
@@ -141,7 +158,7 @@ private struct PhotoImportBar: View {
             .padding(16)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .padding(.horizontal, 12)
-            .onAppear { AccessibilityNotification.Announcement("Video hazırlanıyor").post() }
+            .onAppear { AccessibilityNotification.Announcement(title).post() }
         }
     }
 }

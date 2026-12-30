@@ -37,6 +37,7 @@ struct FileSettings: Equatable, Sendable {
         "sentencePause": Setting(\.sentencePause),
         "resumesAtSentenceStart": Setting(\.resumesAtSentenceStart),
         "bookStep": Setting(\.bookStep),
+        "readsPageImages": Setting(\.readsPageImages),
     ]
     private static let names = Dictionary(uniqueKeysWithValues: settings.map { ($0.value.path, $0.key) })
     static var allNames: Set<String> { Set(settings.keys) }

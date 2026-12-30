@@ -181,6 +181,7 @@ Sırası isteğine göre belirlenir:
 - 0.12.0'da: Kitap okuma: PDF, EPUB, Word, metin ve benzeri belgeler telefonun sesleriyle okunur
 - 0.13.0'da: Kitapta 6 kata kadar hız ve dakikada okunan kelime; gerçek okuma hızına göre kalan süre; standart okuma hızı ve kitaba özel hız; dosya adında kaybolmuş Türkçe harflerin düzeltilmesi; Türkçe harfleri tanıyan arama; takılan ses motorunun yeniden başlatılması
 - 0.14.0'da: Voice Dream'deki kitapların kaldığın yerlerle aktarılması; 4 kattan hızlı okuyamayan seste okumanın 4 katla sürmesi ve nedeninin söylenmesi
+- 0.15.0'da: Taranmış PDF'lerin, fotoğrafların ve kamerayla çekilen kâğıtların okunması (OCR); yabancı adları bozan ad düzeltmenin ("krıstın") giderilmesi
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 

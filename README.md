@@ -26,7 +26,11 @@ Mac gerekmez. `main` dalına gönderilen her değişiklikte `.github/workflows/b
 
 ## Kitap okuma
 
-PDF, EPUB, DOCX, DOC, ODT, RTF, FB2, HTML, Markdown ve düz metin okunur (`App/Books`). Belgeler ek bir kitaplık olmadan, uygulamanın kendi okuyucularıyla açılır; sesi iOS'un `AVSpeechSynthesizer`'ı verir. Hız 0,5–6 kattır; 4 kattan hızlısında üretilen ses ayrıca hızlandırılır. Parolalı, kopya korumalı (DRM) ve yalnızca resimden oluşan (taranmış) belgeler okunamaz.
+PDF, EPUB, DOCX, DOC, ODT, RTF, FB2, HTML, Markdown ve düz metin okunur (`App/Books`). Belgeler ek bir kitaplık olmadan, uygulamanın kendi okuyucularıyla açılır; sesi iOS'un `AVSpeechSynthesizer`'ı verir. Hız 0,5–6 kattır; 4 kattan hızlısında üretilen ses ayrıca hızlandırılır. Parolalı ve kopya korumalı (DRM) belgeler okunamaz.
+
+Taranmış PDF'lerin ve kâğıt fotoğraflarının yazısı telefonda, iOS'un `Vision` çatısıyla okunur (`App/Books/Scan`); hiçbir sayfa telefondan çıkmaz. Sayfalar bir kez taranır, okunan yazı saklanır, yarıda kalan tarama kaldığı sayfadan sürer. Kamerayla ya da Fotoğraflar'dan alınan sayfalar tek bir PDF'te toplanır.
+
+iOS'un Türkçede karıştırdığı harfler ("rüzgår", "ağzındakı", "Istanbul") uygulamayla gelen bir sözcük sıklığı listesiyle düzeltilir (`ScanSpelling`). `App/Books/Scan/Sozluk` içindeki listeleri `scripts/sozluk.py`, [Türkçe Vikipedi](https://tr.wikipedia.org)'nin metinlerinden ve [FrequencyWords](https://github.com/hermitdave/FrequencyWords)'ün altyazı sayımlarından üretir. İki kaynak da [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.tr) lisanslıdır; bu listeler de aynı lisansla dağıtılır.
 
 Voice Dream'in iCloud'daki kitaplığı Ayarlar'dan aktarılır (`App/VoiceDream`): kitaplar, kaldığın yerler ve yer işaretleri alınır, Voice Dream'e dokunulmaz.
 

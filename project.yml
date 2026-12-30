@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.14.0"
+    MARKETING_VERSION: "0.15.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -38,6 +38,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleLocalizations: [tr]
         ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Kâğıttaki yazıyı okumak için sayfaların fotoğrafını çekerken kullanılır.
         NSFaceIDUsageDescription: Kilitlediğin klasör ve çalma listelerini açmak için kullanılır.
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
@@ -104,6 +105,11 @@ targets:
               - org.oasis-open.opendocument.text
               - net.daringfireball.markdown
               - app.feplay.fictionbook
+              - public.image
+              - public.jpeg
+              - public.png
+              - public.heic
+              - public.tiff
         # iOS'un kendiliğinden tanımadığı türler. Bildirilmezse Dosyalar'da seçilemez ve FePlay ile paylaşılamazlar.
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: org.matroska.mkv
@@ -239,6 +245,7 @@ targets:
               || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.microsoft.word.doc"
               || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "org.oasis-open.opendocument.text"
               || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "app.feplay.fictionbook"
+              || ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image"
               ).@count >= 1).@count >= 1
     entitlements:
       path: Generated/FePlayShare.entitlements

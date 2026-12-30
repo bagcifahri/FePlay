@@ -4,7 +4,7 @@ import Observation
 import PhotosUI
 import SwiftUI
 
-/// Fotoğraflar'dan seçilen videoları geçici olarak hazırlar. iOS bu videoları yalnızca kopya olarak verir.
+/// Fotoğraflar'dan seçilenleri geçici olarak hazırlar. iOS bunları yalnızca kopya olarak verir.
 @MainActor
 @Observable
 final class PhotoImporter {
@@ -18,19 +18,28 @@ final class PhotoImporter {
     private(set) var progress: Progress?
     @ObservationIgnored private var isCancelled = false
 
-    func importMovies(_ selection: [PhotosPickerItem]) async -> (urls: [URL], failed: Int) {
-        isCancelled = false
-        var urls: [URL] = []
+    struct Picked {
+        var movies: [URL] = []
+        /// Yazısı okunacak fotoğraflar.
+        var images: [Data] = []
         var failed = 0
+    }
+
+    func load(_ selection: [PhotosPickerItem]) async -> Picked {
+        isCancelled = false
+        var picked = Picked()
         for (index, item) in selection.enumerated() {
             status = Status(current: index + 1, total: selection.count)
-            let url = await load(item)
+            if item.supportedContentTypes.contains(where: { $0.conforms(to: .image) }) {
+                if let image = await load(Data.self, from: item) { picked.images.append(image) } else { picked.failed += 1 }
+            } else {
+                if let movie = await load(PickedMovie.self, from: item) { picked.movies.append(movie.url) } else { picked.failed += 1 }
+            }
             if isCancelled { break }
-            if let url { urls.append(url) } else { failed += 1 }
         }
         status = nil
         progress = nil
-        return isCancelled ? ([], 0) : (urls, failed)
+        return isCancelled ? Picked() : picked
     }
 
     func cancel() {
@@ -39,10 +48,10 @@ final class PhotoImporter {
         status = nil
     }
 
-    private func load(_ item: PhotosPickerItem) async -> URL? {
+    private func load<Value: Transferable & Sendable>(_ type: Value.Type, from item: PhotosPickerItem) async -> Value? {
         await withCheckedContinuation { continuation in
-            progress = item.loadTransferable(type: PickedMovie.self) { @Sendable result in
-                continuation.resume(returning: (try? result.get())?.url)
+            progress = item.loadTransferable(type: type) { @Sendable result in
+                continuation.resume(returning: (try? result.get()) ?? nil)
             }
         }
     }

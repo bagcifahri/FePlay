@@ -12,6 +12,7 @@ final class MediaEngine: PlaybackEngine {
     var playsVideoInBackground = true { didSet { engines.forEach { $0.playsVideoInBackground = playsVideoInBackground } } }
     var equalizer = EqualizerSettings() { didSet { engines.forEach { $0.equalizer = equalizer } } }
     var speech = SpeechSettings() { didSet { book?.speech = speech } }
+    var readsPageImages = false { didSet { book?.readsPageImages = readsPageImages } }
 
     var videoPlayer: AVPlayer? { apple.videoPlayer }
     var videoView: UIView? { active.videoView }
@@ -71,6 +72,7 @@ final class MediaEngine: PlaybackEngine {
         let engine = BookEngine()
         book = engine
         engine.speech = speech
+        engine.readsPageImages = readsPageImages
         connect(engine)
         return engine
     }
