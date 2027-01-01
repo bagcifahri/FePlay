@@ -24,7 +24,7 @@ final class PlayerController {
     private static let rateKey = "hiz"
     /// 0.12.0 kitapların ortak hızını burada tutuyordu; artık bir ayar (`bookRate`).
     private static let oldBookRateKey = "kitap-hizi"
-    private static let rateLimits: ClosedRange<Float> = 0.5...3
+    private static let rateLimits: ClosedRange<Float> = 0.25...3
 
     private(set) var queue: [MediaItem] = []
     private(set) var index = 0
@@ -362,6 +362,25 @@ final class PlayerController {
     func seek(toPercent percent: Int) {
         guard let book else { return }
         seek(to: book.time(at: book.offset(atPercent: Double(percent))))
+    }
+
+    /// Böyle bir sayfa yoksa `false` döner.
+    func go(toPage page: Int) -> Bool {
+        guard status == .ready, let book, let start = book.start(ofPage: page) else { return false }
+        seek(to: book.time(at: start))
+        let reached = book.page(at: start)
+        if reached == page {
+            announcePlace("Sayfa \(page). \(book.sentence(at: start).text)")
+        } else {
+            Announcer.say("\(page). sayfada okunacak yazı yok, \(reached). sayfaya gidildi")
+        }
+        return true
+    }
+
+    func go(to chapter: Book.Chapter) {
+        guard status == .ready, let book else { return }
+        seek(to: book.time(at: chapter.start))
+        announcePlace(chapter.title)
     }
 
     /// Okurken yeni yer zaten duyulur; duyuru yalnızca duraklatılmışken yapılır.

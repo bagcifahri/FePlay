@@ -122,6 +122,27 @@ final class MediaEngineTests: XCTestCase {
         XCTAssertFalse(events.contains(.failed))
     }
 
+    /// 0,25 kat, hem VLC'de hem iOS'un oynatıcısında gerçekten dörtte bir hızdır.
+    func testSlowestRate() async throws {
+        let video = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+        try UITestSupport.writeVideo(to: video, seconds: 10)
+        defer { try? FileManager.default.removeItem(at: video) }
+        engine.rate = 0.25
+        for file in [try sample("ornek.mkv"), try sample("ornek.ogg"), video] {
+            events = []
+            engine.load(file, startAt: 0)
+            try await wait("açılma") { details != nil }
+            engine.play()
+            try await wait("çalma") { (times.last ?? 0) > 0.3 }
+            let (start, first) = (Date.now, times.last ?? 0)
+            try await Task.sleep(for: .seconds(10))
+            let speed = ((times.last ?? 0) - first) / Date.now.timeIntervalSince(start)
+            print("FePlay: \(file.pathExtension) 0,25 katta \(speed)")
+            XCTAssertEqual(speed, 0.25, accuracy: 0.12, file.pathExtension)
+            engine.unload()
+        }
+    }
+
     func testPausingWhileOpeningIsRespected() async throws {
         _ = try await open("ornek.mkv")
         engine.play()

@@ -106,6 +106,58 @@ struct BookPosition: View {
     private static func rounded(_ percent: Double) -> Int { Int((percent / Double(step)).rounded()) * step }
 }
 
+/// Sayfaya gitme, dolaşma şekli ve bölümler.
+struct BookNavigation: View {
+    let player: PlayerController
+    let onShowPages: () -> Void
+    let onShowChapters: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            // Büyük yazıda üçü yan yana sığmaz.
+            VStack(spacing: 12) {
+                BookStepMenu(player: player)
+                HStack(spacing: 24) {
+                    pages
+                    chapters
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
+                pages
+                Spacer(minLength: 0)
+                BookStepMenu(player: player)
+                Spacer(minLength: 0)
+                chapters
+            }
+        }
+    }
+
+    private var pages: some View {
+        button("Sayfaya git", "book.pages", action: onShowPages)
+    }
+
+    private var chapters: some View {
+        let count = player.book?.chapters.count ?? 0
+        return button("Bölümler", "list.number", action: onShowChapters)
+            .accessibilityValue(count == 0 ? "Yok" : "\(count) bölüm")
+    }
+
+    private func button(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            ToolIcon(symbol: symbol)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .disabled(player.status != .ready)
+    }
+}
+
 /// Kitapta ileri ve geri gidince ne kadar gidileceğini seçer. VoiceOver'da tek parmakla yukarı aşağı kaydırarak
 /// da değişir.
 struct BookStepMenu: View {

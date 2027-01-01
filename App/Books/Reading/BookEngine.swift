@@ -219,7 +219,8 @@ final class BookEngine: PlaybackEngine {
         case .interrupted: pause()
         case .stalled: if isPlaying { recover() }
         case let .limited(reason):
-            onEvent?(.notice("Bu ses 4 kattan hızlı okuyamadı, okuma 4 katla sürüyor. Nedeni: \(reason)"))
+            let limit = rate < 1 ? "0,5 kattan yavaş okuyamadı, okuma 0,5" : "4 kattan hızlı okuyamadı, okuma 4"
+            onEvent?(.notice("Bu ses \(limit) katla sürüyor. Nedeni: \(reason)"))
         case let .word(id, location):
             guard let book, let index = queue.firstIndex(where: { $0.id == id }) else { return }
             queue.removeFirst(index)
@@ -306,8 +307,7 @@ final class BookEngine: PlaybackEngine {
             stalls = 0
             if !hasHeardWord { reportsWords = false }
             if isTimed {
-                // Seçilen hıza çıkamayan ses 4 katla okur.
-                let real = speaker.isLimited ? min(rate, SpeechRate.fastest) : rate
+                let real = speaker.isLimited ? SpeechRate.natural(rate) : rate
                 onEvent?(.read(characters: piece.length, seconds: elapsed * Double(real)))
             }
         }

@@ -1,7 +1,7 @@
 import AVFoundation
 
-/// iOS'un ses motoru en çok 4 kat hızla okur (`SpeechRate.fastest`). Daha hızlısı için cümlenin sesi önce ürettirilir,
-/// sonra perdesi değişmeden hızlandırılıp çalınır.
+/// iOS'un ses motoru en az 0,5, en çok 4 kat hızla okur (`SpeechRate.natural`). Ötesi için cümlenin sesi önce
+/// ürettirilir, sonra perdesi değişmeden hızlandırılıp ya da yavaşlatılıp çalınır.
 ///
 /// Çalmak için `AVAudioEngine` kullanılmaz: ses sunucusu geç yanıt verince iOS uygulamayı kapatıyordu.
 @MainActor
@@ -32,13 +32,16 @@ final class StretchedSpeaker: NSObject {
     private var idleTicks = 0
     /// Sesi gerçekten ilerleyen son cümle.
     private var heardID: Int?
+    /// Çalan sesin son denetimdeki konumu.
+    private var lastTime = 0.0
 
     override init() {
         super.init()
         synthesizer.delegate = self
     }
 
-    /// `utterance` en yüksek hızda hazırlanmıştır; üzerine `factor` kat hızlandırılır. `AVAudioPlayer` en çok 2 kata çıkar.
+    /// `utterance` ses motorunun en yakın hızıyla hazırlanmıştır; `factor` kat hızlandırılır. `AVAudioPlayer` 0,5 ile 2 kat
+    /// arasında çalar.
     func speak(_ speech: Speech, _ utterance: AVSpeechUtterance, factor: Float) {
         // Kısık ses, boş kayıt sanılmasın; düzeyi çalar ayarlar.
         utterance.volume = 1
@@ -66,7 +69,7 @@ final class StretchedSpeaker: NSObject {
         return (piece.speech.voice, "Hazırlanan ses çalınmadı (\(player.isPlaying ? "çalıyor" : "duruyor"), konum \(player.currentTime)).")
     }
 
-    /// Ses hazırlandıkça ve çalmaya başlatıldıkça değişir.
+    /// Ses hazırlandıkça ve çaldıkça değişir.
     var progress: Int { steps + (pieces.lazy.compactMap(\.recording).first?.count ?? 0) }
 
     // MARK: Üretme
@@ -132,7 +135,7 @@ final class StretchedSpeaker: NSObject {
         // Ses düzeneğinin açılması saniyelerce sürebilir. Bu, takılma sayılmasın; sesin ilerlemesi buradan sonra beklenir.
         steps += 1
         let seconds = Date.now.timeIntervalSince(start)
-        if seconds > 1 { NSLog("FePlay: hızlı okumanın sesi %.1f saniyede açıldı", seconds) }
+        if seconds > 1 { NSLog("FePlay: hazırlanan ses %.1f saniyede açıldı", seconds) }
         guard isPlaying else { return fail("Ses çalmaya başlamadı.") }
         guard ticker == nil else { return }
         ticker = Task { [weak self] in
@@ -163,6 +166,11 @@ final class StretchedSpeaker: NSObject {
         guard player.isPlaying else { return resume(piece, player) }
         idleTicks = 0
         guard player.currentTime > 0 else { return }
+        if player.currentTime != lastTime {
+            // Yavaş okumada uzun bir sözcük saniyelerce sürer; bu takılma sayılmasın.
+            lastTime = player.currentTime
+            steps += 1
+        }
         let silence = piece.speech.delay * Double(piece.factor)
         let elapsed = player.currentTime - silence
         heardID = piece.speech.id
@@ -184,7 +192,7 @@ final class StretchedSpeaker: NSObject {
         idleTicks += 1
         guard idleTicks >= 10 else { return }
         idleTicks = 0
-        NSLog("FePlay: hızlı okumanın sesi durmuş, sürdürülüyor")
+        NSLog("FePlay: hazırlanan ses durmuş, sürdürülüyor")
         player.play()
     }
 }

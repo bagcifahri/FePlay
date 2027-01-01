@@ -159,10 +159,10 @@ final class AppSettings {
 extension SettingsValues {
     /// Hız menüsündeki seçenekler. O anki hız listede yoksa eklenir.
     func rates(including current: Float, isBook: Bool = false) -> [Float] {
-        let slow = [50, 75, 100, 125, 150, 175, 200]
+        let slow = [25, 50, 75, 100, 125, 150, 175, 200]
         let percents = rateStep == 25
             ? slow + (isBook ? [225, 250, 275, 300, 325, 350, 375, 400, 450, 500, 550, 600] : [250, 300])
-            : Array(stride(from: 50, through: isBook ? 600 : 300, by: max(1, rateStep)))
+            : [25] + stride(from: 30, through: isBook ? 600 : 300, by: max(1, rateStep))
         let rates = percents.map { Float($0) / 100 }
         return rates.contains(current) ? rates : (rates + [current]).sorted()
     }

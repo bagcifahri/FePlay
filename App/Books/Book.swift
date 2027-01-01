@@ -12,9 +12,12 @@ final class Book: Sendable {
         var end: Int { start + length }
     }
 
-    struct Chapter: Equatable, Sendable {
+    /// İki bölüm aynı yerden başlamaz.
+    struct Chapter: Identifiable, Equatable, Sendable {
         let title: String
         let start: Int
+
+        var id: Int { start }
     }
 
     /// Bir belgenin ne kadar süreceği, sese ve cümle aralarındaki beklemeye göre değişir. Yer işaretleri ve kalınan yer
@@ -50,17 +53,15 @@ final class Book: Sendable {
         var sentences: [Sentence] = []
         /// Her cümlenin taslaktaki yeri.
         var places: [BookDraft.Place] = []
-        /// Her paragrafın ilk cümlesi; okunacak bir şeyi olmayan paragrafta sonrakinin.
-        var firstSentences: [Int] = []
         var paragraphStarts: [Int] = []
         var start = 0
         var words = 0
         for (index, paragraph) in draft.paragraphs.enumerated() {
             try Task.checkCancellation()
-            firstSentences.append(sentences.count)
+            let first = sentences.count
             for (location, text) in splitter.split(paragraph) {
                 let sentence = Sentence(text: text, start: start, length: text.utf16.count)
-                if sentences.count == firstSentences[index] { paragraphStarts.append(start) }
+                if sentences.count == first { paragraphStarts.append(start) }
                 sentences.append(sentence)
                 places.append(BookDraft.Place(paragraph: index, offset: location))
                 words += text.split(whereSeparator: \.isWhitespace).count
@@ -74,8 +75,9 @@ final class Book: Sendable {
         wordCount = words
 
         var chapters: [Chapter] = []
-        for chapter in draft.chapters where chapter.paragraph < firstSentences.count {
-            let first = firstSentences[chapter.paragraph]
+        var first = 0
+        for chapter in draft.chapters {
+            while first < places.count, places[first] < chapter.place { first += 1 }
             guard first < sentences.count, chapters.last?.start != sentences[first].start else { continue }
             chapters.append(Chapter(title: chapter.title, start: sentences[first].start))
         }
@@ -142,6 +144,12 @@ final class Book: Sendable {
 
     /// 1'den başlar.
     func page(at offset: Int) -> Int { (pageStarts.lastIndex(notAfter: offset) ?? 0) + 1 }
+    /// Sayfanın ilk cümlesi; böyle bir sayfa yoksa `nil`. Sondaki boş sayfalar kitabı bitirmesin diye son cümlede kalınır.
+    func start(ofPage page: Int) -> Int? {
+        guard page > 0, page <= pageStarts.count else { return nil }
+        return min(pageStarts[page - 1], sentences[sentences.count - 1].start)
+    }
+
     func chapter(at offset: Int) -> Chapter? { chapterStarts.lastIndex(notAfter: offset).map { chapters[$0] } }
     /// Kitap bitmeden 100 olmaz.
     func percent(at offset: Int) -> Int {

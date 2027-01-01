@@ -102,6 +102,74 @@ final class BookUITests: AppTestCase {
         capture("kitap-listede")
     }
 
+    func testGoToPage() throws {
+        let app = openBook(file: "kitap.pdf")
+        any("Duraklat", in: app).tap()
+        app.buttons["Sayfaya git"].tap()
+        let field = app.textFields["Sayfa numarası"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.keys["5"].waitForExistence(timeout: 5), "sayısal klavye açılmadı")
+        XCTAssertFalse(app.keyboards.keys["a"].exists)
+        let go = app.collectionViews.buttons["Sayfaya git"]
+        XCTAssertFalse(go.isEnabled)
+        field.typeText("45")
+        go.tap()
+        XCTAssertTrue(any("1 ile 3 arasında bir sayı yaz.", in: app).waitForExistence(timeout: 5))
+        capture("kitap-sayfa-hatali")
+        try audit(app, excluding: [.contrast, .textClipped])
+        field.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "3")
+        capture("kitap-sayfa")
+        go.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Sayfa 3, toplam 3 sayfa", in: app).waitForExistence(timeout: 5))
+    }
+
+    func testChapters() throws {
+        let html = (1...40).map { "<h2>\($0). Bölüm</h2>" + String(repeating: "<p>Yaşlı balıkçı denize baktı ve uzun uzun düşündü.</p>", count: 30) }
+        let file = FileManager.default.temporaryDirectory.appending(path: "bolumlu.html")
+        try Data("<html><body>\(html.joined())</body></html>".utf8).write(to: file)
+        let app = launch(["--bos"], made: [file])
+        openPlayer("bolumlu, ", in: app)
+        any("Duraklat", in: app).tap()
+        XCTAssertEqual(app.buttons["Bölümler"].value as? String, "40 bölüm")
+        app.buttons["Bölümler"].tap()
+        let second = row("2. Bölüm, Sayfa ", in: app)
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.label.contains(", yüzde 2"), second.label)
+        XCTAssertTrue(row("1. Bölüm, Sayfa 1, yüzde 0, Şu an bu bölümdesin", in: app).exists)
+        capture("kitap-bolumler")
+        try audit(app, excluding: [.contrast, .textClipped])
+
+        let field = app.searchFields["Bölüm ara"]
+        field.tap()
+        field.typeText("27. bolum")
+        let found = row("27. Bölüm, Sayfa ", in: app)
+        XCTAssertTrue(found.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5))
+        capture("kitap-bolum-arama")
+        found.tap()
+        XCTAssertTrue(app.navigationBars["Bölümler"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(any("27. Bölüm", in: app).waitForExistence(timeout: 5))
+
+        // Liste, okunan bölüme kaydırılmış açılır.
+        app.buttons["Bölümler"].tap()
+        let current = row("27. Bölüm, Sayfa ", in: app)
+        XCTAssertTrue(current.waitForExistence(timeout: 5))
+        XCTAssertTrue(current.label.contains("Şu an bu bölümdesin"), current.label)
+        XCTAssertTrue(current.isHittable)
+        capture("kitap-bolumler-ortada")
+        app.buttons["Bitti"].tap()
+
+        // En yavaş hız.
+        row("Hız", in: app).tap()
+        let slowest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '0,25 kat'")).firstMatch
+        XCTAssertTrue(slowest.waitForExistence(timeout: 5))
+        capture("kitap-en-yavas")
+        slowest.tap()
+        let menu = app.buttons.matching(NSPredicate(format: "label == 'Hız' AND value BEGINSWITH '0,25 kat'")).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+    }
+
     func testBookSettings() throws {
         let app = openBook()
         any("Duraklat", in: app).tap()

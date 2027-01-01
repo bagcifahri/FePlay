@@ -67,6 +67,10 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(book.page(at: book.length), 2)
         XCTAssertEqual(book.chapter(at: book.length)?.title, "İki")
 
+        XCTAssertEqual(book.start(ofPage: 1), 0)
+        XCTAssertEqual(text(book.start(ofPage: 2)), "İki")
+        for page in [0, -1, 3, Int.max] { XCTAssertNil(book.start(ofPage: page)) }
+
         // Saniyeye çevirip geri dönünce yer değişmemeli.
         for sentence in book.sentences { XCTAssertEqual(book.offset(at: book.time(at: sentence.start)), sentence.start) }
         XCTAssertEqual(book.wordStart(at: second.start + 9), second.start + 7)
@@ -120,6 +124,8 @@ final class BookTests: XCTestCase {
         XCTAssertTrue(rates.allSatisfy { (0...1).contains($0) })
         XCTAssertEqual(SpeechRate.system(SpeechRate.fastest), 1)
         XCTAssertEqual(SpeechRate.system(6), 1)
+        XCTAssertEqual(SpeechRate.system(0.25), 0)
+        XCTAssertEqual([0.25, 0.5, 1, 4, 6].map(SpeechRate.natural), [0.5, 0.5, 1, 4, 4])
     }
 
     /// "ş" harfi, "s" ile ayrı bir çengel olarak yazılmış dosya adları.
@@ -356,6 +362,16 @@ final class BookEngineTests: XCTestCase {
         engine.pause()
     }
 
+    func testVoiceThatCannotReadSlowerContinues() async throws {
+        let (engine, _) = try await makeEngine()
+        engine.rate = 0.25
+        engine.play()
+        XCTAssertEqual(speaker.queue.first?.rate, 0.25)
+        speaker.onEvent?(.limited(reason: "Ses boş geldi."))
+        XCTAssertTrue(events.contains { if case let .notice(text) = $0 { text.contains("0,5 katla sürüyor") } else { false } })
+        engine.pause()
+    }
+
     /// Sözcükleri bildirmeyen bir ses, uzun cümlenin ortasında kesilmemeli.
     func testVoiceWithoutWordsIsNotInterrupted() async throws {
         let (engine, _) = try await makeEngine(patience: 0.2)
@@ -480,6 +496,32 @@ final class BookEngineTests: XCTestCase {
         let times = events.compactMap { if case let .time(time) = $0 { time } else { nil } }
         XCTAssertEqual(times, times.sorted())
         XCTAssertGreaterThan(times.count, 20)
+        engine.unload()
+    }
+
+    /// Ses motoru 0,5 kattan yavaş okuyamaz; 0,25 katta üretilen ses ayrıca yavaşlatılır. Saniyelerce süren uzun bir
+    /// sözcük takılma sayılıp baştan okunmamalı.
+    func testRealVoiceReadsSlowerThanTheSystem() async throws {
+        try AVAudioSession.sharedInstance().setCategory(.playback)
+        try Data("Deniz bugün çok sakin. Siz muvaffakiyetsizleştiricileştiriveremeyebileceklerimizdenmişsiniz. Gemi limana girdi.".utf8).write(to: file)
+        let speaker = SystemSpeaker()
+        let engine = BookEngine(speaker: speaker)
+        events = []
+        engine.onEvent = { [weak self] in self?.events.append($0) }
+        engine.rate = 0.25
+        engine.load(file, startAt: 0)
+        for _ in 0..<200 where events.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        engine.play()
+        for _ in 0..<3000 where !events.contains(.finished) && !hasProblem { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(events.contains(.finished), "\(events.suffix(5))")
+        XCTAssertFalse(events.contains { if case .notice = $0 { true } else { false } }, "\(events)")
+        let read = events.compactMap { event -> (Int, Double)? in if case let .read(characters, seconds) = event { (characters, seconds) } else { nil } }
+        XCTAssertEqual(read.count, 2, "uzun sözcük yarıda kesilmiş")
+        let speed = Double(read.reduce(0) { $0 + $1.0 }) / read.reduce(0) { $0 + $1.1 }
+        print("FePlay yavaş okuma: 1 katta saniyede \(speed) harf")
+        // 0,5 katta kalsaydı bunun iki katı çıkardı.
+        XCTAssertLessThan(speed, 20)
+        XCTAssertGreaterThan(speed, 7)
         engine.unload()
     }
 

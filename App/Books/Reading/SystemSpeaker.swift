@@ -24,7 +24,7 @@ final class SystemSpeaker: NSObject, Speaking {
     private var synthesizer = AVSpeechSynthesizer()
     private var queue: [(utterance: AVSpeechUtterance, id: Int)] = []
     private var stretched: StretchedSpeaker?
-    /// Sesi hızlandırılamayan sesler; bunlar 4 kattan hızlı okuyamaz.
+    /// Kaydedilip hızlandırılamayan ve yavaşlatılamayan sesler; bunlar yalnızca ses motorunun kendi hızlarıyla okur.
     private var unstretchable: Set<String?> = []
     private var failures: [String?: Int] = [:]
     /// Hızlandırılacak sesi bir kez gecikenler; ilk yükleme uzun sürmüş olabilir, bir kez daha denenir.
@@ -69,9 +69,10 @@ final class SystemSpeaker: NSObject, Speaking {
         utterance.voice = voice(speech.voice, language: speech.language)
         utterance.rate = SpeechRate.system(speech.rate)
         utterance.volume = speech.volume
-        isLimited = speech.rate > SpeechRate.fastest && unstretchable.contains(speech.voice)
-        if speech.rate > SpeechRate.fastest, !isLimited {
-            stretchedSpeaker(for: speech.voice).speak(speech, utterance, factor: speech.rate / SpeechRate.fastest)
+        let factor = speech.rate / SpeechRate.natural(speech.rate)
+        isLimited = factor != 1 && unstretchable.contains(speech.voice)
+        if factor != 1, !isLimited {
+            stretchedSpeaker(for: speech.voice).speak(speech, utterance, factor: factor)
             return
         }
         utterance.preUtteranceDelay = speech.delay
@@ -124,7 +125,7 @@ final class SystemSpeaker: NSObject, Speaking {
     }
 
     private func limit(_ voice: String?, _ reason: String) {
-        NSLog("FePlay: hızlı okuma olmadı: %@", reason)
+        NSLog("FePlay: sesin hızı değiştirilemedi: %@", reason)
         unstretchable.insert(voice)
         failures[voice, default: 0] += 1
         onEvent?(.limited(reason: reason))

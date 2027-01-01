@@ -31,14 +31,14 @@ enum PDFFormat {
 
         var draft = BookDraft()
         draft.author = (document.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        draft.addPages(pages)
-
-        // Bölümler belgenin içindekiler listesinden gelir; sayfanın ilk paragrafından başlar.
-        for (title, page) in outline(of: document) where page < draft.pages.count {
-            let place = draft.pages[page]
-            draft.beginChapter(title, at: place.offset == 0 ? place.paragraph : place.paragraph + 1)
+        // Bölümler belgenin içindekiler listesinden gelir; başlığı bulunamayan, sayfanın başından başlar.
+        let chapters = outline(of: document)
+        draft.addPages(pages, headings: Dictionary(grouping: chapters, by: \.page).mapValues { $0.map(\.title) })
+        for (title, page) in chapters where page < draft.pages.count {
+            let heading = heading(title, in: draft, draft.paragraphRange(onPage: page))
+            draft.beginChapter(title, at: heading.map { BookDraft.Place(paragraph: $0, offset: 0) } ?? draft.pages[page])
         }
-        draft.chapters.sort { $0.paragraph < $1.paragraph }
+        draft.chapters.sort { $0.place < $1.place }
         return draft
     }
 
@@ -53,11 +53,64 @@ enum PDFFormat {
 
     private static func letterCount(_ lines: [String]) -> Int { lines.reduce(0) { $0 + $1.filter(\.isLetter).count } }
 
+    private static func letters(_ text: some StringProtocol) -> String {
+        Book.folded(String(text)).filter { $0.isLetter || $0.isNumber }
+    }
+
+    /// Başlığın harfleri; sayfada numarasız yazılmış olabilir.
+    private static func forms(of title: String) -> [String] {
+        let title = letters(title)
+        return [title, String(title.drop(while: \.isNumber))].filter { !$0.isEmpty }
+    }
+
+    /// Başlıkların önüne ve arkasına boş satır koyar; yoksa başlık önceki sayfadan süren paragrafa yapışabilirdi.
+    static func separating(_ titles: [String], in lines: [String]) -> [String] {
+        var lines = lines
+        var start = 0
+        for title in titles {
+            let forms = forms(of: title)
+            // Uzun başlık birkaç satıra yayılır.
+            func end(from first: Int) -> Int? {
+                var text = ""
+                for index in first..<min(first + 4, lines.count) {
+                    text += letters(lines[index])
+                    if forms.contains(text) { return index }
+                    guard !text.isEmpty, forms.contains(where: { $0.hasPrefix(text) }) else { return nil }
+                }
+                return nil
+            }
+            guard let first = (start..<max(start, lines.count)).first(where: { end(from: $0) != nil }), let last = end(from: first) else { continue }
+            lines.insert("", at: last + 1)
+            lines.insert("", at: first)
+            start = last + 2
+        }
+        return lines
+    }
+
+    /// Başlığın sayfadaki paragrafı. Bir sayfada birkaç bölüm başlayabilir.
+    private static func heading(_ title: String, in draft: BookDraft, _ paragraphs: Range<Int>) -> Int? {
+        let forms = forms(of: title)
+        guard let full = forms.first else { return nil }
+        let texts = paragraphs.map { letters(draft.paragraphs[$0].prefix(300)) }
+        let index = texts.firstIndex { forms.contains($0) }
+            // Başlık altındaki yazıyla birleşmiş ya da iki paragrafa bölünmüş olabilir.
+            ?? texts.firstIndex { $0.hasPrefix(full) || ($0.count >= 5 && full.hasPrefix($0)) }
+        return index.map { paragraphs.lowerBound + $0 }
+    }
+
+    /// İçindekiler listesinin ilk iki düzeyi: kısımlar ve bölümleri.
     private static func outline(of document: PDFDocument) -> [(title: String, page: Int)] {
-        guard let root = document.outlineRoot else { return [] }
-        return (0..<root.numberOfChildren).compactMap { index in
+        guard var root = document.outlineRoot else { return [] }
+        func children(_ item: PDFOutline) -> [PDFOutline] { (0..<item.numberOfChildren).compactMap { item.child(at: $0) } }
+        // Bazı belgelerde bütün liste tek bir başlığın, kitabın adının altındadır.
+        for _ in 0..<3 {
+            let items = children(root)
+            guard items.count == 1, items[0].numberOfChildren > 0 else { break }
+            root = items[0]
+        }
+        return children(root).flatMap { [$0] + children($0) }.compactMap { item in
             guard
-                let item = root.child(at: index), let title = item.label,
+                let title = item.label,
                 let page = (item.destination ?? (item.action as? PDFActionGoTo)?.destination)?.page
             else { return nil }
             let number = document.index(for: page)
@@ -99,10 +152,23 @@ enum PDFFormat {
 }
 
 extension BookDraft {
+    /// Bu sayfada başlayan paragraflar.
+    fileprivate func paragraphRange(onPage page: Int) -> Range<Int> {
+        func first(_ place: Place) -> Int { place.offset == 0 ? place.paragraph : place.paragraph + 1 }
+        let start = min(first(pages[page]), paragraphs.count)
+        let end = page + 1 < pages.count ? first(pages[page + 1]) : paragraphs.count
+        return start..<max(start, min(end, paragraphs.count))
+    }
+
     /// Sayfa sayfa satırlar; boş satır paragrafın bittiği yerdir.
-    mutating func addPages(_ pages: [[String]]) {
+    /// `headings`: sayfalarda başlayan bölümlerin başlıkları.
+    mutating func addPages(_ pages: [[String]], headings: [Int: [String]] = [:]) {
         hasFixedPages = true
-        let lines = PDFFormat.withoutRunningLines(pages).flatMap { page in
+        var pages = PDFFormat.withoutRunningLines(pages)
+        for (page, titles) in headings where pages.indices.contains(page) {
+            pages[page] = PDFFormat.separating(titles, in: pages[page])
+        }
+        let lines = pages.flatMap { page in
             [LineReflow.Line.page] + page.map { $0.isEmpty ? LineReflow.Line.blank : .text($0) }
         }
         LineReflow(lines, isWrapped: true).add(lines, to: &self)

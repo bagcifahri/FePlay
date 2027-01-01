@@ -96,7 +96,7 @@ struct PlayerTools: View {
     }
 }
 
-private struct ToolIcon: View {
+struct ToolIcon: View {
     let symbol: String
 
     var body: some View {

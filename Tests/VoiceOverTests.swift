@@ -110,16 +110,19 @@ final class VoiceOverTests: XCTestCase {
         defer { window.isHidden = true }
         try await Task.sleep(for: .seconds(1))
 
-        func element(_ label: String) throws -> NSObject {
-            let elements = controllers(under: window.rootViewController!)
+        func elements() -> [NSObject] {
+            controllers(under: window.rootViewController!)
                 .flatMap { descendants(of: $0.view) }.flatMap { [$0 as NSObject] + accessibilityElements(in: $0) }
+        }
+        func element(_ label: String) throws -> NSObject {
+            let elements = elements()
             let found = elements.first { $0.accessibilityLabel == label }
             return try XCTUnwrap(found, "\(label) yok: \(Set(elements.compactMap(\.accessibilityLabel)))")
         }
         func index() -> Int { book.sentenceIndex(at: book.offset(at: player.time)) }
 
         // Yavaş makinede ekranın hazırlanması uzun sürebiliyor.
-        for _ in 0..<50 where (try? element("Oynat")) == nil { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<50 where !elements().contains(where: { $0.accessibilityLabel == "Oynat" }) { try await Task.sleep(for: .milliseconds(100)) }
         let play = try element("Oynat")
         XCTAssertTrue(play.accessibilityTraits.contains(.adjustable))
         XCTAssertTrue(play.accessibilityTraits.contains(.button))
@@ -161,6 +164,8 @@ final class VoiceOverTests: XCTestCase {
         let words = player.pace.wordsPerMinute(at: 4, voice: nil, book: book)
         XCTAssertEqual(try element("Hız").accessibilityValue, "4 kat, dakikada \(words) kelime, bu dosyaya özel")
         _ = try element("Belgede ara")
+        _ = try element("Sayfaya git")
+        XCTAssertEqual(try element("Bölümler").accessibilityValue, "Yok")
     }
 
     func testAudioSessionIsOpenedOnlyOnce() async throws {

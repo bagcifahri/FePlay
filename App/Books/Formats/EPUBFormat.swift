@@ -59,18 +59,28 @@ enum EPUBFormat {
         if isProtected(package, pages) { throw BookError.protected }
 
         let contents = tableOfContents(package, items, contentsID)
-        var listed: [(title: String, paragraph: Int)] = []
+        /// Her paragrafta tek bölüm başlar; aynı yeri gösterenlerin ilki kalır.
+        var listed: [Int: String] = [:]
         for page in pages {
             try Task.checkCancellation()
             guard let data = package.data(page.path) else { continue }
             let start = draft.nextParagraph
-            HTMLFormat.add(TextDecoding.markup(data), to: &draft)
-            if let title = contents[page.path], draft.nextParagraph > start { listed.append((title, start)) }
+            let links = contents[page.path] ?? []
+            var places: [String: Int] = [:]
+            HTMLFormat.add(TextDecoding.markup(data), to: &draft, marks: Set(links.compactMap(\.mark))) { mark, paragraph in
+                if places[mark] == nil { places[mark] = paragraph }
+            }
+            for link in links {
+                let paragraph = link.mark.flatMap { places[$0] } ?? start
+                if paragraph < draft.nextParagraph, listed[paragraph] == nil { listed[paragraph] = link.title }
+            }
         }
         // Başlıklar bazı kitaplarda etiketsizdir, bazılarında içindekiler eksiktir; ayrıntılı olan kullanılır.
         if listed.count > draft.chapters.count {
             draft.chapters = []
-            for (title, paragraph) in listed { draft.beginChapter(title, at: paragraph) }
+            for (paragraph, title) in listed.sorted(by: { $0.key < $1.key }) {
+                draft.beginChapter(title, at: BookDraft.Place(paragraph: paragraph, offset: 0))
+            }
         }
 
         let cover = items.values.first { $0.properties.contains("cover-image") } ?? coverID.flatMap { items[$0] }
@@ -98,27 +108,46 @@ enum EPUBFormat {
         return isProtected
     }
 
-    /// Kitabın içindekiler listesi: dosyanın yolu ve ilk bölümünün adı. Eski kitaplarda NCX, yenilerde HTML dosyasıdır.
-    private static func tableOfContents(_ package: BookPackage, _ items: [String: Item], _ contentsID: String?) -> [String: String] {
+    /// İçindekiler listesinin bir satırı.
+    private struct ContentsLink {
+        let title: String
+        /// Dosyanın içindeki yer (`1.xhtml#bolum2` → `bolum2`); dosyanın başıysa `nil`.
+        let mark: String?
+    }
+
+    /// Kitabın içindekiler listesi, dosya yollarına göre. Eski kitaplarda NCX, yenilerde HTML dosyasıdır.
+    private static func tableOfContents(
+        _ package: BookPackage, _ items: [String: Item], _ contentsID: String?
+    ) -> [String: [ContentsLink]] {
         let ncx = contentsID.flatMap { items[$0] } ?? items.values.first { $0.type == "application/x-dtbncx+xml" }
         guard
             let item = items.values.first(where: { $0.properties.contains("nav") }) ?? ncx, let data = package.data(item.path)
         else { return [:] }
-        var titles: [String: String] = [:]
+        var links: [String: [ContentsLink]] = [:]
+        /// Aynı dosyada basılı sayfaların ve şekillerin listesi de olabilir; onlar bölüm değildir.
+        var skipping: String?
         var label = ""
         var link: String?
         var isInLabel = false
         func finish() {
             let title = label.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             if let link, !title.isEmpty {
-                let path = resolve(String(link.prefix { $0 != "#" }), from: item.path)
-                if titles[path] == nil { titles[path] = title }
+                let parts = link.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+                let mark = parts.count > 1 && !parts[1].isEmpty ? parts[1].removingPercentEncoding ?? parts[1] : nil
+                links[resolve(parts[0], from: item.path), default: []].append(ContentsLink(title: title, mark: mark))
             }
         }
         Markup.scan(TextDecoding.markup(data), isHTML: false) { token in
+            if let name = skipping {
+                if case .close(name) = token { skipping = nil }
+                return
+            }
             switch token {
             case let .open(tag):
                 switch tag.name {
+                case "pagelist", "navlist": if !tag.isSelfClosing { skipping = tag.name }
+                case "nav":
+                    if let type = tag.attribute("type"), !type.split(separator: " ").contains("toc") { skipping = tag.name }
                 case "a":
                     link = tag.attribute("href")
                     label = ""
@@ -143,7 +172,7 @@ enum EPUBFormat {
             case let .text(text): if isInLabel { label += text }
             }
         }
-        return titles
+        return links
     }
 
     /// `OEBPS/metin/1.xhtml` içindeki `../resim/a.jpg` → `OEBPS/resim/a.jpg`

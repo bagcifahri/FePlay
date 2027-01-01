@@ -16,8 +16,11 @@ enum HTMLFormat {
     }
 
     /// Sayfanın yazısını taslağa ekler, `<title>` içindeki adını döner.
+    /// `marks`: yeri aranan `id`ler; `onMark` her birinin olduğu paragrafı bildirir.
     @discardableResult
-    static func add(_ text: String, to draft: inout BookDraft) -> String? {
+    static func add(
+        _ text: String, to draft: inout BookDraft, marks: Set<String> = [], onMark: (String, Int) -> Void = { _, _ in }
+    ) -> String? {
         var skipping: (name: String, depth: Int)?
         var title = ""
         var isInTitle = false
@@ -43,6 +46,7 @@ enum HTMLFormat {
                     lineBreaks += 1
                     if lineBreaks > 1 { draft.endParagraph() } else { draft.add(" ") }
                 }
+                if !marks.isEmpty, let mark = tag.mark, marks.contains(mark) { onMark(mark, draft.nextParagraph) }
             case let .close(name):
                 if name == "title" { isInTitle = false }
                 if let current = skipping {

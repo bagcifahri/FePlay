@@ -23,7 +23,7 @@ enum SpeechEvent: Equatable {
     case interrupted
     /// Ses düzeneği durdu; okuma kaldığı yerden yeniden başlatılmalı.
     case stalled
-    /// Ses 4 kattan hızlı okuyamadı; bundan sonra 4 katla okur.
+    /// Ses, istenen hıza çıkamadı ya da inemedi; bundan sonra `SpeechRate.natural` ile okur.
     case limited(reason: String)
 }
 
@@ -33,7 +33,7 @@ protocol Speaking: AnyObject {
     var onEvent: ((SpeechEvent) -> Void)? { get set }
     /// Okuma sürüyor mu? Sürerken cümle aralarındaki sessizlikte de uygulama uyutulmaz.
     var isActive: Bool { get set }
-    /// Ses, istenen hıza çıkamadığı için `SpeechRate.fastest` ile mi okuyor?
+    /// Ses, istenen hızla okuyamadığı için `SpeechRate.natural` ile mi okuyor?
     var isLimited: Bool { get }
     /// Önden hazırlanan sesin ne kadar ilerlediği; değişiyorsa ses motoru takılmamıştır.
     var progress: Int { get }

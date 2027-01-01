@@ -17,6 +17,11 @@ enum Markup {
             }
             return nil
         }
+
+        /// Bağlantıların gösterebildiği adı: `id`, eski sayfalarda `name`.
+        var mark: String? {
+            source.contains("id") || source.contains("name") ? attribute("id") ?? attribute("name") : nil
+        }
     }
 
     enum Token {

@@ -71,7 +71,10 @@ AltServer bir pencere açmaz, bildirim alanında simge olarak durur. Klavyeyle u
 28. "Belgede ara"ya bas, bir söz yaz ve klavyede Ara'ya bas. Bir sonuca çift dokununca kitap oradan sürmeli.
 29. Ayarlar sekmesinde "Kitap okuma" bölümünden okuma sesini ve cümleler arasındaki bekleme süresini değiştir. Ekranı kilitle; okuma sürmeli, kilit ekranındaki düğmeler çalışmalı.
 30. Kitap okunurken "Hız" düğmesinden 5 veya 6 katı seç. Her hızın yanında dakikada kaç kelime okunduğu söylenmeli, kalan süre hıza göre kısalmalı. Başka bir kitap açınca hız, Ayarlar'daki "Standart okuma hızı" olmalı.
-31. Ayarlar sekmesinde "Voice Dream'den Kitap Aktar" düğmesine bas, "Klasörü Seç"ten iCloud Drive'daki Voice Dream klasörünün içindeki Library klasörünü aç. Kitaplar Kaydedilenler'de Voice Dream klasörüne, kaldığın yerlerle eklenmeli.
+31. Kitapta "Sayfaya git"e bas, açılan sayısal klavyeyle bir sayfa numarası yaz ve "Sayfaya git"e çift dokun. Kitap o sayfadan sürmeli.
+32. Kitapta "Bölümler"e bas. Her bölümün adı, sayfası ve yüzdesi okunmalı. "Bölüm ara"ya bir söz yaz, sonra bir bölüme çift dokun; kitap oradan sürmeli.
+33. Ses, video ve kitapta "Hız" düğmesinden 0,25 katı seç.
+34. Ayarlar sekmesinde "Voice Dream'den Kitap Aktar" düğmesine bas, "Klasörü Seç"ten iCloud Drive'daki Voice Dream klasörünün içindeki Library klasörünü aç. Kitaplar Kaydedilenler'de Voice Dream klasörüne, kaldığın yerlerle eklenmeli.
 
 ## Bölüm 6: 7 günlük izni yenileme
 

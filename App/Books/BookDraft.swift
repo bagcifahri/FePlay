@@ -19,7 +19,7 @@ struct BookDraft: Sendable {
 
     private(set) var paragraphs: [String] = []
     private(set) var pages: [Place] = []
-    var chapters: [(title: String, paragraph: Int)] = []
+    var chapters: [(title: String, place: Place)] = []
 
     private var current = ""
     private var needsSpace = false
@@ -78,13 +78,13 @@ struct BookDraft: Sendable {
         let title = current
         let paragraph = nextParagraph
         endParagraph()
-        if paragraph < nextParagraph { beginChapter(title, at: paragraph) }
+        if paragraph < nextParagraph { beginChapter(title, at: Place(paragraph: paragraph, offset: 0)) }
     }
 
-    mutating func beginChapter(_ title: String, at paragraph: Int? = nil) {
+    mutating func beginChapter(_ title: String, at place: Place) {
         let title = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard title.contains(where: { $0.isLetter || $0.isNumber }) else { return }
-        chapters.append((title.count > 120 ? "\(title.prefix(120))…" : title, paragraph ?? nextParagraph))
+        chapters.append((title.count > 120 ? "\(title.prefix(120))…" : title, place))
     }
 
     /// `skippingEmpty`: arada yazı yoksa aynı sayfa sonu iki kez bildirilmiştir.

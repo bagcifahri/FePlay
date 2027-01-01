@@ -740,6 +740,46 @@ final class PlayerControllerTests: XCTestCase {
         XCTAssertEqual(player.status, .ready)
     }
 
+    func testGoesToPagesAndChapters() throws {
+        let player = makePlayer()
+        XCTAssertFalse(player.go(toPage: 1), "kitap açık değil")
+        // Üçüncü sayfa ile sonuncusu boş.
+        let book = try openBook(player, Book.example + "\n---\n---\n#Üç\nYedinci cümle burada. Sekizinci cümle burada.\n---\n")
+        XCTAssertEqual(book.pageStarts.count, 5)
+        XCTAssertTrue(player.go(toPage: 2))
+        XCTAssertEqual(sentence(player), "İki")
+        XCTAssertTrue(player.go(toPage: 1))
+        XCTAssertEqual(player.time, 0)
+        for page in [0, 6] { XCTAssertFalse(player.go(toPage: page)) }
+        XCTAssertEqual(player.time, 0, "olmayan sayfa yeri değiştirmemeli")
+        XCTAssertTrue(player.go(toPage: 3))
+        XCTAssertEqual(sentence(player), "Üç")
+        XCTAssertTrue(player.go(toPage: 5))
+        XCTAssertEqual(sentence(player), "Sekizinci cümle burada.", "kitabı bitirmemeli")
+        XCTAssertEqual(player.status, .ready)
+
+        for chapter in book.chapters {
+            player.go(to: chapter)
+            XCTAssertEqual(sentence(player), chapter.title)
+        }
+        XCTAssertEqual(book.chapters.map(\.title), ["Bir", "İki", "Üç"])
+    }
+
+    /// En yavaş hız uygulama kapanıp açılınca da sürer.
+    func testSlowestRateIsRemembered() throws {
+        let player = makePlayer()
+        openReady(player, items("a.mp3"))
+        player.rate = 0.25
+        XCTAssertEqual(engine.rate, 0.25)
+        let reopened = makePlayer(keepingData: true)
+        XCTAssertEqual(reopened.rate, 0.25)
+        _ = try openBook(reopened)
+        XCTAssertEqual(reopened.rate, 1)
+        let normal = reopened.shown(reopened.duration)
+        reopened.rate = 0.25
+        XCTAssertEqual(reopened.shown(reopened.duration), normal * 4, accuracy: 0.1)
+    }
+
     func testBooksRememberTheirOwnSpeedAndVoice() throws {
         let player = makePlayer()
         openReady(player, items("a.mp3"))

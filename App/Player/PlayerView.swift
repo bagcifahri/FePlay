@@ -11,6 +11,8 @@ struct PlayerView: View {
     @State private var showsBookmarks = false
     @State private var showsEqualizer = false
     @State private var showsSearch = false
+    @State private var showsPages = false
+    @State private var showsChapters = false
     @State private var search = BookSearch()
     @State private var settingsTarget: FileSettingsTarget?
     /// Silinmesi onay bekleyen kayıt. Soru açıkken sıradaki dosyaya geçilse de sorulan dosya silinir.
@@ -55,6 +57,8 @@ struct PlayerView: View {
                 .accessibilityAction(.magicTap) { player.toggle() }
         }
         .sheet(isPresented: $showsSearch) { BookSearchView(player: player, search: search) }
+        .sheet(isPresented: $showsPages) { BookPageView(player: player) }
+        .sheet(isPresented: $showsChapters) { BookChaptersView(player: player) }
         .fileSettingsSheet($settingsTarget, player: player)
         .statusBarHidden(isVideoFullScreen && !areControlsVisible)
         .persistentSystemOverlays(isVideoFullScreen && !areControlsVisible ? .hidden : .automatic)
@@ -114,7 +118,9 @@ struct PlayerView: View {
                         Scrubber(player: player)
                     }
                     TransportControls(player: player)
-                    if player.isBook { BookStepMenu(player: player) }
+                    if player.isBook {
+                        BookNavigation(player: player) { showsPages = true } onShowChapters: { showsChapters = true }
+                    }
                     tools
                     options
                 }
