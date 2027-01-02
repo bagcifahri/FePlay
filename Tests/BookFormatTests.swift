@@ -203,6 +203,102 @@ final class BookFormatTests: XCTestCase {
         XCTAssertEqual(book.chapters.map { book.sentence(at: $0.start).text }, ["1. Işıklı Köy", "2. Deniz"], "\(book.sentences)")
     }
 
+    /// Harfin yerine başka bir karakter yazan PDF'ler.
+    func testBrokenLettersInPDFAreRepaired() async throws {
+        let lines = [
+            "Yaşlı adam kapıyı açtı ve ılık rüzgârı içine çekti.", "Sabah ışığı bahçedeki ağaçların altına yayılmıştı.",
+            "Kızı arkasından baktı, sonra ağır ağır yanına vardı.",
+        ]
+        for isComposite in [false, true] {
+            for target in ["0000", "FFFD", "0001", "E0C5"] {
+                // Aynı satırla başlayan sayfalarda o satır kitabın adı sayılırdı.
+                let data = BrokenPDF.data([lines, lines.reversed()], codes: ["ı": target], isComposite: isComposite)
+                let texts = try await book(data, "a.pdf").sentences.map(\.text)
+                print("FePlay: bozuk harf \(target) \(isComposite): \(texts.count) cümle")
+                XCTAssertEqual(texts, lines + lines.reversed(), "\(target) \(isComposite)")
+            }
+        }
+    }
+
+    func testBrokenLetters() {
+        /// Her sayfada tek satır.
+        func repaired(_ lines: [String]) -> [String] { BrokenLetters.repaired(lines.map { [$0] }, words: TurkishWords.shared).pages.map { $0[0] } }
+        let proof = "Kap� aç�k kald�, �ş�k yand�, k�z uyand�."
+        let sound = "Kapı açık kaldı, ışık yandı, kız uyandı."
+        for (line, expected) in [
+            ("Çocuk anlatt�. �nsanlar �yi dinledi.", "Çocuk anlattı. İnsanlar iyi dinledi."), ("KAPI AÇ�K", "KAPI AÇIK"),
+            ("�Madde ve � imi", "�Madde ve � imi"), ("Breuer’� gördüm", "Breuer’ı gördüm"), ("Avrupa�nın yarısı", "Avrupa’nın yarısı"),
+            ("Zorbalıkzurnası Mıknat�slıyan", "Zorbalıkzurnası Mıknatıslıyan"), ("Bu satır sağlam.", "Bu satır sağlam."),
+        ] {
+            for sign in ["�", "\0", "\u{1}", "\u{9D}", "\u{F0C5}"] {
+                func signed(_ text: String) -> String { text.replacingOccurrences(of: "�", with: sign) }
+                XCTAssertEqual(repaired([signed(proof), signed(line)]), [sound, signed(expected)], "\(sign.unicodeScalars.first!.value)")
+            }
+        }
+
+        // Farklı harflerin farklı işaretleri ayrı ayrı bulunur.
+        XCTAssertEqual(
+            repaired(["Ba\u{1}ka bir ki\u{1}i ko\u{1}tu, k\u{2}rm\u{2}z\u{2} kap\u{2} aç\u{2}k kald\u{2}, sand\u{2}k ta\u{1}\u{2}d\u{2}."]),
+            ["Başka bir kişi koştu, kırmızı kapı açık kaldı, sandık taşıdı."]
+        )
+
+        // Hepsi aynı işaret olmuş harfler bilinen sözcüklerden bulunur ama sayfanın resmine de bakılması istenir.
+        let mixed = BrokenLetters.repaired([["Ya�l� adam d���nd�, a�a�lar�n alt�ndaki k�z g�l�ms�yordu, �imdi �ocuk k���k bir ku� g�rd�."], ["Sağlam sayfa."]], words: TurkishWords.shared)
+        XCTAssertEqual(mixed.unsure, [0])
+        XCTAssertEqual(mixed.pages[1], ["Sağlam sayfa."])
+
+        // Türkçe olmayan yazıda harf uydurulmaz.
+        let english = BrokenLetters.repaired([["The o�ce di�ers, they �nd a su�cient e�ect."], ["� One", "� Two", "�Three"]], words: nil)
+        XCTAssertEqual(english.pages[0], ["The o�ce di�ers, they �nd a su�cient e�ect."])
+        XCTAssertEqual(english.unsure, [0])
+    }
+
+    /// Her sözcüğü bozuk kalın bir kitap da makul sürede onarılır.
+    func testLargeBrokenBook() {
+        let page = Array(repeating: "Yaşlı adam kapıyı açtı, �ş�klar yand�; k�z�n sesi uzaktan duyuluyordu.", count: 30)
+        let signs: [Character] = ["�", "\u{1}"]
+        // Harfleri rastgele yitmiş, hiçbiri öbürüne benzemeyen sözcükler.
+        var seed = 7
+        func next(_ limit: Int) -> Int {
+            seed = (seed * 1_103_515_245 + 12345) % 2_147_483_648
+            return seed / 65536 % limit
+        }
+        let letters = Array("aeiıoöuübcçdfgğhjklmnprsştvyz")
+        var noise: [[String]] = []
+        for _ in 0..<300 {
+            var lines: [String] = []
+            for _ in 0..<30 {
+                var line = ""
+                for place in 1...64 {
+                    line.append(place % 8 == 0 ? " " : next(5) == 0 ? signs[next(2)] : letters[next(letters.count)])
+                }
+                lines.append(line)
+            }
+            noise.append(lines)
+        }
+        let start = Date.now
+        let result = BrokenLetters.repaired(Array(repeating: page, count: 300) + noise, words: TurkishWords.shared)
+        let seconds = Date.now.timeIntervalSince(start)
+        print("FePlay: bozuk kitap: \(seconds) sn")
+        XCTAssertLessThan(seconds, 30)
+        XCTAssertEqual(result.pages.count, 600)
+    }
+
+    func testLostLettersAreNoticed() throws {
+        let page = Array(repeating: "Yaşlı adam kapıyı açtı ve ılık rüzgârı içine çekti; ağaçların altında üç çocuk gördü.", count: 10)
+        XCTAssertNil(LostLetters(in: [page]))
+        XCTAssertNil(LostLetters(in: [["Kitab aldı."]]), "kısa yazıdan anlaşılmaz")
+        XCTAssertNil(LostLetters(in: [page.map(\.decomposedStringWithCanonicalMapping)]), "ayrı yazılmış işaretler eksik değildir")
+        let broken = page.map { $0.filter { $0 != "ı" } }
+        let lost = try XCTUnwrap(LostLetters(in: [broken]))
+        XCTAssertTrue(lost.areFound(in: page, of: broken))
+        XCTAssertFalse(lost.areFound(in: broken, of: broken))
+        XCTAssertFalse(lost.areFound(in: [], of: broken))
+        // İşaretsiz harflerle yazılmış belge eksik değildir; resmi düzeltilerek okunsa da yazısı kalır.
+        let plain = page.map { $0.replacingOccurrences(of: "ı", with: "i") }
+        XCTAssertFalse(try XCTUnwrap(LostLetters(in: [plain])).areFound(in: page, of: plain))
+    }
+
     /// Kalın bir roman makul sürede açılmalı.
     func testLargeBook() async throws {
         let paragraph = "Yaşlı adam denize baktı. Dr. Kemal “Fırtına geliyor…” dedi. Sonra <i>yavaşça</i> eve döndü &amp; kapıyı örttü."
@@ -221,6 +317,36 @@ final class BookFormatTests: XCTestCase {
         let book = try await book("# Başlık\n\nBir **kalın** ve [bağlantı](https://a.b)\naynı paragraf.\n\n- Madde bir\n- Madde iki\n\n---\n\n`kod` son.", "a.md")
         XCTAssertEqual(book.sentences.map(\.text), ["Başlık", "Bir kalın ve bağlantı aynı paragraf.", "Madde bir", "Madde iki", "kod son."])
         XCTAssertEqual(book.chapters.map(\.title), ["Başlık"])
+    }
+
+    /// Satır başındaki sayı, liste numarası gibi görünse de okunmadan geçilmez.
+    func testMarkdownNumbers() {
+        func check(_ text: String, _ expected: [String], line: UInt = #line) {
+            XCTAssertEqual(MarkdownFormat.read(text).paragraphs, expected, line: line)
+        }
+        check("19. yüzyıl başında.", ["19. yüzyıl başında."])
+        check("19. Yüzyıl Avrupası", ["19. Yüzyıl Avrupası"])
+        check("Bu olay\n19. yüzyılda oldu.", ["Bu olay 19. yüzyılda oldu."])
+        check("Tahta\n3. Selim çıktı.", ["Tahta 3. Selim çıktı."])
+        check("Savaş\n1. dünya savaşıydı.", ["Savaş 1. dünya savaşıydı."])
+        check("Cumhuriyet\n1923. Sonrası bilinir.", ["Cumhuriyet 1923. Sonrası bilinir."])
+        check("> Alıntı\n> 20. yüzyıldan", ["Alıntı 20. yüzyıldan"])
+        // Listeler madde madde kalır.
+        check("Liste:\n1. Elma\n2. Armut", ["Liste:", "1. Elma", "2. Armut"])
+        check("Liste\n1) Elma\n2) Armut", ["Liste", "1) Elma", "2) Armut"])
+        check("1. elma\n2. armut\n- kiraz", ["1. elma", "2. armut", "kiraz"])
+        check("Şunlar:\n1. elma\n1. armut", ["Şunlar:", "1. elma", "1. armut"])
+        check("1. Elma\n   kırmızı\n\n   ve tatlı\n\n2. Armut\n3. Ayva", ["1. Elma kırmızı", "ve tatlı", "2. Armut", "3. Ayva"])
+        check("- Uzun bir madde\n  19. yüzyıldan\n- Öbürü", ["Uzun bir madde 19. yüzyıldan", "Öbürü"])
+        check("1. Elma\n\nSonra\n3. Selim geldi.", ["1. Elma", "Sonra 3. Selim geldi."])
+        check("99999999999999999999. sayı", ["99999999999999999999. sayı"])
+    }
+
+    func testMarkdownKeepsEscapedAndPlainMarks() {
+        func text(_ text: String) -> [String] { MarkdownFormat.read(text).paragraphs }
+        XCTAssertEqual(text("Breuer\\'in \\*yıldızlı\\* sözü \\[1\\] ve 5 \\< 6"), ["Breuer'in *yıldızlı* sözü [1] ve 5 < 6"])
+        XCTAssertEqual(text("1986\\. Güzel bir yıl \\\\ son"), ["1986. Güzel bir yıl \\ son"])
+        XCTAssertEqual(text("# C#\n## Giriş ##\n**Kalın** _yazı_ ve [bağ](http://x)"), ["C#", "Giriş", "Kalın yazı ve bağ"])
     }
 
     /// Satır başları paragraf olan yazı ile satırları kırılmış yazı ayrılmalı.

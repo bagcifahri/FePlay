@@ -181,6 +181,56 @@ final class ScanTests: XCTestCase {
         XCTAssertEqual(text(book), "Kısa bir not: yarın görüşürüz.")
     }
 
+    /// iOS'un hiç vermediği ya da birbirine karışan harfler sayfanın resminden okunur.
+    func testLostLettersAreReadFromThePicture() async throws {
+        let first = [
+            "Yaşlı adam kapıyı açtı ve sabahın ılık rüzgârını içine çekti.", "Işık bahçedeki ağaçların altına kadar yayılmıştı.",
+            "Kızı arkasından baktı, sonra ağır ağır yanına vardı.", "Kıyıdaki kayıkların ipleri yıllardır aynı kazığa bağlıydı.",
+            "Balıkçılar akşam çıkardıkları ağları kıyıda kuruttular.", "Uzaktan bakınca sarı ışıklar hâlâ yanıyordu.",
+        ]
+        let second = ["Ertesi sabah kızın sesi kapının arkasından duyuldu.", "Kadın ayağa kalktı, yavaşça kapıyı araladı."]
+        // Türkçenin bütün harfleri birden karışınca belgenin tek bir harfi öne çıkmaz.
+        let mixed = [
+            [
+                "Öğretmen Işıl Hanım, küçük çocuğun söylediklerini düşünüp güldü.", "Çarşıdaki fırıncı, üzümlü çöreklerin fiyatını artırmıştı.",
+                "Müşteriler söylenerek kuyruğa girdiler, şoför kapıyı açtı.",
+            ],
+            ["Bağdaş kurup oturan dedesi, ağır ağır başını salladı.", "Üşüyen ellerini ovuşturdu, ağzındaki lokmayı yuttu, güneşe doğru yürüdü."],
+        ]
+        let letters = "ıİşŞğĞüÜöÖçÇ".map { ($0, "FFFD" as String?) }
+        for (name, data, pages, steps) in [
+            ("gelmeyen", BrokenPDF.data([first, second], codes: ["ı": nil], isComposite: true), [first, second], [0, 1, 1, 2]),
+            ("karışan", BrokenPDF.data(mixed, codes: Dictionary(uniqueKeysWithValues: letters)), mixed, [0, 1, 2]),
+        ] {
+            let url = try file(data, "\(name).pdf")
+            // Yazısı olan belge, resimleri okunmadan da açılır.
+            let quick = try await BookReader.read(url, store: store)
+            XCTAssertEqual(quick.pageStarts.count, 2, name)
+            let (book, progress) = try await scan(url)
+            let expected = pages.joined().joined(separator: " ")
+            XCTAssertLessThanOrEqual(mistakes(text(book), expected), 3, "\(name): \(text(book))")
+            print("FePlay: \(name): \(progress)\nönce: \(text(quick))\nsonra: \(text(book))")
+            // Harfi hiç gelmeyen belgede önce tek bir sayfaya bakılır.
+            XCTAssertEqual(progress, steps, name)
+            let secondTime = try await scan(url)
+            XCTAssertEqual(secondTime.progress, [], name)
+            let again = try await BookReader.read(url, store: store)
+            XCTAssertEqual(text(again), text(book), name)
+        }
+    }
+
+    /// İşaretsiz harflerle yazılmış belgenin yazısı olduğu gibi kalır, bütün sayfaları taranmaz.
+    func testPlainLettersAreNotLostLetters() async throws {
+        let lines = [
+            "Yasli adam kapiyi acti ve sabahin ilik havasini icine cekti.", "Isik bahcedeki agaclarin altina kadar yayilmisti.",
+            "Kizi arkasindan bakti, sonra agir agir yanina vardi.", "Balikcilar aksam cikardiklari aglari kiyida kuruttular.",
+            "Uzaktan bakinca sari isiklar daha yaniyordu.", "Kadin ayaga kalkti, yavasca kapiyi araladi.",
+        ]
+        let (book, progress) = try await scan(try file(BrokenPDF.data([lines, lines.reversed()], codes: [:]), "isaretsiz.pdf"))
+        XCTAssertEqual(text(book), (lines + lines.reversed()).joined(separator: " "))
+        XCTAssertLessThanOrEqual(progress.count, 2)
+    }
+
     func testChosenPhotosBecomeOneDocument() async throws {
         let pages = try [Self.first, Self.second].map { try XCTUnwrap(page($0).jpegData(compressionQuality: 0.8)) }
         let url = try ScannedDocument.write([pages[0], Data("resim değil".utf8), pages[1]], named: "Tarama")

@@ -183,6 +183,7 @@ Sırası isteğine göre belirlenir:
 - 0.14.0'da: Voice Dream'deki kitapların kaldığın yerlerle aktarılması; 4 kattan hızlı okuyamayan seste okumanın 4 katla sürmesi ve nedeninin söylenmesi
 - 0.15.0'da: Taranmış PDF'lerin, fotoğrafların ve kamerayla çekilen kâğıtların okunması (OCR); yabancı adları bozan ad düzeltmenin ("krıstın") giderilmesi
 - 0.16.0'da: Kitapta sayfa numarası yazarak gitme; aranabilen bölümler listesi; ses, video ve kitapta 0,25 kat hız; içindekiler listesi daha ayrıntılı okunur (PDF'te iki düzey, EPUB'da aynı dosyadaki bölümler)
+- 0.16.1'de: PDF'lerdeki bozuk ya da hiç gelmeyen harflerin onarılması; Markdown'da satır başındaki sayıların ("19. yüzyıl", "1. Elma") ve "C#" gibi işaretlerin okunması
 - Altyazı dosyaları ve ses parçası seçimi (önce ayrıntılı değerlendirilecek)
 - Kestirmeler eylemleri, ana ekran araç takımı (araç takımı bir uygulama kimliği daha harcar)
 

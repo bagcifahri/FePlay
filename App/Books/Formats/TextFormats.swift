@@ -21,8 +21,12 @@ enum MarkdownFormat {
     static func read(_ text: String) -> BookDraft {
         var draft = BookDraft()
         var isCode = false
+        /// Süren numaralı listenin son numarası.
+        var lastNumber: Int?
+        var isAfterBlank = false
         for rawLine in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
+            defer { isAfterBlank = line.isEmpty }
             if line.hasPrefix("```") || line.hasPrefix("~~~") {
                 draft.endParagraph()
                 isCode.toggle()
@@ -31,17 +35,25 @@ enum MarkdownFormat {
                 draft.endParagraph()
             } else if line.isEmpty || line.wholeMatch(of: #/([-*_=]\s*){3,}/#) != nil {
                 draft.endParagraph()
-            } else if let heading = line.wholeMatch(of: #/(\#{1,6})\s+(.*?)\s*\#*/#) {
+            } else if let heading = line.wholeMatch(of: #/(\#{1,6})\s+(.*?)(?:\s+\#+)?/#) {
                 draft.endParagraph()
+                lastNumber = nil
                 draft.add(plain(String(heading.2)))
                 if heading.1.count <= 3 { draft.endHeading() } else { draft.endParagraph() }
             } else {
                 // Alıntı işareti düşer; liste maddesi yeni paragraftır.
                 let content = line.replacing(#/^(>\s*)+/#, with: "")
-                if let item = content.wholeMatch(of: #/(?:[-*+]|\d+[.)])\s+(.*)/#) {
+                if let item = content.wholeMatch(of: #/[-*+]\s+(.*)/#) {
                     draft.endParagraph()
                     draft.add(plain(String(item.1)))
+                } else if let item = content.wholeMatch(of: #/(\d+)[.)]\s+(.*)/#), let number = Int(item.1) {
+                    // Numara hep okunur: "19. yüzyıl", "3. Selim" ya da "1. Dünya Savaşı" liste maddesi gibi görünebilir.
+                    if startsItem(number, item.2, after: lastNumber) || draft.lastCharacter == ":" { draft.endParagraph() }
+                    if draft.lastCharacter == nil { lastNumber = number }
+                    draft.add(plain(content))
                 } else {
+                    // Maddenin devamı girintilidir ya da hemen altındadır; değilse liste bitmiştir.
+                    if isAfterBlank, rawLine.first?.isWhitespace == false { lastNumber = nil }
                     draft.add(plain(content))
                 }
                 draft.add(" ")
@@ -51,15 +63,32 @@ enum MarkdownFormat {
         return draft
     }
 
+    /// Süren paragrafın altındaki numaralı satır yeni bir madde mi? Değilse numara, cümlenin satır başına düşmüş sayısıdır.
+    private static func startsItem(_ number: Int, _ text: Substring, after last: Int?) -> Bool {
+        // Ardından küçük harf gelen sayı, sıra sayısı da olabilir; yalnızca listenin sıradaki numarasıysa maddedir.
+        if text.first?.isLowercase == true { return last.map { number == $0 || number == $0 + 1 } ?? false }
+        return last != nil || number <= 1
+    }
+
+    /// Ters bölüyle yazılan işaretler, biçim işareti sanılmasın diye bir süre bu aralıkta durur.
+    private static let hidden: UInt32 = 0xE100
+
     /// Vurgu, bağlantı ve resim işaretlerini kaldırır, yazılarını bırakır.
     private static func plain(_ text: String) -> String {
-        Markup.decodeEntities(
+        let text = text.replacing(#/\\([!-\/:-@\[-`{-~])/#) { match in
+            match.1.unicodeScalars.first.flatMap { Unicode.Scalar(hidden + $0.value) }.map { String(Character($0)) } ?? ""
+        }
+        let clean = Markup.decodeEntities(
             text.replacing(#/!?\[([^\]]*)\]\([^)]*\)/#) { String($0.1) }
                 .replacing(#/<[A-Za-z/!][^>]*>/#, with: "")
                 .replacing(#/\*{1,3}|_{2,3}|~~|`+/#, with: "")
                 .replacing(#/(^|\s)_(\S[^_]*)_/#) { "\($0.1)\($0.2)" }
-                .replacing(#/\\([\\`*_{}\[\]()\#+\-.!])/#) { String($0.1) }
         )
+        var result = String.UnicodeScalarView()
+        for scalar in clean.unicodeScalars {
+            result.append((hidden..<hidden + 128).contains(scalar.value) ? Unicode.Scalar(UInt8(scalar.value - hidden)) : scalar)
+        }
+        return String(result)
     }
 }
 

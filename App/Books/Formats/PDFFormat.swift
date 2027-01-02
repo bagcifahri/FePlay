@@ -18,14 +18,22 @@ enum PDFFormat {
                     .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             })
         }
-        let needed = scan.prefersImages ? Array(pages.indices) : scannedPages(pages)
+        let isTurkish = ScanSpelling.isTurkish(sample(of: pages))
+        let repaired = BrokenLetters.repaired(pages, words: isTurkish ? TurkishWords.shared : nil)
+        pages = repaired.pages
+        // Kendi yazısında harfleri eksik olan sayfalar; resimlerinden okunan yazı, uzun olmasa da doğrudur.
+        var unsound = Set(repaired.unsure)
+        if !scan.prefersImages, isTurkish, try await hasLostLetters(pages, data, scan) { unsound.formUnion(pages.indices.filter { !pages[$0].isEmpty }) }
+
+        let needed = scan.prefersImages ? Array(pages.indices) : unsound.union(scannedPages(pages)).sorted()
         if !needed.isEmpty {
             let hasText = pages.contains { !$0.isEmpty }
             let text = try await scan.text(of: { try PageImages(data, isPDF: true) }, needed, isOptional: hasText)
             for index in needed {
                 guard let lines = text[index], !lines.isEmpty else { continue }
                 // Belgenin kendi yazısı kesindir; resimde ondan belirgin biçimde fazlası varsa bırakılır.
-                if scan.prefersImages || letterCount(lines) > letterCount(pages[index]) * 3 / 2 { pages[index] = lines }
+                let (own, seen) = (letterCount(pages[index]), letterCount(lines))
+                if scan.prefersImages || seen > own * 3 / 2 || (unsound.contains(index) && seen > own / 2) { pages[index] = lines }
             }
         }
 
@@ -40,6 +48,25 @@ enum PDFFormat {
         }
         draft.chapters.sort { $0.place < $1.place }
         return draft
+    }
+
+    /// Dilin anlaşılmasına yetecek kadar yazı. Bozuk karakterler çıkarılır; sıfır karakteri yazıyı kestirebilir.
+    private static func sample(of pages: [[String]]) -> String {
+        var text = String.UnicodeScalarView()
+        var length = 0
+        for line in pages.joined() where length < 20_000 {
+            text.append(contentsOf: line.unicodeScalars.filter { !BrokenLetters.isBroken($0) })
+            text.append("\n")
+            length += line.utf8.count
+        }
+        return String(text)
+    }
+
+    /// Yazıda hiç gelmemiş harfler var mı? Bütün belge taranmadan önce tek bir sayfanın resmine bakılıp emin olunur.
+    private static func hasLostLetters(_ pages: [[String]], _ data: Data, _ scan: PageScan) async throws -> Bool {
+        guard let lost = LostLetters(in: pages), let longest = pages.indices.max(by: { letterCount(pages[$0]) < letterCount(pages[$1]) }) else { return false }
+        let text = try await scan.text(of: { try PageImages(data, isPDF: true) }, [longest], isOptional: true)
+        return lost.areFound(in: text[longest] ?? [], of: pages[longest])
     }
 
     /// Yazısı resminden okunması gereken sayfalar.

@@ -32,6 +32,8 @@ Taranmış PDF'lerin ve kâğıt fotoğraflarının yazısı telefonda, iOS'un `
 
 iOS'un Türkçede karıştırdığı harfler ("rüzgår", "ağzındakı", "Istanbul") uygulamayla gelen bir sözcük sıklığı listesiyle düzeltilir (`ScanSpelling`). `App/Books/Scan/Sozluk` içindeki listeleri `scripts/sozluk.py`, [Türkçe Vikipedi](https://tr.wikipedia.org)'nin metinlerinden ve [FrequencyWords](https://github.com/hermitdave/FrequencyWords)'ün altyazı sayımlarından üretir. İki kaynak da [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.tr) lisanslıdır; bu listeler de aynı lisansla dağıtılır.
 
+Bazı PDF'lerde harflerin hangi harf olduğu yazmaz; sayfada doğru görünen "Kitabı", yazı olarak "Kitab" diye gelir. Böyle harfler aynı sözcük listesiyle bulunur (`BrokenLetters`), bulunamayanlar sayfanın resminden okunur.
+
 Voice Dream'in iCloud'daki kitaplığı Ayarlar'dan aktarılır (`App/VoiceDream`): kitaplar, kaldığın yerler ve yer işaretleri alınır, Voice Dream'e dokunulmaz.
 
 ## Kullanılan kitaplık
